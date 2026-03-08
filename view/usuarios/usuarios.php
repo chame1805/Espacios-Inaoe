@@ -58,9 +58,6 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
 
     <!-- PAGE CONTENT -->
     <div id="page-content-wrapper">
-        <button type="button" class="hamburger animated fadeInLeft is-closed" data-toggle="offcanvas">
-            <span class="hamb-top"></span><span class="hamb-middle"></span><span class="hamb-bottom"></span>
-        </button>
 
         <!-- Nav gob.mx -->
         <div class="container-fluid p-0">
@@ -75,7 +72,12 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
                 </div>
             </nav>
             <nav class="navbarINAOE" style="display:flex;align-items:center;justify-content:space-between;padding:0 24px;">
-                <div class="seccionesINAOE"><li><a href="https://www.inaoep.mx/">INAOE</a></li></div>
+                <div class="d-flex align-items-center" style="gap:14px;">
+                    <button type="button" class="hamburger animated fadeInLeft is-closed" data-toggle="offcanvas">
+                        <span class="hamb-top"></span><span class="hamb-middle"></span><span class="hamb-bottom"></span>
+                    </button>
+                    <div class="seccionesINAOE"><li><a href="https://www.inaoep.mx/">INAOE</a></li></div>
+                </div>
                 <div class="seccionesEstatus"><li><a>Usuarios</a></li></div>
             </nav>
         </div>
