@@ -1,0 +1,472 @@
+/*.loader{
+  position: fixed;
+  z-index: 10000;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background-color: rgba(255,255,255,0.8);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}*/
+body{
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+  background-size: 100% 100%;
+ 
+}
+
+.gov-style-label {
+  display: inline-block;
+  padding: 0.5rem 1rem;
+  background-color: #691C32; /* granate oscuro */
+  color: #FFFFFF; /* blanco */
+  font-weight: 600;
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  border-radius: 0.25rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  user-select: none; /* para que no se seleccione tan fácil */
+}
+
+
+
+
+
+.loader {
+  position: fixed;
+  left: 0px;
+  top: 0px;
+  width: 100%;
+  height: 100%;
+  z-index: 9999;
+  background: url('../loading2.gif') 50% 50% no-repeat rgb(249,249,249);
+  opacity: .8;
+}
+
+.loader > img{
+  width: 100px;
+}
+
+.btn-success {
+  background-color: #FFFFFF;
+  color: #691C32;
+  border: 2px solid #691C32;
+  box-shadow: none;
+  --bs-btn-color: #691C32;
+  --bs-btn-bg: #FFFFFF;
+  --bs-btn-border-color: #691C32;
+  --bs-btn-hover-color: #FFFFFF;
+  --bs-btn-hover-bg: #691C32;
+  --bs-btn-hover-border-color: #691C32;
+  --bs-btn-focus-shadow-rgb: 135, 212, 245;
+  --bs-btn-active-color: #FFFFFF;
+  --bs-btn-active-bg: #691C32;
+  --bs-btn-active-border-color: #691C32;
+  --bs-btn-disabled-color: #FFFFFF;
+  --bs-btn-disabled-bg: #691C32;
+  --bs-btn-disabled-border-color: #691C32;
+  transition: all 0.3s ease;
+}
+
+.btn-success:hover {
+  background-color: #691C32 !important;
+  color: #FFFFFF !important;
+  border: 2px solid #691C32 !important;
+  font-weight: bold;
+}
+
+.btn-success:focus {
+  box-shadow: none !important;
+}
+
+
+.btn-success-guardar {
+  background-color: #28a745;
+  color: #FFFFFF;
+  border: 2px solid #28a745;
+  box-shadow: none;
+  transition: all 0.3s ease;
+}
+
+.btn-success-guardar:hover {
+  background-color: #218838;
+  border-color: #218838;
+  color: #FFFFFF;
+  font-weight: bold;
+}
+
+.btn-success-guardar:focus {
+  box-shadow: none;
+}
+
+/* Botón de cancelar (gris institucional) */
+.btnCancel {
+  color: #ffffff;
+  background-color: #6F7271;
+  border-color: #6F7271;
+  width: 220px;
+  height: 40px;
+  font-size: 16px;
+}
+
+.btnCancel:hover {
+  background-color: #98989A;
+  border-color: #98989A;
+  color: #ffffff;
+  font-weight: bold;
+}
+
+/* Botón de confirmar (azul oscuro institucional) */
+.btnConfirm {
+  color: #fff;
+  background-color: #611232;
+  border-color: #611232;
+  width: 220px;
+  height: 40px;
+  font-size: 16px;
+}
+
+.btnConfirm:hover {
+  background-color: #9F2241;
+  border-color: #9F2241;
+  color: #ffffff;
+  font-weight: bold;
+}
+
+
+
+
+
+
+.btn-primary {
+  background: #691C32!important;
+  border: 2px solid #691C32 !important;
+}
+
+.btn-primary:hover {
+  /*font-weight: bold;*/
+  color: #691C32!important;
+  background: #FFFFFF !important;
+  border: 2px solid #691C32 !important;
+}
+
+
+/* Estilos de crear area */
+.card-header{
+  background-color: #BC955C;
+  color: white;
+}
+
+.card-body{
+  background-color: #f2f2f2;
+}
+
+
+
+
+
+
+/*Estilo de menú */
+
+
+ul, ol {
+  list-style:none;
+}
+
+
+
+.nav > li {
+  float:left;
+  cursor: pointer;
+}
+
+.nav li a {
+  background-color:#691C32;
+  color:#691C32;
+  text-decoration:none;
+  padding:10px 12px;
+  display:block;
+}
+
+.nav li a:hover {
+  background-color:#ffffff;
+  color:#691C32
+}
+.nav.sidebar-nav li a:hover {
+  background-color: #ffffff     !important;
+  color: #691C32 !important; /* Opcional: para asegurar que el texto sea visible */
+}
+
+
+.nav li ul {
+  display:none;
+  position:absolute;
+  min-width:140px;
+}
+
+.nav li:hover > ul {
+  display:block;
+}
+
+.nav li ul li {
+  position:relative;
+}
+
+.nav li ul li ul {
+  right:-140px;
+  top:0px;
+}
+
+.logoContainer{
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 45vw;
+}
+.logo img{
+  width: 200px;
+  height: 50px;
+}
+
+
+.logo2 img{
+  width: 100px;
+  height: 100px;
+}
+
+
+
+.btn-primary:focus {
+  box-shadow: none !important;
+}
+
+.btn-secondary {
+  background: #F39C12 !important;
+  border: 2px solid #F39C12 !important;
+}
+
+.btn-secondary:hover {
+  /*font-weight: bold;*/
+  color: #F39C12 !important;
+  background: #FFFFFF !important;
+  border: 2px solid #F39C12 !important;
+}
+
+.btn-secondary:focus {
+  box-shadow: none !important;
+}
+
+.btn-warning {
+  background: #CB4335 !important;
+  border: 2px solid #CB4335 !important;
+}
+
+.btn-warning:hover {
+  font-weight: bold;
+  color: #CB4335 !important;
+  background: #FFFFFF !important;
+  border: 2px solid #CB4335 !important;
+}
+
+.btn-warning:focus {
+  box-shadow: none !important;
+}
+
+.bg-nav {
+	background: #691C32 !important;
+}
+
+#btnLogout:hover {
+	font-weight: bold;
+	color: #691C32 !important;
+}
+
+#btn-admin {
+  text-decoration: none;
+  color: rgb(255, 255, 255);
+}
+
+#btn-admin:hover {
+  font-weight: bold;
+  color: #691C32;
+}
+
+
+
+
+/*  Estolos para los tipo de evaluacion */
+
+.cc-selector input{
+    margin:0;padding:0;
+    -webkit-appearance:none;
+       -moz-appearance:none;
+            appearance:none;
+}
+
+.dfa{background-image:url(../eva_ingles.png);}
+.ingles{background-image:url(../eva_ingles.png);}
+.psicologia{background-image:url(../eva_ingles.png);}
+
+.drinkcard-cc{
+    cursor:pointer;
+    background-size:contain;
+    background-repeat:no-repeat;
+    display:inline-block;
+    width:100px;height:70px;
+    -webkit-transition: all 100ms ease-in;
+       -moz-transition: all 100ms ease-in;
+            transition: all 100ms ease-in;
+    -webkit-filter: brightness(1.8) grayscale(1) opacity(.7);
+       -moz-filter: brightness(1.8) grayscale(1) opacity(.7);
+            filter: brightness(1.8) grayscale(1) opacity(.7);
+}
+
+.drinkcard-cc:hover{
+    -webkit-filter: brightness(1.2) grayscale(.5) opacity(.9);
+       -moz-filter: brightness(1.2) grayscale(.5) opacity(.9);
+            filter: brightness(1.2) grayscale(.5) opacity(.9);
+}
+
+.w-5 {
+  width: 5%;
+}
+
+.w-10 {
+    width: 10%;
+}
+
+.w-15 {
+    width: 15%;
+}
+
+.w-20 {
+    width: 20%;
+}
+
+.w-25 {
+    width: 25%;
+}
+
+.w-30 {
+    width: 30%;
+}
+
+.w-40 {
+    width: 40%;
+}
+
+.w-60 {
+    width: 60%;
+}
+
+.w-70 {
+    width: 70%;
+}
+
+.w-80 {
+    width: 80%;
+}
+
+.w-90 {
+    width: 90%;
+}
+
+
+
+.nav a {
+  background-color: #FFFFFF;
+  color: #691C32;
+  border: 2px solid #691C32;
+  padding: 8px 16px;
+  margin-right: 5px;
+  text-decoration: none;
+  border-radius: 4px;
+  transition: all 0.3s ease;
+  border: 1px solid #691C32 !important ;
+
+}
+
+/* Hover del nav link */
+.nav a:hover {
+  background-color: #691C32;
+  color: #FFFFFF;
+  border: 2px solid #691C32;
+  font-weight: bold;
+}
+
+/* Activo */
+.nav a.active {
+  background-color: #691C32 !important; 
+  color: #FFFFFF !important;
+  border: 2px solid #691C32 ;
+  font-weight: bold !important;
+}
+
+/* Hover sobre activo */
+.nav a.active:hover {
+  background-color: #691C32;
+  color: #FFFFFF;
+  border: 2px solid #691C32;
+}
+
+/* Selección de texto (opcional, para que quede igual) */
+::selection {
+  background: #A57F2C;
+  color: #000000;
+}
+
+::-moz-selection {
+  background: #691C32cc;
+}
+
+
+
+
+#snackbar {
+  visibility: hidden !important; /* Hidden by default. Visible on click */
+  min-width: 250px; /* Set a default minimum width */
+  margin-left: -125px; /* Divide value of min-width by 2 */
+  background-color: #333; /* Black background color */
+  color: #ff0000; /* White text color */
+  text-align: center; /* Centered text */
+  border-radius: 2px; /* Rounded borders */
+  padding: 16px; /* Padding */
+  position: fixed; /* Sit on top of the screen */
+  z-index: 1; /* Add a z-index if needed */
+  left: 50%; /* Center the snackbar */
+  bottom: 30px; /* 30px from the bottom */
+}
+
+/* Show the snackbar when clicking on a button (class added with JavaScript) */
+#snackbar.show {
+  visibility: visible !important; /* Show the snackbar */
+  /* Add animation: Take 0.5 seconds to fade in and out the snackbar.
+  However, delay the fade out process for 2.5 seconds */
+  -webkit-animation: fadein 0.5s, fadeout 0.5s 2.5s;
+  animation: fadein 0.5s, fadeout 0.5s 2.5s;
+}
+
+/* Animations to fade the snackbar in and out */
+@-webkit-keyframes fadein {
+  from {bottom: 0; opacity: 0;}
+  to {bottom: 30px; opacity: 1;}
+}
+
+@keyframes fadein {
+  from {bottom: 0; opacity: 0;}
+  to {bottom: 30px; opacity: 1;}
+}
+
+@-webkit-keyframes fadeout {
+  from {bottom: 30px; opacity: 1;}
+  to {bottom: 0; opacity: 0;}
+}
+
+@keyframes fadeout {
+  from {bottom: 30px; opacity: 1;}
+  to {bottom: 0; opacity: 0;}
+}
+
+

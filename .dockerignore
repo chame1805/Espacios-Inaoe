@@ -1,0 +1,6 @@
+res/vendor
+res/tcpdf
+res/php
+.git
+temp
+*.log
