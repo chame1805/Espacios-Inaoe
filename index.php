@@ -14,7 +14,7 @@ if(isset($_SESSION['username']))
 <?php if(!isset($_SESSION['username'])): ?>
 <head>
 	<meta charset="UTF-8">
-	<title>Sistema de Libración de áreas</title>
+	<title>Sistema de Administración de Espacios - INAOE</title>
 	<link rel="stylesheet" href="assets/css/bootstrap.min.css">
 	<link rel="stylesheet" href="assets/css/estilos.css">
 	<link rel="stylesheet" href="./assets/css/navLogin.css">
@@ -64,7 +64,7 @@ if(isset($_SESSION['username']))
 
 					<div align="center" style="padding-top: 10px;">
 						<!--/<img src="assets/images/siste_4.png" style="max-width:100%;width: 300px; height:100px; align:center">-->
-						<h4 style="color:black; padding-top: 10px">Sistema de Libración de áreas</h4>
+						<h4 style="color:black; padding-top: 10px">Sistema de Administración de Espacios Académicos</h4>
 
 					</div>
 
@@ -72,8 +72,8 @@ if(isset($_SESSION['username']))
 						<div class="form-group">
 							<div style="padding: 50px; padding-top: 20px;">
 								<div class="input-group mb-3">
-									<span class="input-group-text" id="basic-addon1"><i class="fa-solid fa-user"></i></span>
-									<input type="text" class="form-control" maxlength="50" id="username" placeholder="Nombre de usuario">
+									<span class="input-group-text" id="basic-addon1"><i class="fa-solid fa-envelope"></i></span>
+									<input type="email" class="form-control" maxlength="150" id="username" placeholder="Correo institucional">
 								</div>
 								<div class="input-group mb-3">
 									<span class="input-group-text" id="basic-addon1"><i class="fa-solid fa-lock"></i></span>

@@ -1,56 +1,41 @@
 <?php
 	date_default_timezone_set("America/Mexico_City");
 	require_once  '../../model/db_connection.php';
-	function getRealIpAddr() {
-		if (!empty($_SERVER['HTTP_CLIENT_IP']))   //check ip from share internet
-		{
-		  $ip=$_SERVER['HTTP_CLIENT_IP'];
-		}
-		elseif (!empty($_SERVER['HTTP_X_FORWARDED_FOR']))   //to check ip is pass from proxy
-		{
-		  $ip=$_SERVER['HTTP_X_FORWARDED_FOR'];
-		}
-		else
-		{
-		  $ip=$_SERVER['REMOTE_ADDR'];
-		}
-		return $ip;
-	}
 
 	class login {
 
-		// Usuario Existe
-		function loginUser($username, $password){
-			
+		function loginUser($correo, $password){
 			session_start();
-			$con=new DBconnection();
-			$con->openDB();			
-			
-			//Convertir la contraseña ingresada a MD5
-			$password = md5($password);
+			$con = new DBconnection();
+			$con->openDB();
 
-			$user=$con->query("SELECT id_user, username, fk_type, permission, CONCAT (name || ' ' || surname || ' ' || second_surname) AS name , fk_area FROM users
-								LEFT JOIN user_area ON user_area.fk_user = users.id_user
-			 					WHERE users.username = '".$username."' AND users.password = '".$password."' AND users.status=1");		
+			$res = $con->queryParams(
+				"SELECT u.id_usuario, u.correo_institucional, u.nombre_completo,
+				        u.password_hash, r.nombre AS rol_nombre, r.id_rol
+				 FROM   usuarios u
+				 INNER JOIN roles r ON u.id_rol = r.id_rol
+				 WHERE  u.correo_institucional = $1
+				   AND  u.activo = true",
+				[trim($correo)]
+			);
 
-			$validateUser = pg_fetch_row($user);
+			$row = pg_fetch_assoc($res);
 
-			if ( $validateUser > 0)
-			{				
-				$_SESSION['id_user'] = $validateUser[0];
-				$_SESSION["username"] = $validateUser[1];
-				$_SESSION["type"] = $validateUser[2];
-				$_SESSION["permission"] = $validateUser[3];
-				$_SESSION["name"] = $validateUser[4];
-				$_SESSION["id_area"] = $validateUser[5];
+			if ($row && password_verify($password, $row['password_hash'])) {
+				$_SESSION['id_usuario'] = $row['id_usuario'];
+				$_SESSION['username']   = $row['correo_institucional'];
+				$_SESSION['name']       = $row['nombre_completo'];
+				$_SESSION['rol']        = $row['rol_nombre'];
+				$_SESSION['id_rol']     = $row['id_rol'];
+
+				$id = intval($row['id_usuario']);
+				$con->query("UPDATE usuarios SET ultimo_acceso = NOW() WHERE id_usuario = $id");
 				$con->closeDB();
-				return $validateUser[2];
-			}
-			else
-			{
+				return $row['rol_nombre'];
+			} else {
 				$con->closeDB();
 				return "no exit";
 			}
-		}		
+		}
 	}
 ?>

@@ -63,20 +63,20 @@ $("#login-form").submit(function(event) {
     var username = $("#username").val();
     var password = $("#password").val();  
      
-    if(username != '' || password != '' ) {
+    if(username != '' && password != '' ) {
                 $.ajax({
                     url: "controller/signin/controller_login.php",
                     cache: false,
                     type: 'POST',
                     data: { action:1 , username: username, password: password },
                     success: function(response){
-                        console.log("login-form ->"+response);
-                        if(response == "no exit")
+                        var rol = $.trim(response);
+                        if(rol == "no exit")
                         {
                              bootbox.alert({
                                 closeButton: false,
                                 title: 'Error en la información de acceso. ',
-                                message: 'Favor de verificar el usuario y contraseña.',
+                                message: 'Favor de verificar el correo y contraseña.',
                                 closeButton: false,
                                 backdrop: true,
                                 onEscape:true,
@@ -87,20 +87,15 @@ $("#login-form").submit(function(event) {
                                     }
                                 }
                             });
-                        }
-                        if(response == 1 || response == 2 || response == 3)
-                        {
+                        } else {
                             location.href = "view/home/home.php";
                         }
-                        
-                        
                     }
                 });
     } else {
         bootbox.alert({
             closeButton: false,
             message: 'Todos los campos son obligatorios.',
-            closeButton: false,
             backdrop: true,
             onEscape:true,
             buttons: {

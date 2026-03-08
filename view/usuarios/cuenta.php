@@ -1,237 +1,220 @@
-<?php date_default_timezone_set("America/Mexico_City"); ?>
-<?php session_start();
+﻿<?php
+date_default_timezone_set("America/Mexico_City");
+session_start();
+header("Cache-Control: no-cache, must-revalidate");
+header("Expires: Sat, 26 Jul 1997 05:00:00 GMT");
 
-// Validar sesión activa
 if (!isset($_SESSION['username'])) {
-    // Si no hay sesión iniciada, redirigir al index (login)
     header("Location: ../../index.php");
     exit();
 }
 
-// Validacion de caracteres en el nombre de usuario
-$nombreUsuario = $_SESSION['name'];
-if (strlen($nombreUsuario) > 16) {
-    $nombreUsuario = substr($nombreUsuario, 0, 16) . "...";
-}
-
+$nombre     = $_SESSION['name']       ?? 'Usuario';
+$rol        = $_SESSION['rol']        ?? '';
+$id_usuario = $_SESSION['id_usuario'] ?? 0;
+$corto      = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
 ?>
-<!DOCTYPE html> 
-<html lang="en">
+<!DOCTYPE html>
+<html lang="es">
 <head>
-	<meta charset="UTF-8">
-	<title>Mi cuenta</title>
-	<link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.3.1/css/bootstrap.min.css">
-	<link rel="stylesheet" href="../../assets/css/bootstrap-select.min.css">
-	<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.11.2/css/all.css">
-	<link rel="stylesheet" href="../../assets/css/estilos.css">
-	<link rel="stylesheet" href="../../assets/css/sidebar.css">
-	<link rel="stylesheet" href="../../assets/css/navInaoe.css">
-	<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.1.1/css/all.min.css" integrity="sha512-KfkfwYDsLkIlwQp6LFnl8zNdLGxu9YAA1QvwINks4PhcElQSvqcyVLLD9aMhXd13uQjoXtEKNosOWaZqXgel0g==" crossorigin="anonymous" referrerpolicy="no-referrer" />
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mi Cuenta - INAOE</title>
+    <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.3.1/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.1.1/css/all.min.css"
+          integrity="sha512-KfkfwYDsLkIlwQp6LFnl8zNdLGxu9YAA1QvwINks4PhcElQSvqcyVLLD9aMhXd13uQjoXtEKNosOWaZqXgel0g=="
+          crossorigin="anonymous" referrerpolicy="no-referrer">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.css">
+    <link rel="stylesheet" href="../../assets/css/estilos.css">
+    <link rel="stylesheet" href="../../assets/css/sidebar.css">
+    <link rel="stylesheet" href="../../assets/css/navInaoe.css">
+    <style>
+        .info-card { background:#fff; border-radius:10px; padding:28px 32px; box-shadow:0 2px 10px rgba(0,0,0,.07); }
+        .info-row { display:flex; align-items:flex-start; gap:16px; padding:14px 0; border-bottom:1px solid #eee; }
+        .info-row:last-child { border-bottom:none; }
+        .info-row .icon-box { width:40px;height:40px;background:#f0e6eb;border-radius:8px;
+                              display:flex;align-items:center;justify-content:center;flex-shrink:0;color:#691C32;font-size:17px; }
+        .info-row .label { font-size:12px;color:#888;margin-bottom:2px; }
+        .info-row .value { font-size:15px;color:#222;font-weight:500; }
+    </style>
 </head>
 <body>
 
-<nav class="navbar navbar-expand-lg navbar-light bg-nav">
+<div class="loader"></div>
 
-        <div class="row mx-md-n5">
-            <div class="col px-md-5">
-                <div>
+<div id="wrapper">
+    <div class="overlay"></div>
 
+    <!-- SIDEBAR -->
+    <nav class="navbar navbar-inverse fixed-top" id="sidebar-wrapper" role="navigation">
+        <ul class="nav sidebar-nav">
+            <div class="sidebar-header">
+                <div class="sidebar-brand">
+                    <span style="color:white;font-weight:bold;font-size:18px;">INAOE</span>
                 </div>
             </div>
-            <div id="user" hidden><?php echo $_SESSION['name']; ?></div>
+            <li><a href="../home/home.php"><i class="fas fa-home mr-2"></i>Inicio</a></li>
+            <?php if ($rol === 'admin'): ?>
+            <li><a href="../espacios/espacios.php"><i class="fas fa-door-open mr-2"></i>Espacios</a></li>
+            <li><a href="../edificios/edificios.php"><i class="fas fa-building mr-2"></i>Edificios</a></li>
+            <li><a href="../asignaciones/asignaciones.php"><i class="fas fa-calendar-check mr-2"></i>Asignaciones</a></li>
+            <li><a href="../solicitudes/solicitudes.php"><i class="fas fa-file-alt mr-2"></i>Solicitudes</a></li>
+            <li><a href="../usuarios/usuarios.php"><i class="fas fa-users mr-2"></i>Usuarios</a></li>
+            <?php elseif ($rol === 'alumno'): ?>
+            <li><a href="../solicitudes/mis_solicitudes.php"><i class="fas fa-file-alt mr-2"></i>Mis Solicitudes</a></li>
+            <li><a href="../asignaciones/asignaciones.php"><i class="fas fa-calendar-check mr-2"></i>Mis Asignaciones</a></li>
+            <?php endif; ?>
+            <li><a href="../usuarios/cuenta.php" class="active-link"><i class="fas fa-user mr-2"></i><?= htmlspecialchars($corto) ?></a></li>
+            <li><a href="#" id="btnLogout"><i class="fas fa-sign-out-alt mr-2"></i>Cerrar Sesi&oacute;n</a></li>
+        </ul>
+    </nav>
+
+    <!-- PAGE CONTENT -->
+    <div id="page-content-wrapper">
+        <button type="button" class="hamburger animated fadeInLeft is-closed" data-toggle="offcanvas">
+            <span class="hamb-top"></span><span class="hamb-middle"></span><span class="hamb-bottom"></span>
+        </button>
+
+        <!-- Nav gob.mx -->
+        <div class="container-fluid p-0">
+            <nav class="navbar" style="background-color:#691C32;padding:7px 24px;">
+                <a href="https://www.gob.mx/">
+                    <img src="https://framework-gb.cdn.gob.mx/landing/img/logoheader.svg" height="28" alt="Gobierno de M&eacute;xico">
+                </a>
+                <div class="d-flex align-items-center" style="gap:20px;">
+                    <a href="https://www.gob.mx/tramites" style="color:#fff;font-size:13px;text-decoration:none;">Tr&aacute;mites</a>
+                    <a href="https://www.gob.mx/gobierno" style="color:#fff;font-size:13px;text-decoration:none;">Gobierno</a>
+                    <a href="https://www.gob.mx/busqueda" style="color:#fff;font-size:13px;text-decoration:none;"><i class="fas fa-search"></i></a>
+                </div>
+            </nav>
+            <nav class="navbarINAOE" style="display:flex;align-items:center;justify-content:space-between;padding:0 24px;">
+                <div class="seccionesINAOE"><li><a href="https://www.inaoep.mx/">INAOE</a></li></div>
+                <div class="seccionesEstatus"><li><a>Mi Cuenta</a></li></div>
+            </nav>
         </div>
 
-        <div class="collapse navbar-collapse" id="navbarSupportedContent">
-            <div class=""></div>
+        <!-- CONTENIDO -->
+        <div class="container mt-4" style="max-width:800px;">
 
-            <div id="wrapper">
-                <div class="overlay"></div>
-
-                <!-- Sidebar -->
-                <nav class="navbar navbar-inverse fixed-top" id="sidebar-wrapper" role="navigation">
-                    <ul class="nav sidebar-nav">
-                        <div class="sidebar-header">
-                            <div class="sidebar-brand">
-                                <span class="align:left" style="color: white; font-weight: bold; font-size: 20px;">Cuenta</span>
-                            </div>
-                        </div>
-                        <?php if ($_SESSION['type'] == 0 ): ?>	
-							<li><a class="dropdown-item" href="../administracion/administracion.php">Administración</a></li>
-							<?php endif; ?>
-							<?php if ($_SESSION['type'] == 1 || $_SESSION['type'] == 2): ?>
-							<li><a class="dropdown-item" href="../programas_academicos/programas_academicos.php">Programas académicos</a> </li>							
-							<?php endif; ?>
-                            <?php if ($_SESSION['type'] == 1 || $_SESSION['type'] == 2): ?>
-							<li><a class="dropdown-item" href="../areas/areas.php">Áreas</a></li>
-							<?php endif; ?>
-                            <?php if ($_SESSION['type'] == 1 || $_SESSION['type'] == 2): ?>
-							<li><a class="dropdown-item" href="../alumnos/alumnos.php">Alumnos</a></li>
-							<?php endif; ?>
-							<?php if ($_SESSION['type'] == 1): ?>
-							<li><a class="dropdown-item" href="../tipo_usuarios/tipo_usuarios.php">Tipo de usuarios</a> </li>	
-							<?php endif; ?>
-                            <?php if ($_SESSION['type'] == 1 || $_SESSION['type'] == 2): ?>
-							<li><a class="dropdown-item" href="../usuarios/usuarios.php">Usuarios</a> </li>							
-							<?php endif; ?>
-							<?php if ($_SESSION['type'] == 1 || $_SESSION['type'] == 2): ?>
-							<li><a class="dropdown-item" href="../employee/employee.php">Empleados</a> </li>							
-							<?php endif; ?>
-							<?php if ($_SESSION['type'] == 1 || $_SESSION['type'] == 2): ?>
-							<li><a class="dropdown-item" href="../process/process.php">Gestión de Procesos</a> </li>							
-							<?php endif; ?>
-							<?php if ($_SESSION['type'] == 3): ?>
-							<li><a class="dropdown-item" href="../liberacion_area/liberacion_area.php">Liberación del área</a></li>
-							<?php endif; ?>
-                        <li><a class="dropdown-item" id="navbarDropdown1" href="../usuarios/cuenta.php">
-                                <span class="ctrl-control h5 text-align-right" id="username" style="font-size: 13px;">
-                                    <i class="fas fa-user"></i>
-                                    <?php echo $nombreUsuario; ?>
-                                    <i class="fa-solid fa-caret-down"></i>
-                                </span>
-                                </a>
-
-                            <ul>
-                            <li>
-                            <a id="btnLogout" href="#">
-                                <span class="ctrl-control h6">Cerrar Sesión</span>
-                            </a>
-                            </li>                            
-                        </ul>
-                        </li>
-                    </ul>
-
-                </nav>
-                <!-- /#sidebar-wrapper -->
-
-                <!-- Page Content -->
-
-                <div id="page-content-wrapper">
-                    <button type="button" class="hamburger animated fadeInLeft is-closed" data-toggle="offcanvas">
-                        <span class="hamb-top"></span>
-                        <span class="hamb-middle"></span>
-                        <span class="hamb-bottom"></span>
-                    </button>
-                    <div class="container">
-
+            <!-- Card bienvenida -->
+            <div class="mb-4" style="background:linear-gradient(135deg,#691C32 0%,#9e2a47 100%);color:#fff;border-radius:12px;padding:28px 32px;">
+                <div class="d-flex align-items-center" style="gap:20px;">
+                    <div style="width:60px;height:60px;border:3px solid rgba(255,255,255,.4);border-radius:50%;
+                                display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                        <i class="fas fa-user" style="font-size:24px;opacity:.85;"></i>
                     </div>
-
+                    <div>
+                        <h4 class="mb-1" style="font-weight:700;"><?= htmlspecialchars($nombre) ?></h4>
+                        <p class="mb-0" style="opacity:.8;font-size:14px;">
+                            Rol: <span style="background:rgba(255,255,255,.2);padding:2px 10px;border-radius:10px;font-size:11px;">
+                                <?= htmlspecialchars(strtoupper($rol)) ?>
+                            </span>
+                        </p>
+                    </div>
                 </div>
             </div>
+
+            <!-- Informaci&oacute;n del usuario -->
+            <div class="info-card mb-4">
+                <h6 style="color:#691C32;font-weight:700;margin-bottom:20px;">
+                    <i class="fas fa-id-card mr-2"></i>Mi Informaci&oacute;n
+                </h6>
+
+                <div class="info-row">
+                    <div class="icon-box"><i class="fas fa-user"></i></div>
+                    <div><div class="label">Nombre completo</div><div class="value" id="mi-nombre">&mdash;</div></div>
+                </div>
+                <div class="info-row">
+                    <div class="icon-box"><i class="fas fa-envelope"></i></div>
+                    <div><div class="label">Correo institucional</div><div class="value" id="mi-correo">&mdash;</div></div>
+                </div>
+                <div class="info-row">
+                    <div class="icon-box"><i class="fas fa-id-badge"></i></div>
+                    <div><div class="label">Matr&iacute;cula</div><div class="value" id="mi-matricula">&mdash;</div></div>
+                </div>
+                <div class="info-row">
+                    <div class="icon-box"><i class="fas fa-shield-alt"></i></div>
+                    <div><div class="label">Rol</div><div class="value" id="mi-rol">&mdash;</div></div>
+                </div>
+                <div class="info-row">
+                    <div class="icon-box"><i class="fas fa-graduation-cap"></i></div>
+                    <div><div class="label">Programa acad&eacute;mico</div><div class="value" id="mi-programa">&mdash;</div></div>
+                </div>
+                <div class="info-row">
+                    <div class="icon-box"><i class="fas fa-phone"></i></div>
+                    <div><div class="label">Tel&eacute;fono</div><div class="value" id="mi-telefono">&mdash;</div></div>
+                </div>
+                <div class="info-row">
+                    <div class="icon-box"><i class="fas fa-calendar"></i></div>
+                    <div><div class="label">Generaci&oacute;n</div><div class="value" id="mi-generacion">&mdash;</div></div>
+                </div>
+                <div class="info-row">
+                    <div class="icon-box"><i class="fas fa-calendar-alt"></i></div>
+                    <div><div class="label">Fecha de registro</div><div class="value" id="mi-fecha">&mdash;</div></div>
+                </div>
+            </div>
+
+            <!-- Bot&oacute;n cambiar contrase&ntilde;a -->
+            <div class="text-center mb-4">
+                <button class="btn btn-outline-dark" onclick="$('#modalPassword').modal('show')">
+                    <i class="fas fa-key mr-1"></i> Cambiar contrase&ntilde;a
+                </button>
+            </div>
+        </div>
+
+        <br>
+        <?php include '../components/footer/footer.php'; ?>
     </div>
-	<div class="container-fluid">
-            <div class="contNav">
-                <div class="contGob">
-                    <a class="navbar-brand" href="https://www.gob.mx/"><img
-                        src="https://framework-gb.cdn.gob.mx/landing/img/logoheader.svg" width="110" height="35"
-                        alt="PÃƒÂ¡gina de inicio, Gobierno de MÃƒÂ©xico"></a>
-                </div>
-               
-            <div class="secciones">
-                <li><a href="https://www.gob.mx/tramites">Trámites</a></li>
-                <li><a href="https://www.gob.mx/gobierno">Gobierno</a></li>
-                <a href="https://www.gob.mx/busqueda"><span class="sr-only">Búsqueda</span><i class="fa fa-search" style="color: white;"></i></a>
+</div>
 
+<!-- MODAL CAMBIAR CONTRASE&Ntilde;A -->
+<div class="modal fade" id="modalPassword" tabindex="-1" role="dialog">
+    <div class="modal-dialog modal-dialog-centered" role="document">
+        <div class="modal-content">
+            <div class="modal-header" style="background:#691C32;color:#fff;">
+                <h5 class="modal-title">Cambiar contrase&ntilde;a</h5>
+                <button type="button" class="close text-white" data-dismiss="modal"><span>&times;</span></button>
             </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label>Contrase&ntilde;a actual</label>
+                    <input type="password" class="form-control" id="currentPassword">
+                </div>
+                <div class="form-group">
+                    <label>Nueva contrase&ntilde;a</label>
+                    <input type="password" class="form-control" id="newPassword">
+                </div>
+                <div class="form-group">
+                    <label>Repetir contrase&ntilde;a</label>
+                    <input type="password" class="form-control" id="confirmPassword">
+                </div>
+                <small class="text-muted">M&iacute;n. 8 caracteres, 1 may&uacute;scula, 1 min&uacute;scula, 1 n&uacute;mero</small>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btnCancel" data-dismiss="modal">Cancelar</button>
+                <button class="btn btn-success" onclick="saveMyPassword(<?= intval($id_usuario) ?>)">Guardar</button>
             </div>
         </div>
-    </nav>
-    <nav class="navbarINAOE">
-        <div class="container-fluid">
-            <div class="contNav">
-                <div class="seccionesINAOE">
-                    <li><p class="text_inaoe">INAOE</p></li>
-                </div>
-               
-            <div class="seccionesEstatus">
-                <li><a>Información de usuario</a></li>
-            </div>
-            </div>
-        </div>
-    </nav>
+    </div>
+</div>
 
-	<div class="container mt-5">
-		<div id="info"  class="d-none" style="text-align: center;" >  
-		<span style="color: black; font-weight: bold; font-size: 16px; align:left; ">MI CUENTA</span><br>
-		<br><br>
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/popper.js/1.14.7/umd/popper.min.js"></script>
+<script src="https://stackpath.bootstrapcdn.com/bootstrap/4.3.1/js/bootstrap.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/bootbox.js/5.3.2/bootbox.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js"></script>
+<script src="../../assets/js/sidebar.js"></script>
+<script src="../../controller/signin/script_login.js"></script>
+<script src="../../controller/usuarios/script_usuarios.js"></script>
+<script>
+    $(function () {
+        $(".loader").fadeOut("slow");
+        loadMiCuenta(<?= intval($id_usuario) ?>);
+    });
 
-				<!--desarrollado por bryam el 29/03/2024 en esta sección se muestra los datos del usuario-->
-			<div id="user_id" data-id="<?php echo $_SESSION['id_user']; ?>" style="display: none;"></div>
-			<table class="table table-striped table-bordered">
-				<thead style="background: #691C32; color: white;">
-					<tr>
-						<th scope="col" style="text-align:center">Nombre completo</th>
-						<th scope="col" style="text-align:center">Area</th>
-						<th scope="col" style="text-align:center">Tipo de usuario</th>
-						<th scope="col" style="text-align:center">Fecha de registro</th>
-						<th scope="col" style="text-align:center">Correo</th>
-						<th scope="col" style="text-align:center">Contraseña</th>
-
-					</tr>
-				</thead>
-				<tbody class="bg-white" id="table-areas">
-					<tr>
-						<td id="full_name"></td>
-						<td id="area"></td>
-						<td id="userNme"></td>
-						<td id="fechaRegistro"></td>
-						<td id="correo"></td>
-						<td>
-							<span >**********</span>
-							<button type='button' class='btn btn-secondary btn-sm' id='btn-edit' title='Click para editar la contraseña' onclick='showModal()'><i class="fas fa-edit"></i></button>
-						</td>
-
-					</tr>
-				</tbody>
-			</table>
-
-			<!-- desarrollado por bryam el 01/04/2024 el modal campos para poner la contraseña de la sesion actual, la nueva contraseña y repetir la contraseña  -->
-
-			<div class="modal fade" id="modalEdit" tabindex="-1" role="dialog" aria-labelledby="modalEditarLabel" aria-hidden="true">
-				<div class="modal-dialog modal-dialog-centered" role="document">
-					<div class="modal-content">
-						<div class="modal-header">
-							<h5 class="modal-title" id="modalEditarLabel">Editar credenciales</h5>
-							<button type="button" class="close" data-dismiss="modal" aria-label="Close">
-								<span aria-hidden="true">&times;</span>
-							</button>
-						</div>
-						<div class="modal-body" style="display: flex; flex-direction: column; justify-content: center; align-items: center;">
-						<span >Contraseña actual *</span>
-							<input type="password" id="currentPassword">
-							<span></span>
-							<span >Nueva contraseña *</span>
-							<input type="password" id="newPassword">
-							<span></span>
-							<span >Repetir contraseña *</span>
-							<input type="password" id="confirmPassword">
-						</div>
-						<div class="modal-footer">
-						<button class="btn btnCancel btn-lg active" type="button"  data-dismiss="modal">Cerrar</button>
-						<button class="btn btnConfirm btn-lg active" type="button" id="save-exam"  onclick="saveChanges(<?php echo $_SESSION['id_user']; ?>)">Guardar</button>
-						</div>
-					</div>
-				</div>
-			</div>
-                  
-		</div>
-	</div>
-
-	
-	<br><br>
-	<?php include '../components/footer/footer.php'; ?>
-
-
-	<script src="https://code.jquery.com/jquery-3.3.1.min.js"></script>
-	<script src="https://cdnjs.cloudflare.com/ajax/libs/popper.js/1.14.7/umd/popper.min.js"></script>
-	<script src="https://stackpath.bootstrapcdn.com/bootstrap/4.3.1/js/bootstrap.min.js"></script>
-	<script src="../../assets/js/bootstrap-select.min.js"></script>
-	<script src="https://cdnjs.cloudflare.com/ajax/libs/bootbox.js/5.3.2/bootbox.min.js"></script>
-	<script src="https://unpkg.com/sweetalert/dist/sweetalert.min.js"></script>
-	<script src="../../assets/js/sidebar.js"></script>
-	<script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.1.1/js/all.min.js" integrity="sha512-6PM0qYu5KExuNcKt5bURAoT6KCThUmHRewN3zUFNaoI6Di7XJPTMoT6K0nsagZKk2OB4L7E3q1uQKHNHd4stIQ==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-	<script src="../../controller/signin/script_login.js"></script>
-	<script src="../../controller/usuarios/script_usuarios.js"></script>
+    $("#modalPassword").on("hidden.bs.modal", function () {
+        $(this).find("input[type='password']").val("");
+    });
+</script>
 </body>
 </html>
-<?php
- ?>

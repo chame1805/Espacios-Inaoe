@@ -22,7 +22,18 @@
             if (!$this->conn) {
                 die("Error: No hay conexión a la base de datos.");
             }
-            return pg_query($this->conn, $sql); // Se pasa la conexión explícitamente
+            return pg_query($this->conn, $sql);
+        }
+
+        public function queryParams($sql, $params){
+            if (!$this->conn) {
+                die("Error: No hay conexión a la base de datos.");
+            }
+            return pg_query_params($this->conn, $sql, $params);
+        }
+
+        public function escape($string){
+            return pg_escape_string($this->conn, $string);
         }
     
         public function closeDB(){
