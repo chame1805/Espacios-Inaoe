@@ -414,7 +414,7 @@ INSERT INTO espacios (id_edificio, codigo_espacio, nombre_espacio, piso, capacid
     (3, 'C-202',  'Aula 202',                2, 30, 'aula',        'disponible'),
     (1, 'A-LAB1', 'Laboratorio de Cómputo',  1, 20, 'laboratorio', 'disponible');
 
--- Admin inicial: correo = admin@inaoep.mx  /  contraseña = Admin1234!
+-- min inicial: correo = admin@inaoep.mx  /  contraseña = Admin1234!
 INSERT INTO usuarios (matricula, nombre_completo, correo_institucional, password_hash, id_rol, activo)
 VALUES (
     'ADMIN001',
