@@ -207,18 +207,6 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
                                 <option value="inactivo">Inactivo</option>
                             </select>
                         </div>
-                        <div class="col-md-3 form-group">
-                            <label>Fecha inicio</label>
-                            <input type="date" class="form-control" id="esp-fecha-inicio">
-                        </div>
-                        <div class="col-md-3 form-group">
-                            <label>Fecha término</label>
-                            <input type="date" class="form-control" id="esp-fecha-termino">
-                        </div>
-                        <div class="col-md-3 form-group">
-                            <label>Horario</label>
-                            <input type="text" class="form-control" id="esp-horario" placeholder="Ej: 08:00 - 18:00" maxlength="50">
-                        </div>
                         <div class="col-12 form-group">
                             <label>Descripción</label>
                             <textarea class="form-control" id="esp-descripcion" rows="2" maxlength="300"></textarea>

@@ -101,6 +101,9 @@ class edificios {
                 e.horario,
                 a.id_asignacion,
                 u.nombre_completo                                               AS solicitante,
+                u.matricula                                                     AS matricula,
+                p.nombre_programa                                               AS programa_alumno,
+                u.nivel_academico                                               AS grado_en_curso,
                 a.fecha_inicio AS asignacion_fecha_inicio,
                 a.fecha_fin AS asignacion_fecha_fin,
                 CONCAT(TO_CHAR(a.hora_inicio,'HH24:MI'),' - ',
@@ -125,6 +128,7 @@ class edificios {
                     LIMIT  1
              ) a ON true
              LEFT JOIN usuarios u ON u.id_usuario = a.id_usuario
+               LEFT JOIN programas_academicos p ON p.id_programa = u.id_programa
              WHERE  ed.activo = true
              ORDER  BY ed.nombre_edificio, e.codigo_espacio"
         );

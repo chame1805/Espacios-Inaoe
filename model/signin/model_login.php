@@ -46,11 +46,11 @@
 			$nombreCompleto = trim($nombre . ' ' . $apellidos);
 			$correo = strtolower(trim($correo));
 			$matricula = trim($matricula);
-			$grado = intval($gradoEnCurso);
+			$grado = trim(strtolower($gradoEnCurso));
 			$fechaIngreso = trim($ingreso);
-			$programa = trim(strtolower($programa));
+			$programa = trim($programa);
 
-			if ($nombreCompleto === '' || $correo === '' || $matricula === '' || $programa === '' || $fechaIngreso === '' || $grado <= 0 || $password === '') {
+			if ($nombreCompleto === '' || $correo === '' || $matricula === '' || $programa === '' || $fechaIngreso === '' || $grado === '' || $password === '') {
 				$con->closeDB();
 				return ['success' => false, 'message' => 'Faltan campos obligatorios.'];
 			}
@@ -65,8 +65,19 @@
 				return ['success' => false, 'message' => 'La contraseña no cumple con el formato requerido.'];
 			}
 
-			$permitidos = ['licenciatura', 'maestria', 'doctorado', 'especialidad'];
-			if (!in_array($programa, $permitidos, true)) {
+			$gradosPermitidos = ['maestria', 'doctorado'];
+			if (!in_array($grado, $gradosPermitidos, true)) {
+				$con->closeDB();
+				return ['success' => false, 'message' => 'Grado inválido.'];
+			}
+
+			$programasPermitidos = [
+				'Maestría en Ciencias en la Especialidad de Astrofísica',
+				'Doctorado en Ciencias en la Especialidad de Astrofísica',
+				'Maestría en Ciencias en la Especialidad de Electrónica',
+				'Doctorado en Ciencias en la Especialidad de Electrónica'
+			];
+			if (!in_array($programa, $programasPermitidos, true)) {
 				$con->closeDB();
 				return ['success' => false, 'message' => 'Programa inválido.'];
 			}
@@ -87,12 +98,35 @@
 				return ['success' => false, 'message' => 'No existe el rol alumno en el sistema.'];
 			}
 
+			$progRes = $con->queryParams(
+				"SELECT id_programa FROM programas_academicos WHERE nombre_programa = $1 LIMIT 1",
+				[$programa]
+			);
+			$progRow = $progRes ? pg_fetch_assoc($progRes) : null;
+			if ($progRow) {
+				$idPrograma = intval($progRow['id_programa']);
+			} else {
+				$insProg = $con->queryParams(
+					"INSERT INTO programas_academicos (nombre_programa, nivel, activo)
+					 VALUES ($1, $2::nivel_academico, true)
+					 RETURNING id_programa",
+					[$programa, $grado]
+				);
+				if (!$insProg) {
+					$dbError = $con->lastError();
+					$con->closeDB();
+					return ['success' => false, 'message' => $dbError ?: 'No se pudo registrar el programa académico.'];
+				}
+				$progNew = pg_fetch_assoc($insProg);
+				$idPrograma = intval($progNew['id_programa']);
+			}
+
 			$hash = password_hash($password, PASSWORD_BCRYPT);
 			$ins = @$con->queryParams(
-				"INSERT INTO usuarios (matricula, nombre_completo, correo_institucional, password_hash, id_rol, nivel_academico, fecha_ingreso, semestre_actual, telefono, activo, fecha_registro)
-				 VALUES ($1, $2, $3, $4, $5, $6::nivel_academico, $7, $8, $9, true, NOW())
+				"INSERT INTO usuarios (matricula, nombre_completo, correo_institucional, password_hash, id_rol, id_programa, nivel_academico, fecha_ingreso, semestre_actual, telefono, activo, fecha_registro)
+				 VALUES ($1, $2, $3, $4, $5, $6, $7::nivel_academico, $8, $9, $10, true, NOW())
 				 RETURNING id_usuario",
-				[$matricula, $nombreCompleto, $correo, $hash, intval($rolRow['id_rol']), $programa, $fechaIngreso, $grado, trim($telefono)]
+				[$matricula, $nombreCompleto, $correo, $hash, intval($rolRow['id_rol']), $idPrograma, $grado, $fechaIngreso, 1, trim($telefono)]
 			);
 
 			if (!$ins) {

@@ -126,7 +126,11 @@ if(isset($_SESSION['username']))
 						</div>
 						<div class="col-md-6 form-group">
 							<label>Grado en curso *</label>
-							<input type="number" min="1" class="form-control" id="reg-grado" required>
+							<select class="form-control" id="reg-grado" required>
+								<option value="">Seleccione...</option>
+								<option value="maestria">Maestría</option>
+								<option value="doctorado">Doctorado</option>
+							</select>
 						</div>
 					</div>
 					<div class="row">
@@ -134,10 +138,10 @@ if(isset($_SESSION['username']))
 							<label>Programa *</label>
 							<select class="form-control" id="reg-programa" required>
 								<option value="">Seleccione...</option>
-								<option value="maestria">Maestría</option>
-								<option value="doctorado">Doctorado</option>
-								<option value="licenciatura">Licenciatura</option>
-								<option value="especialidad">Especialidad</option>
+								<option value="Maestría en Ciencias en la Especialidad de Astrofísica">Maestría en Ciencias en la Especialidad de Astrofísica</option>
+								<option value="Doctorado en Ciencias en la Especialidad de Astrofísica">Doctorado en Ciencias en la Especialidad de Astrofísica</option>
+								<option value="Maestría en Ciencias en la Especialidad de Electrónica">Maestría en Ciencias en la Especialidad de Electrónica</option>
+								<option value="Doctorado en Ciencias en la Especialidad de Electrónica">Doctorado en Ciencias en la Especialidad de Electrónica</option>
 							</select>
 						</div>
 						<div class="col-md-6 form-group">
