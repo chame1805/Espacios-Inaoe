@@ -83,7 +83,7 @@ class edificios {
     public function listEdificiosConEspacios() {
         $con = new DBconnection();
         $con->openDB();
-        $res = $con->query(
+        $res = @$con->query(
             "SELECT
                 ed.id_edificio,
                 ed.nombre_edificio,
@@ -128,6 +128,11 @@ class edificios {
              WHERE  ed.activo = true
              ORDER  BY ed.nombre_edificio, e.codigo_espacio"
         );
+        if (!$res) {
+            $err = $con->lastError();
+            $con->closeDB();
+            return ['error' => $err ?: 'Error al consultar edificios.'];
+        }
         $data = [];
         while ($row = pg_fetch_assoc($res)) {
             $data[] = $row;

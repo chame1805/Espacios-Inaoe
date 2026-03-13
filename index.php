@@ -151,6 +151,12 @@ if(isset($_SESSION['username']))
 							<input type="email" class="form-control" id="reg-correo" required>
 						</div>
 						<div class="col-md-6 form-group">
+							<label>Teléfono</label>
+							<input type="tel" class="form-control" id="reg-telefono" placeholder="10 dígitos">
+						</div>
+					</div>
+					<div class="row">
+						<div class="col-md-12 form-group">
 							<label>Contraseña *</label>
 							<input type="password" class="form-control" id="reg-password" required>
 							<small class="text-muted">Mín. 8 caracteres, 1 mayúscula, 1 minúscula, 1 número</small>

@@ -31,7 +31,7 @@ var estadoConfig = {
 function loadSolicitudes() {
     $.ajax({
         url: _CTRL, type: 'POST', dataType: 'JSON',
-        data: { action: 1 },
+        data: { action: 2 },
         success: function (data) {
             var html = '';
             if (!data || data.length === 0) {
@@ -49,8 +49,8 @@ function loadSolicitudes() {
                         + 'onclick="cambiarEstado(' + s.id_solicitud + ',\'aprobado\')" title="Aprobar">'
                         + '<i class="fas fa-check"></i> Aprobar</button>'
                         + '<button class="btn btn-sm" style="background:#691C32;color:#fff;" '
-                        + 'onclick="cambiarEstado(' + s.id_solicitud + ',\'rechazado\')" title="Rechazar">'
-                        + '<i class="fas fa-times"></i> Rechazar</button>';
+                        + 'onclick="cambiarEstado(' + s.id_solicitud + ',\'cancelado\')" title="Cancelar">'
+                        + '<i class="fas fa-times"></i> Cancelar</button>';
                 }
                 html += '<tr>'
                     + '<td><span style="background:' + tc.bg + ';color:' + tc.text + ';'
@@ -77,12 +77,19 @@ function loadSolicitudes() {
 // ── Mostrar / ocultar formularios ─────────────────────────────────────────
 function mostrarFormulario(tipo) {
     $('.form-solicitud').addClass('d-none');
+    $('#tabla-solicitudes-wrapper').addClass('d-none');
     $('#form-' + tipo).removeClass('d-none');
     $('html, body').animate({ scrollTop: $('#form-' + tipo).offset().top - 80 }, 400);
 }
 
 function ocultarFormularios() {
     $('.form-solicitud').addClass('d-none');
+    $('#tabla-solicitudes-wrapper').removeClass('d-none');
+}
+
+function activarTab(btn) {
+    $('.nav-tab-gov').removeClass('active');
+    $(btn).addClass('active');
 }
 
 // ── Cargar dropdowns ───────────────────────────────────────────────────────
@@ -119,10 +126,10 @@ function cargarAsignaciones() {
 
 // ── Enviar solicitud ───────────────────────────────────────────────────────
 function enviarSolicitud(tipo) {
-    var data = { action: 2, tipo_solicitud: tipo };
+    var data = { action: 1, tipo_solicitud: tipo };
 
     if (tipo === 'nueva_asignacion') {
-        data.id_espacio    = $('#nuevo-id-espacio').val();
+        data.id_espacio_solicitado = $('#nuevo-id-espacio').val();
         data.fecha_inicio  = $('#nuevo-fecha-inicio').val();
         data.fecha_fin     = $('#nuevo-fecha-fin').val();
         data.hora_inicio   = $('#nuevo-hora-inicio').val();
@@ -132,7 +139,7 @@ function enviarSolicitud(tipo) {
     } else if (tipo === 'renovacion') {
         var sel = $('#renov-asignacion');
         data.id_asignacion_origen = sel.val();
-        data.id_espacio           = sel.find(':selected').data('espacio');
+        data.id_espacio_solicitado    = sel.find(':selected').data('espacio');
         data.fecha_inicio  = $('#renov-fecha-inicio').val();
         data.fecha_fin     = $('#renov-fecha-fin').val();
         data.hora_inicio   = $('#renov-hora-inicio').val();
@@ -142,7 +149,7 @@ function enviarSolicitud(tipo) {
     } else if (tipo === 'cancelacion') {
         var selC = $('#cancel-asignacion');
         data.id_asignacion_origen = selC.val();
-        data.id_espacio           = selC.find(':selected').data('espacio');
+        data.id_espacio_solicitado    = selC.find(':selected').data('espacio');
         data.fecha_fin            = $('#cancel-fecha-fin').val();
         data.motivo               = $('#cancel-motivo').val();
         if (!$('#cancel-acepta').is(':checked')) { toastr.warning('Debe aceptar los términos.'); return; }
@@ -171,13 +178,14 @@ function limpiarForm(tipo) {
 
 // ── Aprobar / Rechazar ─────────────────────────────────────────────────────
 function cambiarEstado(id, estado) {
-    var etiq = estado === 'aprobado' ? 'aprobar' : 'rechazar';
+    var esAprobar = estado === 'aprobado';
+    var etiq = esAprobar ? 'aprobar' : 'cancelar';
     bootbox.confirm({
-        title: '<h5>' + (estado === 'aprobado' ? 'Aprobar' : 'Rechazar') + ' solicitud</h5>',
+        title: '<h5>' + (esAprobar ? 'Aprobar' : 'Cancelar') + ' solicitud</h5>',
         message: '¿Desea <b>' + etiq + '</b> esta solicitud?',
         buttons: {
             cancel:  { label: 'Cancelar', className: 'btnCancel' },
-            confirm: { label: 'Confirmar', className: estado === 'aprobado' ? 'btn btn-dark' : 'btn btn-danger' }
+            confirm: { label: 'Confirmar', className: esAprobar ? 'btn btn-dark' : 'btn btn-danger' }
         },
         closeButton: false,
         callback: function (result) {
@@ -198,25 +206,4 @@ function cambiarEstado(id, estado) {
     });
 }
 
-// ── Logout ─────────────────────────────────────────────────────────────────
-$("#btnLogout").click(function () {
-    bootbox.confirm({
-        title: "<h4>Cerrar sesión</h4>",
-        message: "<h5>¿Desea cerrar la sesión?</h5>",
-        buttons: {
-            cancel:  { label: "Cancelar", className: "btnCancel" },
-            confirm: { label: "Aceptar",  className: "btn-success" }
-        },
-        closeButton: false,
-        callback: function (result) {
-            if (result) {
-                $.ajax({
-                    url: "../../controller/signin/controller_login.php",
-                    type: "POST",
-                    data: { action: 2 },
-                    success: function () { location.href = "../../index.php"; }
-                });
-            }
-        }
-    });
-});
+// ── Logout (manejado por script_login.js) ──────────────────────────────────

@@ -125,6 +125,10 @@ CREATE TABLE usuarios (
     telefono             VARCHAR(20),
     generacion           VARCHAR(10),
     foto_perfil_url      TEXT,
+    nivel_academico      nivel_academico,
+    fecha_ingreso        DATE,
+    semestre_actual      INT DEFAULT 1,
+    tutor_id             INT,
     activo               BOOLEAN DEFAULT TRUE,
     ultimo_acceso        TIMESTAMP,
     fecha_registro       TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -135,6 +139,9 @@ CREATE INDEX idx_usuarios_correo    ON usuarios(correo_institucional);
 CREATE INDEX idx_usuarios_matricula ON usuarios(matricula);
 CREATE INDEX idx_usuarios_rol       ON usuarios(id_rol);
 
+ALTER TABLE usuarios ADD CONSTRAINT fk_usuarios_tutor
+    FOREIGN KEY (tutor_id) REFERENCES usuarios(id_usuario) ON DELETE SET NULL;
+
 -- ==============================================================
 -- 5. MODULO DE ESPACIOS ACADEMICOS
 -- ==============================================================
@@ -144,6 +151,7 @@ CREATE TABLE espacios (
     id_edificio     INT REFERENCES edificios(id_edificio) ON DELETE RESTRICT,
     codigo_espacio  VARCHAR(20) NOT NULL UNIQUE,
     nombre_espacio  VARCHAR(100),
+    numero_oficina  VARCHAR(20),
     piso            INT NOT NULL DEFAULT 1,
     capacidad       INT NOT NULL DEFAULT 1,
     tipo_espacio    tipo_espacio_enum DEFAULT 'cubiculo',
@@ -152,6 +160,10 @@ CREATE TABLE espacios (
     tiene_ac        BOOLEAN DEFAULT FALSE,
     tiene_internet  BOOLEAN DEFAULT TRUE,
     descripcion     TEXT,
+    equipamiento_otro TEXT,
+    fecha_inicio    DATE,
+    fecha_fin       DATE,
+    horario         VARCHAR(100),
     activo          BOOLEAN DEFAULT TRUE,
     created_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP

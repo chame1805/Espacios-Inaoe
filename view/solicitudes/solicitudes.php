@@ -30,6 +30,8 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
     <style>
         .form-label-gov { font-size: 12px; font-weight: 600; color: #444; margin-bottom: 4px; display:block; }
         .btnCancel { background:#6d6e71; color:#fff; }
+        .nav-tab-gov { background:none; border:none; color:rgba(255,255,255,.7); padding:14px 22px; font-size:13px; font-weight:600; cursor:pointer; border-bottom:3px solid transparent; transition:all .2s; outline:none; }
+        .nav-tab-gov:hover, .nav-tab-gov.active { color:#fff; border-bottom-color:#fff; background:rgba(255,255,255,.1); }
     </style>
 </head>
 <body>
@@ -66,57 +68,73 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
             </nav>
         </div>
 
-        <div id="info" class="d-none container-fluid mt-4 px-4">
+        <div id="info" class="d-none" style="background:#f2f4f7;min-height:calc(100vh - 180px);">
 
-            <!-- Encabezado -->
-            <div class="d-flex justify-content-between align-items-center mb-3">
-                <h5 class="mb-0" style="color:#691C32;font-weight:700;">
-                    <i class="fas fa-sync-alt mr-2"></i>Gestión de renovaciones y solicitudes
-                </h5>
+            <!-- ── Barra de tabs gobierno ──────────────────────────────── -->
+            <div style="background:#691C32;padding:0 24px;display:flex;flex-wrap:wrap;box-shadow:0 2px 6px rgba(0,0,0,.18);">
+                <button class="nav-tab-gov active" onclick="ocultarFormularios(); loadSolicitudes(); activarTab(this)">
+                    <i class="fas fa-folder-open mr-1"></i> Mis Solicitudes
+                </button>
+                <?php if ($rol !== 'admin'): ?>
+                <button class="nav-tab-gov" onclick="mostrarFormulario('renovacion'); activarTab(this)">
+                    <i class="fas fa-redo mr-1"></i> Solicitar Renovación
+                </button>
+                <button class="nav-tab-gov" onclick="mostrarFormulario('nueva_asignacion'); activarTab(this)">
+                    <i class="fas fa-plus-circle mr-1"></i> Crear Espacio
+                </button>
+                <button class="nav-tab-gov" onclick="mostrarFormulario('cancelacion'); activarTab(this)">
+                    <i class="fas fa-ban mr-1"></i> Cancelar Espacio
+                </button>
+                <?php endif; ?>
             </div>
 
-            <!-- Botones de acción -->
-            <div class="d-flex flex-wrap mb-4" style="gap:10px;">
-                <button class="btn" style="background:#003876;color:#fff;font-weight:600;"
-                        onclick="ocultarFormularios(); loadSolicitudes();">
-                    <i class="fas fa-list mr-1"></i> Ver solicitudes
-                </button>
-                <button class="btn" style="background:#691C32;color:#fff;font-weight:600;"
-                        onclick="mostrarFormulario('renovacion')">
-                    <i class="fas fa-redo mr-1"></i> Solicitar renovación
-                </button>
-                <button class="btn" style="background:#1a1a2e;color:#fff;font-weight:600;"
-                        onclick="mostrarFormulario('nueva_asignacion')">
-                    <i class="fas fa-plus mr-1"></i> Nuevo espacio
-                </button>
-                <button class="btn" style="background:#A57F2C;color:#fff;font-weight:600;"
-                        onclick="mostrarFormulario('cancelacion')">
-                    <i class="fas fa-ban mr-1"></i> Cancelar espacio
-                </button>
+            <div class="px-4 py-4">
+
+            <!-- Encabezado tarjeta -->
+            <div style="background:#fff;border-radius:10px;border-left:5px solid #691C32;
+                        padding:20px 24px;margin-bottom:24px;
+                        box-shadow:0 1px 6px rgba(0,0,0,.08);display:flex;align-items:center;gap:18px;">
+                <div style="width:52px;height:52px;background:#f5eaec;border-radius:10px;
+                            display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                    <i class="fas fa-building" style="font-size:22px;color:#691C32;"></i>
+                </div>
+                <div>
+                    <h5 style="color:#1a1a2e;font-weight:700;margin:0 0 4px;font-size:16px;">
+                        <?= $rol === 'admin' ? 'Gestión de Solicitudes' : 'Gestión de Renovaciones y Solicitudes' ?>
+                    </h5>
+                    <p style="font-size:13px;color:#888;margin:0;">
+                        <?= $rol === 'admin'
+                            ? 'Revisa y gestiona todas las solicitudes de espacios'
+                            : 'Consulta, solicita y administra tus espacios institucionales asignados' ?>
+                    </p>
+                </div>
             </div>
 
             <!-- Tabla de solicitudes -->
-            <div style="background:#fff;border-radius:8px;box-shadow:0 1px 4px rgba(0,0,0,.07);
+            <div id="tabla-solicitudes-wrapper" style="background:#fff;border-radius:8px;box-shadow:0 1px 4px rgba(0,0,0,.07);
                         overflow:hidden;margin-bottom:28px;">
                 <div style="background:#1a1a2e;padding:12px 20px;">
-                    <span style="color:#fff;font-weight:700;font-size:14px;">Todas las solicitudes</span>
+                    <span style="color:#fff;font-weight:700;font-size:14px;">
+                        <i class="fas fa-folder mr-2"></i>
+                        <?= $rol === 'admin' ? 'Todas las solicitudes' : 'Mis solicitudes' ?>
+                    </span>
                     <small style="color:rgba(255,255,255,.6);margin-left:8px;font-size:12px;">
-                        Revisa y gestiona todas las solicitudes de espacio
+                        — <?= $rol === 'admin' ? 'Revisa y gestiona todas las solicitudes' : 'Consulta el estado de tus trámites registrados' ?>
                     </small>
                 </div>
                 <div class="table-responsive">
                     <table style="width:100%;border-collapse:collapse;font-size:13px;">
                         <thead>
-                            <tr style="background:#f5f0f1;border-bottom:2px solid #691C32;">
-                                <th style="padding:10px 14px;color:#691C32;font-weight:600;">Tipo</th>
-                                <th style="padding:10px 14px;color:#691C32;font-weight:600;">Solicitante</th>
-                                <th style="padding:10px 14px;color:#691C32;font-weight:600;">Espacio</th>
-                                <th style="padding:10px 14px;color:#691C32;font-weight:600;text-align:center;">Fecha inicio</th>
-                                <th style="padding:10px 14px;color:#691C32;font-weight:600;text-align:center;">Fecha fin</th>
-                                <th style="padding:10px 14px;color:#691C32;font-weight:600;text-align:center;">Horario</th>
-                                <th style="padding:10px 14px;color:#691C32;font-weight:600;">Estado</th>
-                                <th style="padding:10px 14px;color:#691C32;font-weight:600;text-align:center;">Fecha solicitud</th>
-                                <th style="padding:10px 14px;color:#691C32;font-weight:600;text-align:center;">Acciones</th>
+                            <tr style="background:#691C32;">
+                                <th style="padding:10px 14px;color:#fff;font-weight:600;">Tipo</th>
+                                <th style="padding:10px 14px;color:#fff;font-weight:600;">Solicitante</th>
+                                <th style="padding:10px 14px;color:#fff;font-weight:600;">Espacio</th>
+                                <th style="padding:10px 14px;color:#fff;font-weight:600;text-align:center;">Fecha inicio</th>
+                                <th style="padding:10px 14px;color:#fff;font-weight:600;text-align:center;">Fecha fin</th>
+                                <th style="padding:10px 14px;color:#fff;font-weight:600;text-align:center;">Horario</th>
+                                <th style="padding:10px 14px;color:#fff;font-weight:600;">Estado</th>
+                                <th style="padding:10px 14px;color:#fff;font-weight:600;text-align:center;">Fecha solicitud</th>
+                                <th style="padding:10px 14px;color:#fff;font-weight:600;text-align:center;">Acciones</th>
                             </tr>
                         </thead>
                         <tbody id="tbody-solicitudes">
@@ -126,14 +144,22 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
                 </div>
             </div>
 
+            <?php if ($rol !== 'admin'): ?>
+
             <!-- ── FORMULARIO: Renovación ─────────────────────────────────── -->
             <div id="form-renovacion" class="form-solicitud d-none mb-4">
-                <div style="background:#fff;border-radius:8px;border-left:4px solid #691C32;
-                            box-shadow:0 1px 4px rgba(0,0,0,.07);padding:24px;">
-                    <h6 style="font-weight:700;color:#691C32;margin-bottom:4px;">Solicitar renovación de espacio</h6>
-                    <p style="font-size:12px;color:#777;margin-bottom:20px;">
-                        Complete el formulario para solicitar la renovación de un espacio existente
-                    </p>
+                <div style="background:#fff;border-radius:10px;box-shadow:0 1px 6px rgba(0,0,0,.09);overflow:hidden;">
+                    <div style="background:#691C32;padding:16px 24px;display:flex;align-items:center;gap:14px;">
+                        <div style="width:38px;height:38px;background:rgba(255,255,255,.15);border-radius:8px;
+                                    display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                            <i class="fas fa-redo" style="color:#fff;font-size:15px;"></i>
+                        </div>
+                        <div>
+                            <h6 style="color:#fff;font-weight:700;margin:0 0 2px;font-size:14px;">Solicitar renovación de espacio</h6>
+                            <small style="color:rgba(255,255,255,.75);font-size:12px;">Complete los campos requeridos para continuar</small>
+                        </div>
+                    </div>
+                    <div style="padding:24px;">
                     <div class="row">
                         <div class="col-md-6 form-group">
                             <label class="form-label-gov">Quien lo solicita</label>
@@ -163,7 +189,7 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
                         </div>
                         <div class="col-md-6 form-group">
                             <label class="form-label-gov">Motivo</label>
-                            <textarea class="form-control form-control-sm" id="renov-motivo" rows="2"
+                            <textarea class="form-control form-control-sm" id="renov-motivo" rows="3"
                                       placeholder="Motivo de la renovación"></textarea>
                         </div>
                     </div>
@@ -174,6 +200,7 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
                             Acepto los términos y condiciones de uso <span class="text-danger">*</span>
                         </label>
                     </div>
+                    <hr style="margin:0 0 16px;">
                     <div class="d-flex" style="gap:10px;">
                         <button class="btn btn-sm btnCancel" onclick="limpiarForm('renovacion')">
                             <i class="fas fa-eraser mr-1"></i> Limpiar
@@ -183,17 +210,24 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
                             <i class="fas fa-paper-plane mr-1"></i> Enviar solicitud
                         </button>
                     </div>
+                    </div><!-- /padding -->
                 </div>
             </div>
 
             <!-- ── FORMULARIO: Nuevo espacio ──────────────────────────────── -->
             <div id="form-nueva_asignacion" class="form-solicitud d-none mb-4">
-                <div style="background:#fff;border-radius:8px;border-left:4px solid #1a1a2e;
-                            box-shadow:0 1px 4px rgba(0,0,0,.07);padding:24px;">
-                    <h6 style="font-weight:700;color:#1a1a2e;margin-bottom:4px;">Solicitar nuevo espacio</h6>
-                    <p style="font-size:12px;color:#777;margin-bottom:20px;">
-                        Complete el formulario para solicitar la asignación de un nuevo espacio
-                    </p>
+                <div style="background:#fff;border-radius:10px;box-shadow:0 1px 6px rgba(0,0,0,.09);overflow:hidden;">
+                    <div style="background:#003876;padding:16px 24px;display:flex;align-items:center;gap:14px;">
+                        <div style="width:38px;height:38px;background:rgba(255,255,255,.15);border-radius:8px;
+                                    display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                            <i class="fas fa-plus-circle" style="color:#fff;font-size:15px;"></i>
+                        </div>
+                        <div>
+                            <h6 style="color:#fff;font-weight:700;margin:0 0 2px;font-size:14px;">Solicitar nuevo espacio</h6>
+                            <small style="color:rgba(255,255,255,.75);font-size:12px;">Complete los campos requeridos para continuar</small>
+                        </div>
+                    </div>
+                    <div style="padding:24px;">
                     <div class="row">
                         <div class="col-md-6 form-group">
                             <label class="form-label-gov">Quien lo solicita</label>
@@ -223,7 +257,7 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
                         </div>
                         <div class="col-md-6 form-group">
                             <label class="form-label-gov">Motivo</label>
-                            <textarea class="form-control form-control-sm" id="nuevo-motivo" rows="2"
+                            <textarea class="form-control form-control-sm" id="nuevo-motivo" rows="3"
                                       placeholder="¿Para qué necesitas este espacio?"></textarea>
                         </div>
                     </div>
@@ -234,26 +268,34 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
                             Acepto los términos y condiciones de uso <span class="text-danger">*</span>
                         </label>
                     </div>
+                    <hr style="margin:0 0 16px;">
                     <div class="d-flex" style="gap:10px;">
                         <button class="btn btn-sm btnCancel" onclick="limpiarForm('nueva_asignacion')">
                             <i class="fas fa-eraser mr-1"></i> Limpiar
                         </button>
-                        <button class="btn btn-sm" style="background:#1a1a2e;color:#fff;"
+                        <button class="btn btn-sm" style="background:#003876;color:#fff;"
                                 onclick="enviarSolicitud('nueva_asignacion')">
                             <i class="fas fa-paper-plane mr-1"></i> Enviar solicitud
                         </button>
                     </div>
+                    </div><!-- /padding -->
                 </div>
             </div>
 
             <!-- ── FORMULARIO: Cancelar espacio ───────────────────────────── -->
             <div id="form-cancelacion" class="form-solicitud d-none mb-4">
-                <div style="background:#fff;border-radius:8px;border-left:4px solid #A57F2C;
-                            box-shadow:0 1px 4px rgba(0,0,0,.07);padding:24px;">
-                    <h6 style="font-weight:700;color:#A57F2C;margin-bottom:4px;">Cancelar espacio</h6>
-                    <p style="font-size:12px;color:#777;margin-bottom:20px;">
-                        Complete el formulario para solicitar la cancelación de un espacio asignado
-                    </p>
+                <div style="background:#fff;border-radius:10px;box-shadow:0 1px 6px rgba(0,0,0,.09);overflow:hidden;">
+                    <div style="background:#A57F2C;padding:16px 24px;display:flex;align-items:center;gap:14px;">
+                        <div style="width:38px;height:38px;background:rgba(255,255,255,.15);border-radius:8px;
+                                    display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                            <i class="fas fa-ban" style="color:#fff;font-size:15px;"></i>
+                        </div>
+                        <div>
+                            <h6 style="color:#fff;font-weight:700;margin:0 0 2px;font-size:14px;">Cancelar espacio</h6>
+                            <small style="color:rgba(255,255,255,.75);font-size:12px;">Complete los campos requeridos para continuar</small>
+                        </div>
+                    </div>
+                    <div style="padding:24px;">
                     <div class="row">
                         <div class="col-md-6 form-group">
                             <label class="form-label-gov">Quien lo solicita</label>
@@ -271,7 +313,7 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
                         </div>
                         <div class="col-md-6 form-group">
                             <label class="form-label-gov">Motivo de cancelación</label>
-                            <textarea class="form-control form-control-sm" id="cancel-motivo" rows="2"
+                            <textarea class="form-control form-control-sm" id="cancel-motivo" rows="3"
                                       placeholder="Motivo de la cancelación"></textarea>
                         </div>
                     </div>
@@ -282,6 +324,7 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
                             Acepto los términos y condiciones de uso <span class="text-danger">*</span>
                         </label>
                     </div>
+                    <hr style="margin:0 0 16px;">
                     <div class="d-flex" style="gap:10px;">
                         <button class="btn btn-sm btnCancel" onclick="limpiarForm('cancelacion')">
                             <i class="fas fa-eraser mr-1"></i> Limpiar
@@ -291,9 +334,13 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
                             <i class="fas fa-paper-plane mr-1"></i> Enviar solicitud
                         </button>
                     </div>
+                    </div><!-- /padding -->
                 </div>
             </div>
 
+            <?php endif; ?>
+
+            </div><!-- /px-4 -->
         </div>
 
         <br><br>

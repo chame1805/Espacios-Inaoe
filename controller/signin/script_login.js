@@ -33,6 +33,7 @@ $(document).ready(function() {
             programa: $("#reg-programa").val().trim(),
             ingreso: $("#reg-ingreso").val().trim(),
             correo: $("#reg-correo").val().trim().toLowerCase(),
+            telefono: $("#reg-telefono").val().trim(),
             password: $("#reg-password").val()
         };
 

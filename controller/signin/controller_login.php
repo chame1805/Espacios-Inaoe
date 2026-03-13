@@ -1,4 +1,6 @@
 <?php
+    ini_set('display_errors', '0');
+    error_reporting(0);
     require_once '../../model/signin/model_login.php';
 
     class loginController{
@@ -37,7 +39,8 @@
 				$_POST['grado_en_curso'] ?? 0,
 				$_POST['programa'] ?? '',
 				$_POST['ingreso'] ?? '',
-				$_POST['password'] ?? ''
+				$_POST['password'] ?? '',
+				$_POST['telefono'] ?? ''
 			);
 			echo json_encode($result);
 		}

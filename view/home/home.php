@@ -58,6 +58,27 @@ try {
 } catch (Exception $e) {}
 
 $fechaHora = date('j \d\e F \d\e Y');
+
+// Info directa del alumno (sin AJAX)
+$alumnoInfo = [];
+if ($rol === 'alumno' && $id_usuario) {
+    try {
+        $conA = new DBconnection();
+        $conA->openDB();
+        $rA = $conA->queryParams(
+            "SELECT u.nombre_completo, u.correo_institucional, u.matricula,
+                    u.telefono, r.nombre AS rol,
+                    COALESCE(p.nombre_programa, 'Sin programa') AS programa
+             FROM   usuarios u
+             INNER  JOIN roles r ON u.id_rol = r.id_rol
+             LEFT   JOIN programas_academicos p ON u.id_programa = p.id_programa
+             WHERE  u.id_usuario = \$1",
+            [$id_usuario]
+        );
+        if ($rA) $alumnoInfo = pg_fetch_assoc($rA) ?: [];
+        $conA->closeDB();
+    } catch (Exception $e) {}
+}
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -343,27 +364,27 @@ $fechaHora = date('j \d\e F \d\e Y');
                         <div id="info-container" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap:24px;">
                             <div style="border-radius:8px; background:#f8f9fa; padding:20px; text-align:center;">
                                 <div style="color:#999; font-size:13px; margin-bottom:8px;">Nombre completo</div>
-                                <div id="info-nombre" style="color:#333; font-weight:600; font-size:15px;">—</div>
+                                <div style="color:#333; font-weight:600; font-size:15px;"><?= htmlspecialchars($alumnoInfo['nombre_completo'] ?? $nombre) ?></div>
                             </div>
                             <div style="border-radius:8px; background:#f8f9fa; padding:20px; text-align:center;">
                                 <div style="color:#999; font-size:13px; margin-bottom:8px;">Correo institucional</div>
-                                <div id="info-correo" style="color:#333; font-weight:600; font-size:15px;">—</div>
+                                <div style="color:#333; font-weight:600; font-size:15px;"><?= htmlspecialchars($alumnoInfo['correo_institucional'] ?? '—') ?></div>
                             </div>
                             <div style="border-radius:8px; background:#f8f9fa; padding:20px; text-align:center;">
                                 <div style="color:#999; font-size:13px; margin-bottom:8px;">Matrícula</div>
-                                <div id="info-matricula" style="color:#333; font-weight:600; font-size:15px;">—</div>
+                                <div style="color:#333; font-weight:600; font-size:15px;"><?= htmlspecialchars($alumnoInfo['matricula'] ?? '—') ?></div>
                             </div>
                             <div style="border-radius:8px; background:#f8f9fa; padding:20px; text-align:center;">
                                 <div style="color:#999; font-size:13px; margin-bottom:8px;">Rol</div>
-                                <div id="info-rol" style="color:#333; font-weight:600; font-size:15px;">—</div>
+                                <div style="color:#333; font-weight:600; font-size:15px;"><?= htmlspecialchars(ucfirst($alumnoInfo['rol'] ?? $rol)) ?></div>
                             </div>
                             <div style="border-radius:8px; background:#f8f9fa; padding:20px; text-align:center;">
                                 <div style="color:#999; font-size:13px; margin-bottom:8px;">Programa académico</div>
-                                <div id="info-programa" style="color:#333; font-weight:600; font-size:15px;">—</div>
+                                <div style="color:#333; font-weight:600; font-size:15px;"><?= htmlspecialchars(ucfirst($alumnoInfo['programa'] ?? '—')) ?></div>
                             </div>
                             <div style="border-radius:8px; background:#f8f9fa; padding:20px; text-align:center;">
                                 <div style="color:#999; font-size:13px; margin-bottom:8px;">Teléfono</div>
-                                <div id="info-telefono" style="color:#333; font-weight:600; font-size:15px;">—</div>
+                                <div style="color:#333; font-weight:600; font-size:15px;"><?= htmlspecialchars($alumnoInfo['telefono'] ?: '—') ?></div>
                             </div>
                         </div>
                     </div>
@@ -397,99 +418,6 @@ $fechaHora = date('j \d\e F \d\e Y');
                 </div>
             </div>
 
-            <!-- Solicitudes de Cambios -->
-            <div class="row mb-4">
-                <div class="col-12">
-                    <div style="background:#fff; border-radius:12px; padding:32px; box-shadow:0 2px 8px rgba(0,0,0,0.07);">
-                        <h5 style="color:#691C32; margin-bottom:24px; font-weight:700;">
-                            <i class="fas fa-edit mr-2"></i>Solicitar Cambios en Espacios
-                        </h5>
-                        
-                        <ul class="nav nav-tabs" style="border-bottom:2px solid #eee; margin-bottom:24px;">
-                            <li class="nav-item">
-                                <a class="nav-link active" href="#tab-renovacion" data-toggle="tab" style="color:#691C32; font-weight:600;">Renovación</a>
-                            </li>
-                            <li class="nav-item">
-                                <a class="nav-link" href="#tab-nuevo" data-toggle="tab" style="color:#691C32; font-weight:600;">Nuevo Espacio</a>
-                            </li>
-                            <li class="nav-item">
-                                <a class="nav-link" href="#tab-cancelacion" data-toggle="tab" style="color:#691C32; font-weight:600;">Cancelación</a>
-                            </li>
-                        </ul>
-
-                        <div class="tab-content">
-                            <!-- TAB: Renovación -->
-                            <div id="tab-renovacion" class="tab-pane fade show active">
-                                <form id="form-renovacion" style="max-width:500px;">
-                                    <div class="form-group">
-                                        <label style="font-weight:600; color:#333; margin-bottom:8px;">Espacio a Renovar *</label>
-                                        <select class="form-control" id="renovar-espacio" required>
-                                            <option value="">Seleccione un espacio...</option>
-                                        </select>
-                                    </div>
-                                    <div class="form-group">
-                                        <label style="font-weight:600; color:#333; margin-bottom:8px;">Nueva Fecha de Fin *</label>
-                                        <input type="date" class="form-control" id="renovar-fecha-fin" required>
-                                    </div>
-                                    <div class="form-group">
-                                        <label style="font-weight:600; color:#333; margin-bottom:8px;">Motivo (opcional)</label>
-                                        <textarea class="form-control" id="renovar-motivo" rows="3" placeholder="Explique por qué necesita renovar..."></textarea>
-                                    </div>
-                                    <button type="submit" class="btn btn-success">Solicitar Renovación</button>
-                                </form>
-                            </div>
-
-                            <!-- TAB: Nuevo Espacio -->
-                            <div id="tab-nuevo" class="tab-pane fade">
-                                <form id="form-nuevo" style="max-width:500px;">
-                                    <div class="form-group">
-                                        <label style="font-weight:600; color:#333; margin-bottom:8px;">Espacio Solicitado *</label>
-                                        <select class="form-control" id="nuevo-espacio" required>
-                                            <option value="">Cargando espacios disponibles...</option>
-                                        </select>
-                                    </div>
-                                    <div class="row">
-                                        <div class="col-md-6">
-                                            <div class="form-group">
-                                                <label style="font-weight:600; color:#333; margin-bottom:8px;">Fecha Inicio *</label>
-                                                <input type="date" class="form-control" id="nuevo-fecha-inicio" required>
-                                            </div>
-                                        </div>
-                                        <div class="col-md-6">
-                                            <div class="form-group">
-                                                <label style="font-weight:600; color:#333; margin-bottom:8px;">Fecha Fin *</label>
-                                                <input type="date" class="form-control" id="nuevo-fecha-fin" required>
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <div class="form-group">
-                                        <label style="font-weight:600; color:#333; margin-bottom:8px;">Motivo (opcional)</label>
-                                        <textarea class="form-control" id="nuevo-motivo" rows="3" placeholder="Justifique su solicitud..."></textarea>
-                                    </div>
-                                    <button type="submit" class="btn btn-success">Solicitar Espacio</button>
-                                </form>
-                            </div>
-
-                            <!-- TAB: Cancelación -->
-                            <div id="tab-cancelacion" class="tab-pane fade">
-                                <form id="form-cancelacion" style="max-width:500px;">
-                                    <div class="form-group">
-                                        <label style="font-weight:600; color:#333; margin-bottom:8px;">Espacio a Cancelar *</label>
-                                        <select class="form-control" id="cancelar-espacio" required>
-                                            <option value="">Seleccione un espacio...</option>
-                                        </select>
-                                    </div>
-                                    <div class="form-group">
-                                        <label style="font-weight:600; color:#333; margin-bottom:8px;">Motivo (opcional)</label>
-                                        <textarea class="form-control" id="cancelar-motivo" rows="3" placeholder="Motivo de la cancelación..."></textarea>
-                                    </div>
-                                    <button type="submit" class="btn btn-danger">Solicitar Cancelación</button>
-                                </form>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
             <?php else: ?>
             <!-- Acceso rápido para otros roles -->
             <div class="row">
@@ -528,23 +456,6 @@ $fechaHora = date('j \d\e F \d\e Y');
 <?php if ($rol === 'alumno'): ?>
 <script>
 $(document).ready(function() {
-    // Cargar información del usuario
-    $.ajax({
-        url: "../../controller/usuarios/controller_usuarios.php?action=11",
-        cache: false,
-        type: 'GET',
-        dataType: 'JSON',
-        success: function(response) {
-            if (response) {
-                $('#info-nombre').text(response.nombre_completo || '—');
-                $('#info-correo').text(response.correo_institucional || '—');
-                $('#info-matricula').text(response.matricula || '—');
-                $('#info-rol').text(response.rol || '—');
-                $('#info-programa').text(response.programa || '—');
-                $('#info-telefono').text(response.telefono || '—');
-            }
-        }
-    });
 
     // Cargar asignaciones del alumno
     function cargarAsignaciones() {
@@ -556,180 +467,33 @@ $(document).ready(function() {
             success: function(response) {
                 var tbody = $('#asignaciones-tbody');
                 tbody.empty();
-                
+
                 if (!response || response.length === 0) {
                     tbody.append('<tr><td colspan="5" style="padding:16px; text-align:center; color:#999;">Sin asignaciones actuales</td></tr>');
-                    // Limpiar selectores de formularios
-                    $('#renovar-espacio').html('<option value="">Seleccione un espacio...</option>');
-                    $('#cancelar-espacio').html('<option value="">Seleccione un espacio...</option>');
                     return;
                 }
 
-                // Llenar tabla y selectores
-                var opcionesRenovacion = '<option value="">Seleccione un espacio...</option>';
-                var opcionesCancelacion = '<option value="">Seleccione un espacio...</option>';
-
                 response.forEach(function(asig) {
-                    var clase_fila = asig.vencida == 't' || asig.vencida === true ? 'style="background:#fff3cd;"' : '';
-                    var estado_badge = asig.vencida == 't' || asig.vencida === true ? 
+                    var clase_fila = (asig.vencida == 't' || asig.vencida === true) ? 'style="background:#fff3cd;"' : '';
+                    var estado_badge = (asig.vencida == 't' || asig.vencida === true) ?
                         '<span style="background:#dc3545; color:#fff; padding:4px 12px; border-radius:20px; font-size:11px; font-weight:600;">VENCIDA</span>' :
                         '<span style="background:#28a745; color:#fff; padding:4px 12px; border-radius:20px; font-size:11px; font-weight:600;">ACTIVA</span>';
 
                     tbody.append(
-                        '<tr '+clase_fila+'>' +
-                        '  <td style="padding:12px 16px;">'+asig.nombre_espacio+'</td>' +
-                        '  <td style="padding:12px 16px;">'+asig.nombre_edificio+'</td>' +
-                        '  <td style="padding:12px 16px; text-align:center;">'+asig.fecha_inicio+'</td>' +
-                        '  <td style="padding:12px 16px; text-align:center;">'+asig.fecha_fin+'</td>' +
-                        '  <td style="padding:12px 16px; text-align:center;">'+estado_badge+'</td>' +
+                        '<tr ' + clase_fila + '>' +
+                        '  <td style="padding:12px 16px;">' + asig.nombre_espacio + '</td>' +
+                        '  <td style="padding:12px 16px;">' + asig.nombre_edificio + '</td>' +
+                        '  <td style="padding:12px 16px; text-align:center;">' + asig.fecha_inicio + '</td>' +
+                        '  <td style="padding:12px 16px; text-align:center;">' + asig.fecha_fin + '</td>' +
+                        '  <td style="padding:12px 16px; text-align:center;">' + estado_badge + '</td>' +
                         '</tr>'
                     );
-
-                    if ((asig.vencida != 't' && asig.vencida !== true) || (asig.vencida == 't' || asig.vencida === true)) {
-                        opcionesRenovacion += '<option value="'+asig.id_asignacion+'">'+asig.nombre_espacio+' ('+asig.nombre_edificio+')</option>';
-                        opcionesCancelacion += '<option value="'+asig.id_asignacion+'">'+asig.nombre_espacio+' ('+asig.nombre_edificio+')</option>';
-                    }
                 });
-
-                $('#renovar-espacio').html(opcionesRenovacion);
-                $('#cancelar-espacio').html(opcionesCancelacion);
             }
         });
     }
 
-    // Cargar espacios disponibles para nueva solicitud
-    function cargarEspaciosDisponibles() {
-        $.ajax({
-            url: "../../controller/asignaciones/controller_asignaciones.php",
-            cache: false,
-            type: 'POST',
-            data: { action: 6 },
-            dataType: 'JSON',
-            success: function(response) {
-                var select = $('#nuevo-espacio');
-                select.html('<option value="">Seleccione un espacio...</option>');
-                
-                if (response && response.length > 0) {
-                    response.forEach(function(esp) {
-                        select.append('<option value="'+esp.id_espacio+'">'+esp.nombre_espacio+' - '+esp.nombre_edificio+'</option>');
-                    });
-                } else {
-                    select.html('<option value="">No hay espacios disponibles</option>');
-                }
-            }
-        });
-    }
-
-    // Formulario Renovación
-    $('#form-renovacion').on('submit', function(e) {
-        e.preventDefault();
-        var id_asignacion = $('#renovar-espacio').val();
-        if (!id_asignacion) {
-            alert('Por favor, seleccione un espacio');
-            return;
-        }
-        
-        $.ajax({
-            url: "../../controller/solicitudes/controller_solicitudes.php",
-            type: 'POST',
-            data: {
-                action: 1,
-                id_asignacion_origen: id_asignacion,
-                tipo_solicitud: 'renovacion',
-                fecha_fin: $('#renovar-fecha-fin').val(),
-                motivo: $('#renovar-motivo').val(),
-                terminos_aceptados: 1
-            },
-            dataType: 'JSON',
-            success: function(res) {
-                if (res.success) {
-                    alert('Solicitud de renovación enviada. El administrador la revisará pronto.');
-                    $('#form-renovacion')[0].reset();
-                } else {
-                    alert('Error: ' + (res.message || 'No se pudo crear la solicitud'));
-                }
-            },
-            error: function() {
-                alert('Error al enviar la solicitud. Intente nuevamente.');
-            }
-        });
-    });
-
-    // Formulario Nuevo Espacio
-    $('#form-nuevo').on('submit', function(e) {
-        e.preventDefault();
-        var id_espacio = $('#nuevo-espacio').val();
-        if (!id_espacio) {
-            alert('Por favor, seleccione un espacio');
-            return;
-        }
-
-        $.ajax({
-            url: "../../controller/solicitudes/controller_solicitudes.php",
-            type: 'POST',
-            data: {
-                action: 1,
-                id_espacio_solicitado: id_espacio,
-                tipo_solicitud: 'nueva_asignacion',
-                fecha_inicio: $('#nuevo-fecha-inicio').val(),
-                fecha_fin: $('#nuevo-fecha-fin').val(),
-                motivo: $('#nuevo-motivo').val(),
-                terminos_aceptados: 1
-            },
-            dataType: 'JSON',
-            success: function(res) {
-                if (res.success) {
-                    alert('Solicitud de nuevo espacio enviada. El administrador la revisará pronto.');
-                    $('#form-nuevo')[0].reset();
-                    cargarEspaciosDisponibles();
-                } else {
-                    alert('Error: ' + (res.message || 'No se pudo crear la solicitud'));
-                }
-            },
-            error: function() {
-                alert('Error al enviar la solicitud. Intente nuevamente.');
-            }
-        });
-    });
-
-    // Formulario Cancelación
-    $('#form-cancelacion').on('submit', function(e) {
-        e.preventDefault();
-        var id_asignacion = $('#cancelar-espacio').val();
-        if (!id_asignacion) {
-            alert('Por favor, seleccione un espacio');
-            return;
-        }
-
-        $.ajax({
-            url: "../../controller/solicitudes/controller_solicitudes.php",
-            type: 'POST',
-            data: {
-                action: 1,
-                id_asignacion_origen: id_asignacion,
-                tipo_solicitud: 'cancelacion',
-                motivo: $('#cancelar-motivo').val(),
-                terminos_aceptados: 1
-            },
-            dataType: 'JSON',
-            success: function(res) {
-                if (res.success) {
-                    alert('Solicitud de cancelación enviada. El administrador la revisará pronto.');
-                    $('#form-cancelacion')[0].reset();
-                    cargarAsignaciones();
-                } else {
-                    alert('Error: ' + (res.message || 'No se pudo crear la solicitud'));
-                }
-            },
-            error: function() {
-                alert('Error al enviar la solicitud. Intente nuevamente.');
-            }
-        });
-    });
-
-    // Cargar datos al iniciar
     cargarAsignaciones();
-    cargarEspaciosDisponibles();
 });
 </script>
 <?php else: ?>

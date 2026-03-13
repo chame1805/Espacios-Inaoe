@@ -1,4 +1,5 @@
 ﻿<?php
+session_start();
 require_once '../../model/usuarios/model_usuarios.php';
 
 class usuariosController
@@ -9,7 +10,6 @@ class usuariosController
 
     public function getMyInfo()
     {
-        session_start();
         if (!isset($_SESSION['id_usuario'])) {
             echo json_encode(["error" => "No autenticado"]);
             return;

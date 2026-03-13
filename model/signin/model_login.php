@@ -39,7 +39,7 @@
 			}
 		}
 
-		public function registerAlumno($nombre, $apellidos, $correo, $matricula, $gradoEnCurso, $programa, $ingreso, $password){
+		public function registerAlumno($nombre, $apellidos, $correo, $matricula, $gradoEnCurso, $programa, $ingreso, $password, $telefono = ''){
 			$con = new DBconnection();
 			$con->openDB();
 
@@ -88,16 +88,17 @@
 			}
 
 			$hash = password_hash($password, PASSWORD_BCRYPT);
-			$ins = $con->queryParams(
-				"INSERT INTO usuarios (matricula, nombre_completo, correo_institucional, password_hash, id_rol, nivel_academico, fecha_ingreso, semestre_actual, activo, fecha_registro)
-				 VALUES ($1, $2, $3, $4, $5, $6::nivel_academico, $7, $8, true, NOW())
+			$ins = @$con->queryParams(
+				"INSERT INTO usuarios (matricula, nombre_completo, correo_institucional, password_hash, id_rol, nivel_academico, fecha_ingreso, semestre_actual, telefono, activo, fecha_registro)
+				 VALUES ($1, $2, $3, $4, $5, $6::nivel_academico, $7, $8, $9, true, NOW())
 				 RETURNING id_usuario",
-				[$matricula, $nombreCompleto, $correo, $hash, intval($rolRow['id_rol']), $programa, $fechaIngreso, $grado]
+				[$matricula, $nombreCompleto, $correo, $hash, intval($rolRow['id_rol']), $programa, $fechaIngreso, $grado, trim($telefono)]
 			);
 
 			if (!$ins) {
+				$dbError = $con->lastError();
 				$con->closeDB();
-				return ['success' => false, 'message' => 'No se pudo crear el alumno.'];
+				return ['success' => false, 'message' => $dbError ?: 'No se pudo crear el alumno.'];
 			}
 
 			$row = pg_fetch_assoc($ins);

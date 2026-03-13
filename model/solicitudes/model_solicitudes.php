@@ -191,7 +191,7 @@ class solicitudes {
                         );
                     }
                 }
-            } elseif ($estado === 'rechazado') {
+            } elseif ($estado === 'rechazado' || $estado === 'cancelado') {
                 if ($tipo === 'nueva_asignacion' && $idEspacio) {
                     // Revertir reservado → disponible
                     $con->queryParams(
@@ -199,7 +199,7 @@ class solicitudes {
                         [$idEspacio]
                     );
                 }
-                // cancelacion rechazada: el espacio sigue ocupado, no cambia
+                // cancelacion rechazada/cancelada: el espacio sigue ocupado, no cambia
             }
         }
 
@@ -216,6 +216,7 @@ class solicitudes {
              FROM   espacios e
              JOIN   edificios ed ON ed.id_edificio = e.id_edificio
              WHERE  e.activo = true
+               AND  e.estado_actual = 'disponible'
              ORDER BY ed.nombre_edificio, e.codigo_espacio"
         );
         $data = [];

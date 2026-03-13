@@ -36,6 +36,10 @@
             return pg_escape_string($this->conn, $string);
         }
     
+        public function lastError(){
+            return $this->conn ? pg_last_error($this->conn) : '';
+        }
+
         public function closeDB(){
             if ($this->conn) {
                 pg_close($this->conn); // Se cierra la conexión correctamente

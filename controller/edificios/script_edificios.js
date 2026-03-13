@@ -9,14 +9,32 @@ $(function () {
 });
 
 function loadEdificiosAgrupados() {
+    $("#contenedor-edificios").html(
+        "<div class='text-center py-5 text-muted'><i class='fas fa-spinner fa-spin fa-2x mb-2'></i><br>Cargando edificios...</div>"
+    );
     $.ajax({
         url: "../../controller/edificios/controller_edificios.php",
         type: "POST",
         dataType: "JSON",
         data: { action: 6 },
         success: function (data) {
+            if (data && data.error) {
+                $("#contenedor-edificios").html(
+                    "<div class='alert alert-danger mt-3'><i class='fas fa-exclamation-triangle mr-2'></i>"
+                    + "<strong>Error al cargar edificios:</strong> " + data.error + "</div>"
+                );
+                return;
+            }
             datosEdificios = data;
             renderEdificios(data);
+        },
+        error: function (xhr) {
+            var msg = "No se pudo conectar con el servidor.";
+            try { var r = JSON.parse(xhr.responseText); if (r && r.error) msg = r.error; } catch(e) {}
+            $("#contenedor-edificios").html(
+                "<div class='alert alert-danger mt-3'><i class='fas fa-exclamation-triangle mr-2'></i>"
+                + "<strong>Error:</strong> " + msg + "</div>"
+            );
         }
     });
 }
@@ -131,11 +149,11 @@ function renderEdificios(data) {
                 html += "  <td style='padding:10px 16px;'>" + (f.nombre_espacio || "—") + "</td>";
                 html += "  <td style='padding:10px 16px;'>" + (f.solicitante    || "—") + "</td>";
                 html += "  <td style='padding:10px 16px;text-align:center;color:#555;'>"
-                     +       (f.fecha_inicio || "—") + "</td>";
+                     +       (f.asignacion_fecha_inicio || "—") + "</td>";
                 html += "  <td style='padding:10px 16px;text-align:center;color:#555;'>"
-                     +       (f.fecha_fin   || "—") + "</td>";
+                     +       (f.asignacion_fecha_fin   || "—") + "</td>";
                 html += "  <td style='padding:10px 16px;text-align:center;color:#555;'>"
-                     +       (f.horario !== " - " ? f.horario : "—") + "</td>";
+                     +       (f.asignacion_horario && f.asignacion_horario.trim() !== "-" ? f.asignacion_horario : "—") + "</td>";
                 html += "  <td style='padding:8px 16px;text-align:center;'>"
                      +       "<span style='background:" + est.bg + ";color:#fff;padding:4px 12px;"
                      +       "border-radius:20px;font-size:11px;font-weight:600;white-space:nowrap;'>"

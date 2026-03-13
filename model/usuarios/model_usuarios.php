@@ -48,7 +48,11 @@ class usuarios
             "SELECT u.id_usuario, u.matricula, u.nombre_completo,
                     u.correo_institucional, u.telefono, u.generacion,
                     r.nombre AS rol,
-                    COALESCE(p.nombre_programa, 'N/A') AS programa,
+                    CASE
+                        WHEN p.nombre_programa IS NOT NULL THEN p.nombre_programa
+                        WHEN u.nivel_academico IS NOT NULL THEN u.nivel_academico::text
+                        ELSE 'Sin programa'
+                    END AS programa,
                     DATE(u.fecha_registro) AS fecha_registro
              FROM usuarios u
              INNER JOIN roles r ON u.id_rol = r.id_rol
