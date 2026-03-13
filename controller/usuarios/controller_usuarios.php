@@ -67,7 +67,11 @@ class usuariosController
             $_POST["nombre"], $_POST["correo"], $_POST["matricula"],
             $_POST["id_rol"], $_POST["id_programa"] ?? null,
             $_POST["telefono"] ?? '', $_POST["generacion"] ?? '',
-            $_POST["password"]
+            $_POST["password"],
+            $_POST["nivel_academico"] ?? null,
+            $_POST["fecha_ingreso"] ?? null,
+            $_POST["semestre_actual"] ?? 1,
+            $_POST["tutor_id"] ?? null
         );
         echo json_encode($r);
     }
@@ -78,7 +82,11 @@ class usuariosController
         echo json_encode($this->usuarios->updateUser(
             $_POST["id_usuario"], $_POST["nombre"], $_POST["correo"], $_POST["matricula"],
             $_POST["id_rol"], $_POST["id_programa"] ?? null,
-            $_POST["telefono"] ?? '', $_POST["generacion"] ?? ''
+            $_POST["telefono"] ?? '', $_POST["generacion"] ?? '',
+            $_POST["nivel_academico"] ?? null,
+            $_POST["fecha_ingreso"] ?? null,
+            $_POST["semestre_actual"] ?? 1,
+            $_POST["tutor_id"] ?? null
         ));
     }
 }

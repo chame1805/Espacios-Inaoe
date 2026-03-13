@@ -1,0 +1,59 @@
+<?php
+session_start();
+require_once '../../model/solicitudes/model_solicitudes.php';
+
+class solicitudesController {
+    private $model;
+    public function __construct() { $this->model = new solicitudes(); }
+
+    public function listSolicitudes() {
+        echo json_encode($this->model->listSolicitudes());
+    }
+
+    public function saveSolicitud() {
+        $id_usuario = $_SESSION['id_usuario'] ?? 0;
+        echo json_encode($this->model->saveSolicitud(
+            $id_usuario,
+            $_POST['id_espacio']           ?? null,
+            $_POST['id_asignacion_origen'] ?? null,
+            $_POST['tipo_solicitud'],
+            $_POST['fecha_inicio']         ?? null,
+            $_POST['fecha_fin']            ?? null,
+            $_POST['hora_inicio']          ?? null,
+            $_POST['hora_fin']             ?? null,
+            $_POST['motivo']               ?? '',
+            $_POST['notas_adicionales']    ?? ''
+        ));
+    }
+
+    public function updateEstado() {
+        $revisado_por = $_SESSION['id_usuario'] ?? 0;
+        echo json_encode($this->model->updateEstado(
+            $_POST['id_solicitud'],
+            $_POST['estado'],
+            $revisado_por,
+            $_POST['comentarios'] ?? ''
+        ));
+    }
+
+    public function listEspaciosDisponibles() {
+        echo json_encode($this->model->listEspaciosDisponibles());
+    }
+
+    public function listAsignacionesActivas() {
+        $id_usuario = $_SESSION['id_usuario'] ?? 0;
+        echo json_encode($this->model->listAsignacionesActivas($id_usuario));
+    }
+}
+
+$obj = new solicitudesController();
+if (isset($_POST['action'])) {
+    switch (intval($_POST['action'])) {
+        case 1: $obj->listSolicitudes();        break;
+        case 2: $obj->saveSolicitud();          break;
+        case 3: $obj->updateEstado();           break;
+        case 4: $obj->listEspaciosDisponibles();break;
+        case 5: $obj->listAsignacionesActivas();break;
+    }
+}
+?>

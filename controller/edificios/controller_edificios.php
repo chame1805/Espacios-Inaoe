@@ -28,16 +28,21 @@ class edificiosController {
     public function deleteEdificio() {
         echo json_encode($this->model->deleteEdificio($_POST['id_edificio']));
     }
+
+    public function listEdificiosConEspacios() {
+        echo json_encode($this->model->listEdificiosConEspacios());
+    }
 }
 
 $obj = new edificiosController();
 if (isset($_POST['action'])) {
     switch (intval($_POST['action'])) {
-        case 1: $obj->listEdificios();   break;
-        case 2: $obj->getEdificio();     break;
-        case 3: $obj->saveEdificio();    break;
-        case 4: $obj->updateEdificio();  break;
-        case 5: $obj->deleteEdificio();  break;
+        case 1: $obj->listEdificios();            break;
+        case 2: $obj->getEdificio();              break;
+        case 3: $obj->saveEdificio();             break;
+        case 4: $obj->updateEdificio();           break;
+        case 5: $obj->deleteEdificio();           break;
+        case 6: $obj->listEdificiosConEspacios(); break;
     }
 }
 ?>

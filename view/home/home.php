@@ -32,6 +32,28 @@ try {
                               COUNT(*) FILTER (WHERE fecha_fin < CURRENT_DATE)                                   AS vencidas
                        FROM asignaciones_espacios");
     if ($r2) $statsAsig = pg_fetch_assoc($r2);
+
+    // Datos para gráficas
+    $chartData = [];
+    $rChart = $con->query("SELECT tipo_espacio,
+                                  COUNT(*) AS total,
+                                  COUNT(*) FILTER (WHERE estado_actual='ocupado') AS ocupadas
+                           FROM espacios WHERE activo=true
+                           GROUP BY tipo_espacio ORDER BY tipo_espacio");
+    while ($row = pg_fetch_assoc($rChart)) $chartData[] = $row;
+
+    // Reservaciones recientes
+    $reservRecientes = [];
+    $rRes = $con->query("SELECT e.nombre_espacio,
+                                u.nombre_completo AS usuario,
+                                CONCAT(TO_CHAR(a.hora_inicio,'HH24:MI'),' - ',TO_CHAR(a.hora_fin,'HH24:MI')) AS horario,
+                                a.estado_asignacion
+                         FROM asignaciones_espacios a
+                         JOIN espacios e ON e.id_espacio = a.id_espacio
+                         JOIN usuarios u ON u.id_usuario = a.id_usuario
+                         ORDER BY a.created_at DESC LIMIT 5");
+    while ($row = pg_fetch_assoc($rRes)) $reservRecientes[] = $row;
+
     $con->closeDB();
 } catch (Exception $e) {}
 
@@ -50,6 +72,7 @@ $fechaHora = date('j \d\e F \d\e Y');
     <link rel="stylesheet" href="../../assets/css/estilos.css">
     <link rel="stylesheet" href="../../assets/css/sidebar.css">
     <link rel="stylesheet" href="../../assets/css/navInaoe.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@3.9.1/dist/chart.min.js"></script>
     <style>
         .stat-card {
             border-left: 5px solid #691C32;
@@ -134,30 +157,7 @@ $fechaHora = date('j \d\e F \d\e Y');
 
     <!-- SIDEBAR -->
     <nav class="navbar navbar-inverse fixed-top" id="sidebar-wrapper" role="navigation">
-        <ul class="nav sidebar-nav">
-            <div class="sidebar-header">
-                <div class="sidebar-brand">
-                    <span style="color:white;font-weight:bold;font-size:18px;">INAOE</span>
-                </div>
-            </div>
-            <li><a href="../home/home.php" class="active-link"><i class="fas fa-home mr-2"></i>Inicio</a></li>
-
-            <?php if ($rol === 'admin'): ?>
-            <li><a href="../espacios/espacios.php"><i class="fas fa-door-open mr-2"></i>Espacios</a></li>
-            <li><a href="../edificios/edificios.php"><i class="fas fa-building mr-2"></i>Edificios</a></li>
-            <li><a href="../asignaciones/asignaciones.php"><i class="fas fa-calendar-check mr-2"></i>Asignaciones</a></li>
-            <li><a href="../solicitudes/solicitudes.php"><i class="fas fa-file-alt mr-2"></i>Solicitudes</a></li>
-            <li><a href="../usuarios/usuarios.php"><i class="fas fa-users mr-2"></i>Usuarios</a></li>
-            <?php elseif ($rol === 'alumno'): ?>
-            <li><a href="../solicitudes/mis_solicitudes.php"><i class="fas fa-file-alt mr-2"></i>Mis Solicitudes</a></li>
-            <li><a href="../asignaciones/asignaciones.php"><i class="fas fa-calendar-check mr-2"></i>Mis Asignaciones</a></li>
-            <?php elseif ($rol === 'tutor' || $rol === 'comite'): ?>
-            <li><a href="../espacios/espacios.php"><i class="fas fa-door-open mr-2"></i>Ver Espacios</a></li>
-            <?php endif; ?>
-
-            <li><a href="../usuarios/cuenta.php"><i class="fas fa-user mr-2"></i><?= htmlspecialchars($corto) ?></a></li>
-            <li><a href="#" id="btnLogout"><i class="fas fa-sign-out-alt mr-2"></i>Cerrar Sesión</a></li>
-        </ul>
+        <?php include '../components/nav/sidebar.php'; ?>
     </nav>
 
     <div id="page-content-wrapper">
@@ -210,161 +210,159 @@ $fechaHora = date('j \d\e F \d\e Y');
                 </div>
             </div>
 
-            <!-- Tarjetas de estadísticas -->
             <?php if ($rol === 'admin' || $rol === 'tutor' || $rol === 'comite'): ?>
+
+            <!-- ── 2 Tarjetas grandes ─────────────────────────────────── -->
             <div class="row mb-4">
-                <div class="col-6 col-md-3 mb-3">
-                    <div class="stat-card">
-                        <div class="d-flex justify-content-between align-items-center">
-                            <div>
-                                <div class="stat-num"><?= intval($statsEsp['total']) ?></div>
-                                <div class="stat-label">Total espacios</div>
+                <div class="col-md-6 mb-3">
+                    <div style="background:#1a1a2e;border-radius:16px;padding:28px 32px;color:#fff;
+                                display:flex;justify-content:space-between;align-items:center;">
+                        <div>
+                            <div style="font-size:13px;opacity:.7;margin-bottom:6px;">
+                                <i class="fas fa-building mr-1"></i>Total de espacios académicos
                             </div>
-                            <i class="fas fa-door-open stat-icon"></i>
+                            <div style="font-size:48px;font-weight:800;line-height:1;">
+                                <?= intval($statsEsp['total']) ?>
+                            </div>
+                            <a href="../edificios/edificios.php"
+                               style="color:#aaa;font-size:12px;text-decoration:none;">
+                                Ver más &rsaquo;
+                            </a>
+                        </div>
+                        <div style="width:64px;height:64px;border-radius:50%;
+                                    background:rgba(255,255,255,.1);
+                                    display:flex;align-items:center;justify-content:center;">
+                            <i class="fas fa-door-open" style="font-size:28px;opacity:.8;"></i>
                         </div>
                     </div>
                 </div>
-                <div class="col-6 col-md-3 mb-3">
-                    <div class="stat-card green">
-                        <div class="d-flex justify-content-between align-items-center">
-                            <div>
-                                <div class="stat-num"><?= intval($statsEsp['disponibles']) ?></div>
-                                <div class="stat-label">Disponibles</div>
+                <div class="col-md-6 mb-3">
+                    <div style="background:#1a1a2e;border-radius:16px;padding:28px 32px;color:#fff;
+                                display:flex;justify-content:space-between;align-items:center;">
+                        <div>
+                            <div style="font-size:13px;opacity:.7;margin-bottom:6px;">
+                                <i class="fas fa-calendar-check mr-1"></i>Reservas activas en el Sistema
                             </div>
-                            <i class="fas fa-check-circle stat-icon" style="color:#28a745;"></i>
+                            <div style="font-size:48px;font-weight:800;line-height:1;">
+                                <?= intval($statsAsig['activas']) ?>
+                            </div>
+                            <a href="../solicitudes/solicitudes.php"
+                               style="color:#aaa;font-size:12px;text-decoration:none;">
+                                Ver más &rsaquo;
+                            </a>
                         </div>
-                    </div>
-                </div>
-                <div class="col-6 col-md-3 mb-3">
-                    <div class="stat-card gold">
-                        <div class="d-flex justify-content-between align-items-center">
-                            <div>
-                                <div class="stat-num"><?= intval($statsAsig['activas']) ?></div>
-                                <div class="stat-label">Asignaciones activas</div>
-                            </div>
-                            <i class="fas fa-calendar-check stat-icon" style="color:#A57F2C;"></i>
-                        </div>
-                    </div>
-                </div>
-                <div class="col-6 col-md-3 mb-3">
-                    <div class="stat-card orange">
-                        <div class="d-flex justify-content-between align-items-center">
-                            <div>
-                                <div class="stat-num"><?= intval($statsAsig['vencidas']) ?></div>
-                                <div class="stat-label">Asignaciones vencidas</div>
-                            </div>
-                            <i class="fas fa-exclamation-triangle stat-icon" style="color:#fd7e14;"></i>
+                        <div style="width:64px;height:64px;border-radius:50%;
+                                    background:rgba(255,255,255,.1);
+                                    display:flex;align-items:center;justify-content:center;">
+                            <i class="fas fa-calendar-alt" style="font-size:28px;opacity:.8;"></i>
                         </div>
                     </div>
                 </div>
             </div>
-            <?php endif; ?>
 
-            <!-- Módulos de acceso rápido -->
-            <h6 style="color:#691C32;font-weight:700;margin-bottom:16px;">
-                <i class="fas fa-th mr-2"></i>Acceso rápido
-            </h6>
+            <!-- ── Gráficas ───────────────────────────────────────────── -->
+            <div class="row mb-4">
+                <div class="col-md-6 mb-3">
+                    <div style="background:#fff;border-left:4px solid #691C32;border-radius:6px;
+                                padding:14px 18px;box-shadow:0 1px 4px rgba(0,0,0,.06);">
+                        <p style="font-size:11px;font-weight:700;color:#691C32;text-transform:uppercase;
+                                  letter-spacing:.05em;margin-bottom:10px;">Espacios por tipo</p>
+                        <div style="position:relative;height:150px;">
+                            <canvas id="chartBarTipos"></canvas>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6 mb-3">
+                    <div style="background:#fff;border-left:4px solid #A57F2C;border-radius:6px;
+                                padding:14px 18px;box-shadow:0 1px 4px rgba(0,0,0,.06);">
+                        <p style="font-size:11px;font-weight:700;color:#A57F2C;text-transform:uppercase;
+                                  letter-spacing:.05em;margin-bottom:10px;">Distribución de espacios</p>
+                        <div style="position:relative;height:150px;">
+                            <canvas id="chartPieDist"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ── Reservaciones recientes ─────────────────────────────── -->
+            <div style="background:#fff;border-radius:12px;padding:20px 24px;
+                        box-shadow:0 1px 6px rgba(0,0,0,.07);margin-bottom:28px;">
+                <p style="font-size:13px;font-weight:600;color:#333;margin-bottom:14px;">Reservaciones recientes</p>
+                <div class="table-responsive">
+                    <table style="width:100%;border-collapse:collapse;font-size:13px;">
+                        <thead>
+                            <tr style="background:#f5f0f1;border-bottom:2px solid #691C32;">
+                                <th style="padding:10px 16px;color:#691C32;">Espacio</th>
+                                <th style="padding:10px 16px;color:#691C32;">Usuario</th>
+                                <th style="padding:10px 16px;color:#691C32;text-align:center;">Horario</th>
+                                <th style="padding:10px 16px;color:#691C32;text-align:center;">Estado</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        <?php
+                        $estadoColors = [
+                            'aprobado'  => '#28a745',
+                            'pendiente' => '#fd7e14',
+                            'rechazado' => '#dc3545',
+                        ];
+                        foreach ($reservRecientes as $i => $rv):
+                            $bg  = $i % 2 === 0 ? '#fff' : '#fafafa';
+                            $est = htmlspecialchars($rv['estado_asignacion']);
+                            $col = $estadoColors[$rv['estado_asignacion']] ?? '#6c757d';
+                            $etq = ucfirst($est);
+                        ?>
+                        <tr style="background:<?= $bg ?>;border-bottom:1px solid #ececec;">
+                            <td style="padding:10px 16px;"><?= htmlspecialchars($rv['nombre_espacio']) ?></td>
+                            <td style="padding:10px 16px;"><?= htmlspecialchars($rv['usuario']) ?></td>
+                            <td style="padding:10px 16px;text-align:center;color:#555;"><?= htmlspecialchars($rv['horario']) ?></td>
+                            <td style="padding:8px 16px;text-align:center;">
+                                <span style="background:<?= $col ?>;color:#fff;padding:4px 14px;
+                                             border-radius:20px;font-size:11px;font-weight:600;">
+                                    <?= $etq ?>
+                                </span>
+                            </td>
+                        </tr>
+                        <?php endforeach; ?>
+                        <?php if (empty($reservRecientes)): ?>
+                        <tr><td colspan="4" style="padding:16px;text-align:center;color:#999;">Sin reservaciones registradas</td></tr>
+                        <?php endif; ?>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <?php else: ?>
+            <!-- Acceso rápido para otros roles -->
             <div class="row">
-
-                <?php if ($rol === 'admin'): ?>
-                <div class="col-6 col-md-3 mb-4">
-                    <a href="../espacios/espacios.php" class="module-card">
-                        <div class="mc-header"><i class="fas fa-door-open"></i></div>
-                        <div class="mc-body">
-                            <div class="mc-title">Espacios</div>
-                            <div class="mc-desc">Cubículos, aulas, laboratorios</div>
-                        </div>
-                    </a>
-                </div>
-                <div class="col-6 col-md-3 mb-4">
-                    <a href="../edificios/edificios.php" class="module-card">
-                        <div class="mc-header"><i class="fas fa-building"></i></div>
-                        <div class="mc-body">
-                            <div class="mc-title">Edificios</div>
-                            <div class="mc-desc">Administrar edificios del instituto</div>
-                        </div>
-                    </a>
-                </div>
-                <div class="col-6 col-md-3 mb-4">
-                    <a href="../asignaciones/asignaciones.php" class="module-card">
-                        <div class="mc-header"><i class="fas fa-calendar-check"></i></div>
-                        <div class="mc-body">
-                            <div class="mc-title">Asignaciones</div>
-                            <div class="mc-desc">Gestión de asignaciones activas</div>
-                        </div>
-                    </a>
-                </div>
-                <div class="col-6 col-md-3 mb-4">
-                    <a href="../solicitudes/solicitudes.php" class="module-card">
-                        <div class="mc-header"><i class="fas fa-file-alt"></i></div>
-                        <div class="mc-body">
-                            <div class="mc-title">Solicitudes</div>
-                            <div class="mc-desc">Revisar solicitudes pendientes</div>
-                        </div>
-                    </a>
-                </div>
-                <div class="col-6 col-md-3 mb-4">
-                    <a href="../usuarios/usuarios.php" class="module-card">
-                        <div class="mc-header"><i class="fas fa-users"></i></div>
-                        <div class="mc-body">
-                            <div class="mc-title">Usuarios</div>
-                            <div class="mc-desc">Administrar usuarios del sistema</div>
-                        </div>
-                    </a>
-                </div>
-
-                <?php elseif ($rol === 'alumno'): ?>
+                <?php if ($rol === 'alumno'): ?>
                 <div class="col-6 col-md-4 mb-4">
                     <a href="../solicitudes/mis_solicitudes.php" class="module-card">
                         <div class="mc-header"><i class="fas fa-file-alt"></i></div>
-                        <div class="mc-body">
-                            <div class="mc-title">Mis Solicitudes</div>
-                            <div class="mc-desc">Solicitar y ver estatus</div>
-                        </div>
-                    </a>
-                </div>
-                <div class="col-6 col-md-4 mb-4">
-                    <a href="../asignaciones/asignaciones.php" class="module-card">
-                        <div class="mc-header"><i class="fas fa-calendar-check"></i></div>
-                        <div class="mc-body">
-                            <div class="mc-title">Mis Asignaciones</div>
-                            <div class="mc-desc">Espacios asignados a mí</div>
-                        </div>
+                        <div class="mc-body"><div class="mc-title">Mis Solicitudes</div></div>
                     </a>
                 </div>
                 <div class="col-6 col-md-4 mb-4">
                     <a href="../usuarios/cuenta.php" class="module-card">
                         <div class="mc-header"><i class="fas fa-user-circle"></i></div>
-                        <div class="mc-body">
-                            <div class="mc-title">Mi Cuenta</div>
-                            <div class="mc-desc">Ver y editar mi perfil</div>
-                        </div>
+                        <div class="mc-body"><div class="mc-title">Mi Cuenta</div></div>
                     </a>
                 </div>
-
                 <?php else: ?>
                 <div class="col-6 col-md-4 mb-4">
                     <a href="../espacios/espacios.php" class="module-card">
                         <div class="mc-header"><i class="fas fa-door-open"></i></div>
-                        <div class="mc-body">
-                            <div class="mc-title">Ver Espacios</div>
-                            <div class="mc-desc">Consultar disponibilidad</div>
-                        </div>
+                        <div class="mc-body"><div class="mc-title">Ver Espacios</div></div>
                     </a>
                 </div>
                 <div class="col-6 col-md-4 mb-4">
                     <a href="../usuarios/cuenta.php" class="module-card">
                         <div class="mc-header"><i class="fas fa-user-circle"></i></div>
-                        <div class="mc-body">
-                            <div class="mc-title">Mi Cuenta</div>
-                            <div class="mc-desc">Ver mi perfil</div>
-                        </div>
+                        <div class="mc-body"><div class="mc-title">Mi Cuenta</div></div>
                     </a>
                 </div>
                 <?php endif; ?>
-
             </div>
-            <!-- fin módulos -->
+            <?php endif; ?>
 
         </div>
         <!-- fin container -->
@@ -379,6 +377,97 @@ $fechaHora = date('j \d\e F \d\e Y');
 <script src="https://stackpath.bootstrapcdn.com/bootstrap/4.3.1/js/bootstrap.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/bootbox.js/5.3.2/bootbox.min.js"></script>
 <script src="../../assets/js/sidebar.js"></script>
+<?php
+// Preparar datos para Chart.js
+$chartLabels  = array_map(fn($r) => ucfirst($r['tipo_espacio']), $chartData);
+$chartTotales = array_map(fn($r) => intval($r['total']),   $chartData);
+$chartOcup    = array_map(fn($r) => intval($r['ocupadas']), $chartData);
+// Paleta institucional gobierno de México
+$palette = ['#691C32','#A57F2C','#6d6e71','#b5b5b5','#003876','#0066cc','#00a499'];
+$pieColors = array_slice($palette, 0, count($chartLabels));
+?>
+<script>
+Chart.defaults.font.family = "'Helvetica Neue', Arial, sans-serif";
+Chart.defaults.font.size   = 11;
+Chart.defaults.color       = '#555';
+
+var _tickOpts = {
+    color: '#777',
+    font: { size: 10 },
+    maxTicksLimit: 5
+};
+var _gridOpts = { color: 'rgba(0,0,0,.06)', drawBorder: false };
+
+// ── Gráfica de barras ──────────────────────────────────────────────
+var barCtx = document.getElementById('chartBarTipos');
+if (barCtx) {
+    new Chart(barCtx, {
+        type: 'bar',
+        data: {
+            labels: <?= json_encode($chartLabels) ?>,
+            datasets: [
+                {
+                    label: 'Total',
+                    data: <?= json_encode($chartTotales) ?>,
+                    backgroundColor: '#691C32',
+                    borderRadius: 3,
+                    barPercentage: 0.6
+                },
+                {
+                    label: 'Ocupadas',
+                    data: <?= json_encode($chartOcup) ?>,
+                    backgroundColor: '#A57F2C',
+                    borderRadius: 3,
+                    barPercentage: 0.6
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    position: 'bottom',
+                    labels: { font: { size: 10 }, boxWidth: 10, padding: 10 }
+                }
+            },
+            scales: {
+                x: { grid: _gridOpts, ticks: _tickOpts },
+                y: { beginAtZero: true, grid: _gridOpts, ticks: { ..._tickOpts, stepSize: 1 } }
+            }
+        }
+    });
+}
+
+// ── Gráfica de dona ────────────────────────────────────────────────
+var pieCtx = document.getElementById('chartPieDist');
+if (pieCtx) {
+    new Chart(pieCtx, {
+        type: 'doughnut',
+        data: {
+            labels: <?= json_encode($chartLabels) ?>,
+            datasets: [{
+                data: <?= json_encode($chartTotales) ?>,
+                backgroundColor: <?= json_encode($pieColors) ?>,
+                borderWidth: 2,
+                borderColor: '#fff',
+                hoverOffset: 6
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '60%',
+            plugins: {
+                legend: {
+                    position: 'right',
+                    labels: { font: { size: 10 }, boxWidth: 10, padding: 8 }
+                }
+            }
+        }
+    });
+}
+</script>
 <script>
 $("#btnLogout").click(function () {
     bootbox.confirm({

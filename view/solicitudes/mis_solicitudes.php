@@ -33,20 +33,7 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
     <div class="overlay"></div>
 
     <nav class="navbar navbar-inverse fixed-top" id="sidebar-wrapper" role="navigation">
-        <ul class="nav sidebar-nav">
-            <div class="sidebar-header">
-                <div class="sidebar-brand">
-                    <span style="color:white;font-weight:bold;font-size:18px;">INAOE</span>
-                </div>
-            </div>
-            <li><a href="../home/home.php"><i class="fas fa-home mr-2"></i>Inicio</a></li>
-            <?php if ($rol === 'alumno'): ?>
-            <li><a href="../solicitudes/mis_solicitudes.php" class="active-link"><i class="fas fa-file-alt mr-2"></i>Mis Solicitudes</a></li>
-            <li><a href="../asignaciones/asignaciones.php"><i class="fas fa-calendar-check mr-2"></i>Mis Asignaciones</a></li>
-            <?php endif; ?>
-            <li><a href="../usuarios/cuenta.php"><i class="fas fa-user mr-2"></i><?= htmlspecialchars($corto) ?></a></li>
-            <li><a href="#" id="btnLogout"><i class="fas fa-sign-out-alt mr-2"></i>Cerrar Sesión</a></li>
-        </ul>
+        <?php include '../components/nav/sidebar.php'; ?>
     </nav>
 
     <div id="page-content-wrapper">

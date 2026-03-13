@@ -108,8 +108,7 @@ class asignaciones {
         $res = $con->query(
             "SELECT u.id_usuario, u.nombre_completo, u.correo_institucional
              FROM   usuarios u
-             INNER JOIN roles r ON u.id_rol = r.id_rol
-             WHERE  u.activo = true AND r.nombre IN ('alumno','tutor')
+             WHERE  u.activo = true
              ORDER BY u.nombre_completo"
         );
         $data = [];

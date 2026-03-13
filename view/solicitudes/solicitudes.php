@@ -26,33 +26,20 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
     <link rel="stylesheet" href="../../assets/css/estilos.css">
     <link rel="stylesheet" href="../../assets/css/sidebar.css">
     <link rel="stylesheet" href="../../assets/css/navInaoe.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.css">
+    <style>
+        .form-label-gov { font-size: 12px; font-weight: 600; color: #444; margin-bottom: 4px; display:block; }
+        .btnCancel { background:#6d6e71; color:#fff; }
+    </style>
 </head>
 <body>
+<div class="loader"></div>
 
 <div id="wrapper">
     <div class="overlay"></div>
 
     <nav class="navbar navbar-inverse fixed-top" id="sidebar-wrapper" role="navigation">
-        <ul class="nav sidebar-nav">
-            <div class="sidebar-header">
-                <div class="sidebar-brand">
-                    <span style="color:white;font-weight:bold;font-size:18px;">INAOE</span>
-                </div>
-            </div>
-            <li><a href="../home/home.php"><i class="fas fa-home mr-2"></i>Inicio</a></li>
-            <?php if ($rol === 'admin'): ?>
-            <li><a href="../espacios/espacios.php"><i class="fas fa-door-open mr-2"></i>Espacios</a></li>
-            <li><a href="../edificios/edificios.php"><i class="fas fa-building mr-2"></i>Edificios</a></li>
-            <li><a href="../asignaciones/asignaciones.php"><i class="fas fa-calendar-check mr-2"></i>Asignaciones</a></li>
-            <li><a href="../solicitudes/solicitudes.php" class="active-link"><i class="fas fa-file-alt mr-2"></i>Solicitudes</a></li>
-            <li><a href="../usuarios/usuarios.php"><i class="fas fa-users mr-2"></i>Usuarios</a></li>
-            <?php elseif ($rol === 'alumno'): ?>
-            <li><a href="../solicitudes/mis_solicitudes.php"><i class="fas fa-file-alt mr-2"></i>Mis Solicitudes</a></li>
-            <li><a href="../asignaciones/asignaciones.php"><i class="fas fa-calendar-check mr-2"></i>Mis Asignaciones</a></li>
-            <?php endif; ?>
-            <li><a href="../usuarios/cuenta.php"><i class="fas fa-user mr-2"></i><?= htmlspecialchars($corto) ?></a></li>
-            <li><a href="#" id="btnLogout"><i class="fas fa-sign-out-alt mr-2"></i>Cerrar Sesión</a></li>
-        </ul>
+        <?php include '../components/nav/sidebar.php'; ?>
     </nav>
 
     <div id="page-content-wrapper">
@@ -79,12 +66,234 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
             </nav>
         </div>
 
-        <div class="container mt-4">
-            <h5 style="color:#691C32;font-weight:700;"><i class="fas fa-file-alt mr-2"></i>Solicitudes</h5>
-            <div class="alert alert-info mt-4">
-                <i class="fas fa-info-circle mr-2"></i>
-                Módulo de solicitudes en desarrollo. Próximamente podrás gestionar solicitudes de espacios.
+        <div id="info" class="d-none container-fluid mt-4 px-4">
+
+            <!-- Encabezado -->
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="mb-0" style="color:#691C32;font-weight:700;">
+                    <i class="fas fa-sync-alt mr-2"></i>Gestión de renovaciones y solicitudes
+                </h5>
             </div>
+
+            <!-- Botones de acción -->
+            <div class="d-flex flex-wrap mb-4" style="gap:10px;">
+                <button class="btn" style="background:#003876;color:#fff;font-weight:600;"
+                        onclick="ocultarFormularios(); loadSolicitudes();">
+                    <i class="fas fa-list mr-1"></i> Ver solicitudes
+                </button>
+                <button class="btn" style="background:#691C32;color:#fff;font-weight:600;"
+                        onclick="mostrarFormulario('renovacion')">
+                    <i class="fas fa-redo mr-1"></i> Solicitar renovación
+                </button>
+                <button class="btn" style="background:#1a1a2e;color:#fff;font-weight:600;"
+                        onclick="mostrarFormulario('nueva_asignacion')">
+                    <i class="fas fa-plus mr-1"></i> Nuevo espacio
+                </button>
+                <button class="btn" style="background:#A57F2C;color:#fff;font-weight:600;"
+                        onclick="mostrarFormulario('cancelacion')">
+                    <i class="fas fa-ban mr-1"></i> Cancelar espacio
+                </button>
+            </div>
+
+            <!-- Tabla de solicitudes -->
+            <div style="background:#fff;border-radius:8px;box-shadow:0 1px 4px rgba(0,0,0,.07);
+                        overflow:hidden;margin-bottom:28px;">
+                <div style="background:#1a1a2e;padding:12px 20px;">
+                    <span style="color:#fff;font-weight:700;font-size:14px;">Todas las solicitudes</span>
+                    <small style="color:rgba(255,255,255,.6);margin-left:8px;font-size:12px;">
+                        Revisa y gestiona todas las solicitudes de espacio
+                    </small>
+                </div>
+                <div class="table-responsive">
+                    <table style="width:100%;border-collapse:collapse;font-size:13px;">
+                        <thead>
+                            <tr style="background:#f5f0f1;border-bottom:2px solid #691C32;">
+                                <th style="padding:10px 14px;color:#691C32;font-weight:600;">Tipo</th>
+                                <th style="padding:10px 14px;color:#691C32;font-weight:600;">Solicitante</th>
+                                <th style="padding:10px 14px;color:#691C32;font-weight:600;">Espacio</th>
+                                <th style="padding:10px 14px;color:#691C32;font-weight:600;text-align:center;">Fecha inicio</th>
+                                <th style="padding:10px 14px;color:#691C32;font-weight:600;text-align:center;">Fecha fin</th>
+                                <th style="padding:10px 14px;color:#691C32;font-weight:600;text-align:center;">Horario</th>
+                                <th style="padding:10px 14px;color:#691C32;font-weight:600;">Estado</th>
+                                <th style="padding:10px 14px;color:#691C32;font-weight:600;text-align:center;">Fecha solicitud</th>
+                                <th style="padding:10px 14px;color:#691C32;font-weight:600;text-align:center;">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tbody-solicitudes">
+                            <tr><td colspan="9" class="text-center py-3 text-muted">Cargando...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- ── FORMULARIO: Renovación ─────────────────────────────────── -->
+            <div id="form-renovacion" class="form-solicitud d-none mb-4">
+                <div style="background:#fff;border-radius:8px;border-left:4px solid #691C32;
+                            box-shadow:0 1px 4px rgba(0,0,0,.07);padding:24px;">
+                    <h6 style="font-weight:700;color:#691C32;margin-bottom:4px;">Solicitar renovación de espacio</h6>
+                    <p style="font-size:12px;color:#777;margin-bottom:20px;">
+                        Complete el formulario para solicitar la renovación de un espacio existente
+                    </p>
+                    <div class="row">
+                        <div class="col-md-6 form-group">
+                            <label class="form-label-gov">Quien lo solicita</label>
+                            <input type="text" class="form-control form-control-sm" value="<?= htmlspecialchars($nombre) ?>" readonly style="background:#f5f5f5;">
+                        </div>
+                        <div class="col-md-6 form-group">
+                            <label class="form-label-gov">Asignación a renovar <span class="text-danger">*</span></label>
+                            <select class="form-control form-control-sm sel-asignacion" id="renov-asignacion" required>
+                                <option value="">— Seleccionar —</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3 form-group">
+                            <label class="form-label-gov">Fecha de inicio <span class="text-danger">*</span></label>
+                            <input type="date" class="form-control form-control-sm" id="renov-fecha-inicio" required>
+                        </div>
+                        <div class="col-md-3 form-group">
+                            <label class="form-label-gov">Fecha de fin <span class="text-danger">*</span></label>
+                            <input type="date" class="form-control form-control-sm" id="renov-fecha-fin" required>
+                        </div>
+                        <div class="col-md-3 form-group">
+                            <label class="form-label-gov">Hora inicio</label>
+                            <input type="time" class="form-control form-control-sm" id="renov-hora-inicio">
+                        </div>
+                        <div class="col-md-3 form-group">
+                            <label class="form-label-gov">Hora fin</label>
+                            <input type="time" class="form-control form-control-sm" id="renov-hora-fin">
+                        </div>
+                        <div class="col-md-6 form-group">
+                            <label class="form-label-gov">Motivo</label>
+                            <textarea class="form-control form-control-sm" id="renov-motivo" rows="2"
+                                      placeholder="Motivo de la renovación"></textarea>
+                        </div>
+                    </div>
+                    <?php include 'terminos.php'; ?>
+                    <div class="form-check mb-3">
+                        <input class="form-check-input" type="checkbox" id="renov-acepta">
+                        <label class="form-check-label" style="font-size:12px;" for="renov-acepta">
+                            Acepto los términos y condiciones de uso <span class="text-danger">*</span>
+                        </label>
+                    </div>
+                    <div class="d-flex" style="gap:10px;">
+                        <button class="btn btn-sm btnCancel" onclick="limpiarForm('renovacion')">
+                            <i class="fas fa-eraser mr-1"></i> Limpiar
+                        </button>
+                        <button class="btn btn-sm" style="background:#691C32;color:#fff;"
+                                onclick="enviarSolicitud('renovacion')">
+                            <i class="fas fa-paper-plane mr-1"></i> Enviar solicitud
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ── FORMULARIO: Nuevo espacio ──────────────────────────────── -->
+            <div id="form-nueva_asignacion" class="form-solicitud d-none mb-4">
+                <div style="background:#fff;border-radius:8px;border-left:4px solid #1a1a2e;
+                            box-shadow:0 1px 4px rgba(0,0,0,.07);padding:24px;">
+                    <h6 style="font-weight:700;color:#1a1a2e;margin-bottom:4px;">Solicitar nuevo espacio</h6>
+                    <p style="font-size:12px;color:#777;margin-bottom:20px;">
+                        Complete el formulario para solicitar la asignación de un nuevo espacio
+                    </p>
+                    <div class="row">
+                        <div class="col-md-6 form-group">
+                            <label class="form-label-gov">Quien lo solicita</label>
+                            <input type="text" class="form-control form-control-sm" value="<?= htmlspecialchars($nombre) ?>" readonly style="background:#f5f5f5;">
+                        </div>
+                        <div class="col-md-6 form-group">
+                            <label class="form-label-gov">Espacio solicitado <span class="text-danger">*</span></label>
+                            <select class="form-control form-control-sm sel-espacio-nuevo" id="nuevo-id-espacio" required>
+                                <option value="">— Seleccionar —</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3 form-group">
+                            <label class="form-label-gov">Fecha de inicio <span class="text-danger">*</span></label>
+                            <input type="date" class="form-control form-control-sm" id="nuevo-fecha-inicio" required>
+                        </div>
+                        <div class="col-md-3 form-group">
+                            <label class="form-label-gov">Fecha de fin <span class="text-danger">*</span></label>
+                            <input type="date" class="form-control form-control-sm" id="nuevo-fecha-fin" required>
+                        </div>
+                        <div class="col-md-3 form-group">
+                            <label class="form-label-gov">Hora inicio</label>
+                            <input type="time" class="form-control form-control-sm" id="nuevo-hora-inicio">
+                        </div>
+                        <div class="col-md-3 form-group">
+                            <label class="form-label-gov">Hora fin</label>
+                            <input type="time" class="form-control form-control-sm" id="nuevo-hora-fin">
+                        </div>
+                        <div class="col-md-6 form-group">
+                            <label class="form-label-gov">Motivo</label>
+                            <textarea class="form-control form-control-sm" id="nuevo-motivo" rows="2"
+                                      placeholder="¿Para qué necesitas este espacio?"></textarea>
+                        </div>
+                    </div>
+                    <?php include 'terminos.php'; ?>
+                    <div class="form-check mb-3">
+                        <input class="form-check-input" type="checkbox" id="nuevo-acepta">
+                        <label class="form-check-label" style="font-size:12px;" for="nuevo-acepta">
+                            Acepto los términos y condiciones de uso <span class="text-danger">*</span>
+                        </label>
+                    </div>
+                    <div class="d-flex" style="gap:10px;">
+                        <button class="btn btn-sm btnCancel" onclick="limpiarForm('nueva_asignacion')">
+                            <i class="fas fa-eraser mr-1"></i> Limpiar
+                        </button>
+                        <button class="btn btn-sm" style="background:#1a1a2e;color:#fff;"
+                                onclick="enviarSolicitud('nueva_asignacion')">
+                            <i class="fas fa-paper-plane mr-1"></i> Enviar solicitud
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ── FORMULARIO: Cancelar espacio ───────────────────────────── -->
+            <div id="form-cancelacion" class="form-solicitud d-none mb-4">
+                <div style="background:#fff;border-radius:8px;border-left:4px solid #A57F2C;
+                            box-shadow:0 1px 4px rgba(0,0,0,.07);padding:24px;">
+                    <h6 style="font-weight:700;color:#A57F2C;margin-bottom:4px;">Cancelar espacio</h6>
+                    <p style="font-size:12px;color:#777;margin-bottom:20px;">
+                        Complete el formulario para solicitar la cancelación de un espacio asignado
+                    </p>
+                    <div class="row">
+                        <div class="col-md-6 form-group">
+                            <label class="form-label-gov">Quien lo solicita</label>
+                            <input type="text" class="form-control form-control-sm" value="<?= htmlspecialchars($nombre) ?>" readonly style="background:#f5f5f5;">
+                        </div>
+                        <div class="col-md-6 form-group">
+                            <label class="form-label-gov">Asignación a cancelar <span class="text-danger">*</span></label>
+                            <select class="form-control form-control-sm sel-asignacion" id="cancel-asignacion" required>
+                                <option value="">— Seleccionar —</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3 form-group">
+                            <label class="form-label-gov">Fecha de cancelación <span class="text-danger">*</span></label>
+                            <input type="date" class="form-control form-control-sm" id="cancel-fecha-fin" required>
+                        </div>
+                        <div class="col-md-6 form-group">
+                            <label class="form-label-gov">Motivo de cancelación</label>
+                            <textarea class="form-control form-control-sm" id="cancel-motivo" rows="2"
+                                      placeholder="Motivo de la cancelación"></textarea>
+                        </div>
+                    </div>
+                    <?php include 'terminos.php'; ?>
+                    <div class="form-check mb-3">
+                        <input class="form-check-input" type="checkbox" id="cancel-acepta">
+                        <label class="form-check-label" style="font-size:12px;" for="cancel-acepta">
+                            Acepto los términos y condiciones de uso <span class="text-danger">*</span>
+                        </label>
+                    </div>
+                    <div class="d-flex" style="gap:10px;">
+                        <button class="btn btn-sm btnCancel" onclick="limpiarForm('cancelacion')">
+                            <i class="fas fa-eraser mr-1"></i> Limpiar
+                        </button>
+                        <button class="btn btn-sm" style="background:#A57F2C;color:#fff;"
+                                onclick="enviarSolicitud('cancelacion')">
+                            <i class="fas fa-paper-plane mr-1"></i> Enviar solicitud
+                        </button>
+                    </div>
+                </div>
+            </div>
+
         </div>
 
         <br><br>
@@ -98,5 +307,7 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
 <script src="https://cdnjs.cloudflare.com/ajax/libs/bootbox.js/5.3.2/bootbox.min.js"></script>
 <script src="../../assets/js/sidebar.js"></script>
 <script src="../../controller/signin/script_login.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js"></script>
+<script src="../../controller/solicitudes/script_solicitudes.js?v=<?= time() ?>"></script>
 </body>
 </html>

@@ -79,5 +79,61 @@ class edificios {
         $con->closeDB();
         return ['success' => $ok];
     }
+
+    public function listEdificiosConEspacios() {
+        $con = new DBconnection();
+        $con->openDB();
+        $res = $con->query(
+            "SELECT
+                ed.id_edificio,
+                ed.nombre_edificio,
+                ed.clave_edificio,
+                ed.num_pisos,
+                e.id_espacio,
+                e.codigo_espacio,
+                e.nombre_espacio,
+                e.tipo_espacio,
+                e.capacidad,
+                e.estado_actual,
+                e.numero_oficina,
+                e.fecha_inicio,
+                e.fecha_fin,
+                e.horario,
+                a.id_asignacion,
+                u.nombre_completo                                               AS solicitante,
+                a.fecha_inicio AS asignacion_fecha_inicio,
+                a.fecha_fin AS asignacion_fecha_fin,
+                CONCAT(TO_CHAR(a.hora_inicio,'HH24:MI'),' - ',
+                       TO_CHAR(a.hora_fin,  'HH24:MI'))                        AS asignacion_horario,
+                a.estado_asignacion,
+                CASE
+                    WHEN a.estado_asignacion = 'aprobado'
+                         AND a.fecha_fin >= CURRENT_DATE  THEN 'ocupado'
+                    WHEN a.estado_asignacion = 'aprobado'
+                         AND a.fecha_fin < CURRENT_DATE   THEN 'disponible'
+                    WHEN a.estado_asignacion IN ('pendiente','en_revision')
+                         AND a.fecha_fin >= CURRENT_DATE  THEN 'reservado'
+                    ELSE e.estado_actual
+                END                                                             AS estado_visual
+             FROM   edificios ed
+             LEFT JOIN espacios e
+                    ON e.id_edificio = ed.id_edificio AND e.activo = true
+             LEFT JOIN LATERAL (
+                    SELECT * FROM asignaciones_espacios aa
+                    WHERE  aa.id_espacio = e.id_espacio
+                    ORDER  BY aa.created_at DESC
+                    LIMIT  1
+             ) a ON true
+             LEFT JOIN usuarios u ON u.id_usuario = a.id_usuario
+             WHERE  ed.activo = true
+             ORDER  BY ed.nombre_edificio, e.codigo_espacio"
+        );
+        $data = [];
+        while ($row = pg_fetch_assoc($res)) {
+            $data[] = $row;
+        }
+        $con->closeDB();
+        return $data;
+    }
 }
 ?>

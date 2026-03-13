@@ -1,0 +1,175 @@
+<?php
+date_default_timezone_set("America/Mexico_City");
+require_once '../../model/db_connection.php';
+
+class oficinas {
+
+    public function listOficinas() {
+        $con = new DBconnection();
+        $con->openDB();
+        $res = $con->query(
+            "SELECT o.id_oficina, o.codigo_oficina, o.nombre_oficina, o.piso,
+                    o.descripcion, o.responsable, o.telefono_oficina, o.activo,
+                    ed.nombre_edificio, ed.clave_edificio,
+                    COUNT(e.id_espacio) AS total_espacios
+             FROM   oficinas o
+             LEFT JOIN edificios ed ON o.id_edificio = ed.id_edificio
+             LEFT JOIN espacios e ON e.id_oficina = o.id_oficina AND e.activo = true
+             WHERE  o.activo = true
+             GROUP BY o.id_oficina, ed.nombre_edificio, ed.clave_edificio
+             ORDER BY ed.nombre_edificio, o.codigo_oficina"
+        );
+        $data = [];
+        while ($row = pg_fetch_assoc($res)) {
+            $data[] = $row;
+        }
+        $con->closeDB();
+        return $data;
+    }
+
+    public function getOficina($id) {
+        $con = new DBconnection();
+        $con->openDB();
+        $res = $con->queryParams(
+            "SELECT o.*, ed.nombre_edificio, ed.clave_edificio
+             FROM   oficinas o
+             LEFT JOIN edificios ed ON o.id_edificio = ed.id_edificio
+             WHERE  o.id_oficina = $1",
+            [intval($id)]
+        );
+        $row = pg_fetch_assoc($res);
+        $con->closeDB();
+        return $row ?: [];
+    }
+
+    public function saveOficina($id_edificio, $codigo, $nombre, $piso, $descripcion, $responsable, $telefono) {
+        $con = new DBconnection();
+        $con->openDB();
+        $res = $con->queryParams(
+            "INSERT INTO oficinas (id_edificio, codigo_oficina, nombre_oficina, piso, descripcion, responsable, telefono_oficina)
+             VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id_oficina",
+            [
+                intval($id_edificio),
+                trim($codigo),
+                trim($nombre),
+                intval($piso),
+                trim($descripcion),
+                trim($responsable),
+                trim($telefono)
+            ]
+        );
+        $row = pg_fetch_assoc($res);
+        $con->closeDB();
+        return $row ? ['success' => true, 'id' => $row['id_oficina']] : ['success' => false];
+    }
+
+    public function updateOficina($id, $id_edificio, $codigo, $nombre, $piso, $descripcion, $responsable, $telefono) {
+        $con = new DBconnection();
+        $con->openDB();
+        $res = $con->queryParams(
+            "UPDATE oficinas SET
+                id_edificio      = $2,
+                codigo_oficina   = $3,
+                nombre_oficina   = $4,
+                piso             = $5,
+                descripcion      = $6,
+                responsable      = $7,
+                telefono_oficina = $8,
+                updated_at       = CURRENT_TIMESTAMP
+             WHERE id_oficina = $1",
+            [
+                intval($id),
+                intval($id_edificio),
+                trim($codigo),
+                trim($nombre),
+                intval($piso),
+                trim($descripcion),
+                trim($responsable),
+                trim($telefono)
+            ]
+        );
+        $ok = (pg_affected_rows($res) > 0);
+        $con->closeDB();
+        return ['success' => $ok];
+    }
+
+    public function deleteOficina($id) {
+        $con = new DBconnection();
+        $con->openDB();
+        $res = $con->queryParams(
+            "UPDATE oficinas SET activo = false WHERE id_oficina = $1",
+            [intval($id)]
+        );
+        $ok = (pg_affected_rows($res) > 0);
+        $con->closeDB();
+        return ['success' => $ok];
+    }
+
+    public function listOficinasPorEdificio($id_edificio) {
+        $con = new DBconnection();
+        $con->openDB();
+        $res = $con->queryParams(
+            "SELECT id_oficina, codigo_oficina, nombre_oficina, piso
+             FROM   oficinas
+             WHERE  id_edificio = $1 AND activo = true
+             ORDER BY codigo_oficina",
+            [intval($id_edificio)]
+        );
+        $data = [];
+        while ($row = pg_fetch_assoc($res)) {
+            $data[] = $row;
+        }
+        $con->closeDB();
+        return $data;
+    }
+
+    public function listOficinasConEspacios() {
+        $con = new DBconnection();
+        $con->openDB();
+        $res = $con->query(
+            "SELECT
+                o.id_oficina,
+                o.codigo_oficina,
+                o.nombre_oficina,
+                o.piso,
+                ed.nombre_edificio,
+                e.id_espacio,
+                e.codigo_espacio,
+                e.nombre_espacio,
+                e.tipo_espacio,
+                e.capacidad,
+                e.estado_actual
+             FROM   oficinas o
+             LEFT JOIN edificios ed ON o.id_edificio = ed.id_edificio
+             LEFT JOIN espacios e ON e.id_oficina = o.id_oficina AND e.activo = true
+             WHERE  o.activo = true
+             ORDER BY ed.nombre_edificio, o.codigo_oficina, e.codigo_espacio"
+        );
+        $data = [];
+        while ($row = pg_fetch_assoc($res)) {
+            $data[] = $row;
+        }
+        $con->closeDB();
+        return $data;
+    }
+
+    public function getEspaciosDeOficina($id_oficina) {
+        $con = new DBconnection();
+        $con->openDB();
+        $res = $con->queryParams(
+            "SELECT e.id_espacio, e.codigo_espacio, e.nombre_espacio,
+                    e.tipo_espacio, e.capacidad, e.estado_actual
+             FROM   espacios e
+             WHERE  e.id_oficina = $1 AND e.activo = true
+             ORDER BY e.codigo_espacio",
+            [intval($id_oficina)]
+        );
+        $data = [];
+        while ($row = pg_fetch_assoc($res)) {
+            $data[] = $row;
+        }
+        $con->closeDB();
+        return $data;
+    }
+}
+?>

@@ -21,6 +21,7 @@ class usuarios
                                    u.correo_institucional, u.telefono, u.generacion,
                                    r.nombre AS rol,
                                    COALESCE(p.nombre_programa, 'N/A') AS programa,
+                                   u.nivel_academico, u.fecha_ingreso, u.semestre_actual,
                                    DATE(u.fecha_registro) AS fecha_registro,
                                    u.activo
                             FROM usuarios u
@@ -167,18 +168,23 @@ class usuarios
     }
 
     /* ---- Guardar nuevo usuario ---- */
-    public function saveUser($nombre, $correo, $matricula, $id_rol, $id_programa, $telefono, $generacion, $password)
+    public function saveUser($nombre, $correo, $matricula, $id_rol, $id_programa, $telefono, $generacion, $password,
+                             $nivel_academico = null, $fecha_ingreso = null, $semestre_actual = 1, $tutor_id = null)
     {
         $con = new DBconnection();
         $con->openDB();
 
         $hash = password_hash($password, PASSWORD_BCRYPT);
         $prog = $id_programa ? intval($id_programa) : null;
+        $tutor = $tutor_id ? intval($tutor_id) : null;
 
         $res = $con->queryParams(
-            "INSERT INTO usuarios (nombre_completo, correo_institucional, matricula, id_rol, id_programa, telefono, generacion, password_hash, fecha_registro)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW()) RETURNING id_usuario",
-            [$nombre, $correo, $matricula, intval($id_rol), $prog, $telefono, $generacion, $hash]
+            "INSERT INTO usuarios (nombre_completo, correo_institucional, matricula, id_rol, id_programa, 
+                                   telefono, generacion, password_hash, nivel_academico, fecha_ingreso, 
+                                   semestre_actual, tutor_id, fecha_registro)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, NOW()) RETURNING id_usuario",
+            [$nombre, $correo, $matricula, intval($id_rol), $prog, $telefono, $generacion, $hash,
+             $nivel_academico, $fecha_ingreso, $semestre_actual, $tutor]
         );
         $row = pg_fetch_assoc($res);
         $con->closeDB();
@@ -186,19 +192,24 @@ class usuarios
     }
 
     /* ---- Actualizar usuario ---- */
-    public function updateUser($id_usuario, $nombre, $correo, $matricula, $id_rol, $id_programa, $telefono, $generacion)
+    public function updateUser($id_usuario, $nombre, $correo, $matricula, $id_rol, $id_programa, $telefono, $generacion,
+                               $nivel_academico = null, $fecha_ingreso = null, $semestre_actual = 1, $tutor_id = null)
     {
         $con = new DBconnection();
         $con->openDB();
         $id   = intval($id_usuario);
         $prog = $id_programa ? intval($id_programa) : null;
+        $tutor = $tutor_id ? intval($tutor_id) : null;
 
         try {
             $r = $con->queryParams(
                 "UPDATE usuarios SET nombre_completo = $1, correo_institucional = $2, matricula = $3,
-                        id_rol = $4, id_programa = $5, telefono = $6, generacion = $7, updated_at = NOW()
-                 WHERE id_usuario = $8",
-                [$nombre, $correo, $matricula, intval($id_rol), $prog, $telefono, $generacion, $id]
+                        id_rol = $4, id_programa = $5, telefono = $6, generacion = $7,
+                        nivel_academico = $8, fecha_ingreso = $9, semestre_actual = $10, tutor_id = $11,
+                        updated_at = NOW()
+                 WHERE id_usuario = $12",
+                [$nombre, $correo, $matricula, intval($id_rol), $prog, $telefono, $generacion,
+                 $nivel_academico, $fecha_ingreso, $semestre_actual, $tutor, $id]
             );
             $con->closeDB();
             return $r
