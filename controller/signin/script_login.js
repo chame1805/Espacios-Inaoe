@@ -1,10 +1,4 @@
-$(document).ready(function() {
-    $("#username").inputFilter(function(value) {
-        return /^[a-zA-Z0-9@_.-]*$/.test(value); // Agrega '@' a la validación
-    });
-});
-
-
+// Definir el plugin inputFilter primero
 (function($) {
     $.fn.inputFilter = function(inputFilter) {
         return this.on("input keydown keyup mousedown mouseup select contextmenu drop", function() {
@@ -21,6 +15,85 @@ $(document).ready(function() {
         });
     };
 }(jQuery));
+
+$(document).ready(function() {
+    $("#username").inputFilter(function(value) {
+        return /^[a-zA-Z0-9@_.-]*$/.test(value); // Agrega '@' a la validación
+    });
+
+    $("#form-registro-alumno").on("submit", function(event) {
+        event.preventDefault();
+
+        var payload = {
+            action: 3,
+            nombre: $("#reg-nombre").val().trim(),
+            apellidos: $("#reg-apellidos").val().trim(),
+            matricula: $("#reg-matricula").val().trim(),
+            grado_en_curso: $("#reg-grado").val().trim(),
+            programa: $("#reg-programa").val().trim(),
+            ingreso: $("#reg-ingreso").val().trim(),
+            correo: $("#reg-correo").val().trim().toLowerCase(),
+            password: $("#reg-password").val()
+        };
+
+        if (!payload.nombre || !payload.apellidos || !payload.matricula || !payload.grado_en_curso || !payload.programa || !payload.ingreso || !payload.correo || !payload.password) {
+            bootbox.alert({
+                closeButton: false,
+                message: 'Todos los campos del registro son obligatorios.',
+                buttons: { ok: { label: 'ok', className: 'btn-success' } }
+            });
+            return;
+        }
+
+        if (!/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/.test(payload.password)) {
+            bootbox.alert({
+                closeButton: false,
+                message: 'La contraseña debe tener mínimo 8 caracteres, 1 mayúscula, 1 minúscula y 1 número.',
+                buttons: { ok: { label: 'ok', className: 'btn-success' } }
+            });
+            return;
+        }
+
+        $.ajax({
+            url: "controller/signin/controller_login.php",
+            cache: false,
+            type: 'POST',
+            dataType: 'JSON',
+            data: payload,
+            success: function(response) {
+                if (response && response.success) {
+                    // Cerrar modal de registro
+                    $("#modalRegistroAlumno").modal("hide");
+                    $("#form-registro-alumno")[0].reset();
+
+                    // Mostrar mensaje de éxito
+                    bootbox.alert({
+                        closeButton: false,
+                        title: 'Registro exitoso',
+                        message: 'Tu cuenta ha sido creada. Por favor, ingresa tu correo y contraseña en el formulario de login para acceder al sistema.',
+                        buttons: { ok: { label: 'ok', className: 'btn-success' } }
+                    });
+                } else {
+                    bootbox.alert({
+                        closeButton: false,
+                        title: 'No se pudo registrar',
+                        message: (response && response.message) ? response.message : 'Ocurrió un error al registrar el alumno.',
+                        buttons: { ok: { label: 'ok', className: 'btn-success' } }
+                    });
+                }
+            },
+            error: function() {
+                bootbox.alert({
+                    closeButton: false,
+                    title: 'Error',
+                    message: 'No se pudo completar el registro en este momento.',
+                    buttons: { ok: { label: 'ok', className: 'btn-success' } }
+                });
+            }
+        });
+    });
+});
+
 
 function logout() {
     $.ajax({
@@ -60,7 +133,7 @@ $("#btnLogout").click(function() {
 // Funcion del boton que se usa para iniciar sesion 
 $("#login-form").submit(function(event) {
     event.preventDefault();
-    var username = $("#username").val();
+    var username = $("#username").val().trim().toLowerCase();
     var password = $("#password").val();  
      
     if(username != '' && password != '' ) {

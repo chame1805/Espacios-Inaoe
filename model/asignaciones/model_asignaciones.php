@@ -138,6 +138,40 @@ class asignaciones {
         return $data;
     }
 
+    public function getAsignacionesPorUsuario($id_usuario) {
+        $con = new DBconnection();
+        $con->openDB();
+        $res = $con->queryParams(
+            "SELECT a.id_asignacion,
+                    a.id_usuario,
+                    a.id_espacio,
+                    e.nombre_espacio,
+                    e.codigo_espacio,
+                    ed.nombre_edificio,
+                    a.fecha_inicio,
+                    a.fecha_fin,
+                    a.horario_dias,
+                    a.hora_inicio,
+                    a.hora_fin,
+                    a.estado_asignacion,
+                    a.observaciones,
+                    CASE WHEN a.fecha_fin < CURRENT_DATE THEN true ELSE false END AS vencida
+             FROM   asignaciones_espacios a
+             INNER JOIN espacios e ON a.id_espacio = e.id_espacio
+             INNER JOIN edificios ed ON e.id_edificio = ed.id_edificio
+             WHERE  a.id_usuario = $1
+               AND  a.estado_asignacion = 'aprobado'
+             ORDER BY a.fecha_fin DESC",
+            [intval($id_usuario)]
+        );
+        $data = [];
+        while ($row = pg_fetch_assoc($res)) {
+            $data[] = $row;
+        }
+        $con->closeDB();
+        return $data;
+    }
+
     public function statsAsignaciones() {
         $con = new DBconnection();
         $con->openDB();

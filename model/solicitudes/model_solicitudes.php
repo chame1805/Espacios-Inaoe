@@ -4,11 +4,38 @@ require_once '../../model/db_connection.php';
 
 class solicitudes {
 
-    public function listSolicitudes() {
+    public function listSolicitudes($id_usuario = 0, $rol = '') {
         $con = new DBconnection();
         $con->openDB();
-        $res = $con->query(
-            "SELECT s.id_solicitud,
+        if ($rol === 'alumno') {
+            $res = $con->queryParams(
+                "SELECT s.id_solicitud,
+                        s.tipo_solicitud,
+                        s.estado,
+                        s.fecha_inicio_solicitada,
+                        s.fecha_fin_solicitada,
+                        CONCAT(TO_CHAR(s.hora_inicio_solicitada,'HH24:MI'),' - ',
+                               TO_CHAR(s.hora_fin_solicitada,'HH24:MI'))  AS horario,
+                        s.motivo,
+                        s.notas_adicionales,
+                        s.created_at                                       AS fecha_solicitud,
+                        u.nombre_completo                                  AS solicitante,
+                        u.correo_institucional,
+                        e.nombre_espacio,
+                        e.codigo_espacio,
+                        r.nombre_completo                                  AS revisado_por_nombre,
+                        s.comentarios_admin
+                 FROM   solicitudes_espacios s
+                 LEFT JOIN usuarios u  ON u.id_usuario = s.id_usuario
+                 LEFT JOIN espacios e  ON e.id_espacio = s.id_espacio_solicitado
+                 LEFT JOIN usuarios r  ON r.id_usuario = s.revisado_por
+                 WHERE  s.id_usuario = $1
+                 ORDER BY s.created_at DESC",
+                [intval($id_usuario)]
+            );
+        } else {
+            $res = $con->query(
+                "SELECT s.id_solicitud,
                     s.tipo_solicitud,
                     s.estado,
                     s.fecha_inicio_solicitada,
@@ -23,13 +50,14 @@ class solicitudes {
                     e.nombre_espacio,
                     e.codigo_espacio,
                     r.nombre_completo                                  AS revisado_por_nombre,
-                    s.comentarios_admin
-             FROM   solicitudes_espacios s
-             LEFT JOIN usuarios u  ON u.id_usuario = s.id_usuario
-             LEFT JOIN espacios e  ON e.id_espacio = s.id_espacio_solicitado
-             LEFT JOIN usuarios r  ON r.id_usuario = s.revisado_por
-             ORDER BY s.created_at DESC"
-        );
+                        s.comentarios_admin
+                 FROM   solicitudes_espacios s
+                 LEFT JOIN usuarios u  ON u.id_usuario = s.id_usuario
+                 LEFT JOIN espacios e  ON e.id_espacio = s.id_espacio_solicitado
+                 LEFT JOIN usuarios r  ON r.id_usuario = s.revisado_por
+                 ORDER BY s.created_at DESC"
+            );
+        }
         $data = [];
         while ($row = pg_fetch_assoc($res)) {
             $data[] = $row;

@@ -1,4 +1,5 @@
 var _CTRL = '../../controller/solicitudes/controller_solicitudes.php';
+var _ROL_ACTUAL = (window.ROL_ACTUAL || '').toLowerCase();
 
 $(function () {
     $(".loader").fadeOut("slow");
@@ -42,7 +43,7 @@ function loadSolicitudes() {
                 var esp = s.nombre_espacio ? (s.codigo_espacio + ' – ' + s.nombre_espacio) : '—';
                 var fechaS = s.fecha_solicitud ? s.fecha_solicitud.substring(0, 10) : '—';
                 var acciones = '';
-                if (s.estado === 'pendiente' || s.estado === 'en_revision') {
+                if (_ROL_ACTUAL !== 'alumno' && (s.estado === 'pendiente' || s.estado === 'en_revision')) {
                     acciones =
                         '<button class="btn btn-sm mr-1" style="background:#1a1a2e;color:#fff;" '
                         + 'onclick="cambiarEstado(' + s.id_solicitud + ',\'aprobado\')" title="Aprobar">'

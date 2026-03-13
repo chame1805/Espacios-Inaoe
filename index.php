@@ -86,6 +86,11 @@ if(isset($_SESSION['username']))
 							<div style="display:flex;  justify-content:center;">
 							<button type="submit" style="display:flex;  justify-content:center; " class="btn btn-success w-20">ENTRAR</button>
 							</div>
+							<div class="text-center mt-3">
+								<button type="button" class="btn btn-outline-dark" data-toggle="modal" data-target="#modalRegistroAlumno">
+									Registrar alumno
+								</button>
+							</div>
 								
 								<!--<button type="submit" class="btn btn-success w-100" disabled>PÁGINA EN MANTENIMIENTO</button>-->
 							</div>
@@ -94,6 +99,72 @@ if(isset($_SESSION['username']))
 				</form>
 			</div>
 		</div>
+
+<div class="modal fade" id="modalRegistroAlumno" tabindex="-1" role="dialog" aria-hidden="true">
+	<div class="modal-dialog modal-lg modal-dialog-centered" role="document">
+		<div class="modal-content">
+			<div class="modal-header" style="background:#691C32;color:#fff;">
+				<h5 class="modal-title">Registro de alumno</h5>
+				<button type="button" class="close text-white" data-dismiss="modal"><span>&times;</span></button>
+			</div>
+			<form id="form-registro-alumno">
+				<div class="modal-body">
+					<div class="row">
+						<div class="col-md-6 form-group">
+							<label>Nombre *</label>
+							<input type="text" class="form-control" id="reg-nombre" required>
+						</div>
+						<div class="col-md-6 form-group">
+							<label>Apellidos *</label>
+							<input type="text" class="form-control" id="reg-apellidos" required>
+						</div>
+					</div>
+					<div class="row">
+						<div class="col-md-6 form-group">
+							<label>Matrícula *</label>
+							<input type="text" class="form-control" id="reg-matricula" required>
+						</div>
+						<div class="col-md-6 form-group">
+							<label>Grado en curso *</label>
+							<input type="number" min="1" class="form-control" id="reg-grado" required>
+						</div>
+					</div>
+					<div class="row">
+						<div class="col-md-6 form-group">
+							<label>Programa *</label>
+							<select class="form-control" id="reg-programa" required>
+								<option value="">Seleccione...</option>
+								<option value="maestria">Maestría</option>
+								<option value="doctorado">Doctorado</option>
+								<option value="licenciatura">Licenciatura</option>
+								<option value="especialidad">Especialidad</option>
+							</select>
+						</div>
+						<div class="col-md-6 form-group">
+							<label>Ingreso *</label>
+							<input type="date" class="form-control" id="reg-ingreso" required>
+						</div>
+					</div>
+					<div class="row">
+						<div class="col-md-6 form-group">
+							<label>Correo institucional *</label>
+							<input type="email" class="form-control" id="reg-correo" required>
+						</div>
+						<div class="col-md-6 form-group">
+							<label>Contraseña *</label>
+							<input type="password" class="form-control" id="reg-password" required>
+							<small class="text-muted">Mín. 8 caracteres, 1 mayúscula, 1 minúscula, 1 número</small>
+						</div>
+					</div>
+				</div>
+				<div class="modal-footer">
+					<button type="button" class="btn btn-secondary" data-dismiss="modal">Cancelar</button>
+					<button type="submit" class="btn btn-success">Registrar</button>
+				</div>
+			</form>
+		</div>
+	</div>
+</div>
 <br><br><br>
 
 <?php include './view/components/footer/footer.php'; ?>
@@ -103,7 +174,7 @@ if(isset($_SESSION['username']))
 	<script src="https://cdnjs.cloudflare.com/ajax/libs/popper.js/1.14.7/umd/popper.min.js"></script>
 	<script src="https://stackpath.bootstrapcdn.com/bootstrap/4.3.1/js/bootstrap.min.js"></script>
 	<script src="https://cdnjs.cloudflare.com/ajax/libs/bootbox.js/5.3.2/bootbox.min.js"></script>
-	<script src="controller/signin/script_login.js"></script>
+	<script src="controller/signin/script_login.js?v=<?= time() ?>"></script>
 	<script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.1.1/js/all.min.js" integrity="sha512-6PM0qYu5KExuNcKt5bURAoT6KCThUmHRewN3zUFNaoI6Di7XJPTMoT6K0nsagZKk2OB4L7E3q1uQKHNHd4stIQ==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 
 	<!-- <script src="../../controller/signatureDocument/script_signature.js"></script> -->

@@ -7,6 +7,17 @@ class usuariosController
 
     public function __construct() {}
 
+    public function getMyInfo()
+    {
+        session_start();
+        if (!isset($_SESSION['id_usuario'])) {
+            echo json_encode(["error" => "No autenticado"]);
+            return;
+        }
+        $this->usuarios = new usuarios();
+        echo json_encode($this->usuarios->getUserInfo($_SESSION['id_usuario']));
+    }
+
     public function listUser()
     {
         $this->usuarios = new usuarios();
@@ -92,6 +103,13 @@ class usuariosController
 }
 
 $obj = new usuariosController();
+
+if (isset($_GET["action"])) {
+    if (intval($_GET["action"]) === 11) {
+        $obj->getMyInfo();
+        return;
+    }
+}
 
 if (isset($_POST["action"])) {
     switch (intval($_POST["action"])) {

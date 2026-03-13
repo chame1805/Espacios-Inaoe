@@ -26,6 +26,21 @@
 			
     		session_destroy();
 		}
+
+		public function registerAlumno(){
+			$this->login = new login();
+			$result = $this->login->registerAlumno(
+				$_POST['nombre'] ?? '',
+				$_POST['apellidos'] ?? '',
+				$_POST['correo'] ?? '',
+				$_POST['matricula'] ?? '',
+				$_POST['grado_en_curso'] ?? 0,
+				$_POST['programa'] ?? '',
+				$_POST['ingreso'] ?? '',
+				$_POST['password'] ?? ''
+			);
+			echo json_encode($result);
+		}
     }
 
     $obj = new loginController();
@@ -35,6 +50,8 @@
 	     	$obj->loginUser();
 	    }else if ($_POST["action"]==2){
 	     	$obj->logOut();
+	    }else if ($_POST["action"]==3){
+	    	$obj->registerAlumno();
 	    }
 	}
  ?>

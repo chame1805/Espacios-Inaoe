@@ -5,6 +5,15 @@ class asignacionesController {
     private $model;
     public function __construct() { $this->model = new asignaciones(); }
 
+    public function getMyAsignaciones() {
+        session_start();
+        if (!isset($_SESSION['id_usuario'])) {
+            echo json_encode(["error" => "No autenticado"]);
+            return;
+        }
+        echo json_encode($this->model->getAsignacionesPorUsuario($_SESSION['id_usuario']));
+    }
+
     public function listAsignaciones()       { echo json_encode($this->model->listAsignaciones()); }
     public function getAsignacion()          { echo json_encode($this->model->getAsignacion($_POST['id_asignacion'])); }
     public function listUsuariosAlumnos()    { echo json_encode($this->model->listUsuariosAlumnos()); }
@@ -31,6 +40,14 @@ class asignacionesController {
 }
 
 $obj = new asignacionesController();
+
+if (isset($_GET["action"])) {
+    if (intval($_GET["action"]) === 8) {
+        $obj->getMyAsignaciones();
+        return;
+    }
+}
+
 if (isset($_POST['action'])) {
     switch (intval($_POST['action'])) {
         case 1: $obj->listAsignaciones();        break;

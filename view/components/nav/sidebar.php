@@ -2,6 +2,7 @@
 // Detecta la página activa según la ruta actual
 $_paginaActual = basename($_SERVER['PHP_SELF']);
 $_dirActual    = basename(dirname($_SERVER['PHP_SELF']));
+$_rolActual    = $_SESSION['rol'] ?? '';
 
 function _sidebarActive($dir, $file = null) {
     global $_paginaActual, $_dirActual;
@@ -21,11 +22,13 @@ function _sidebarActive($dir, $file = null) {
             <i class="fas fa-chart-line mr-2"></i>Dashboard
         </a>
     </li>
+    <?php if ($_rolActual !== 'alumno'): ?>
     <li>
         <a href="../edificios/edificios.php" class="<?= _sidebarActive('edificios') ?>">
             <i class="fas fa-building mr-2"></i>Edificios y Espacios
         </a>
     </li>
+    <?php endif; ?>
     <li>
         <a href="../solicitudes/solicitudes.php" class="<?= _sidebarActive('solicitudes') ?>">
             <i class="fas fa-file-alt mr-2"></i>Solicitudes
