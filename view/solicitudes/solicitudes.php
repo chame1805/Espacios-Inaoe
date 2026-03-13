@@ -126,15 +126,15 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
                     <table style="width:100%;border-collapse:collapse;font-size:13px;">
                         <thead>
                             <tr style="background:#691C32;">
-                                <th style="padding:10px 14px;color:#fff;font-weight:600;">Tipo</th>
-                                <th style="padding:10px 14px;color:#fff;font-weight:600;">Solicitante</th>
-                                <th style="padding:10px 14px;color:#fff;font-weight:600;">Espacio</th>
-                                <th style="padding:10px 14px;color:#fff;font-weight:600;text-align:center;">Fecha inicio</th>
-                                <th style="padding:10px 14px;color:#fff;font-weight:600;text-align:center;">Fecha fin</th>
-                                <th style="padding:10px 14px;color:#fff;font-weight:600;text-align:center;">Horario</th>
-                                <th style="padding:10px 14px;color:#fff;font-weight:600;">Estado</th>
-                                <th style="padding:10px 14px;color:#fff;font-weight:600;text-align:center;">Fecha solicitud</th>
-                                <th style="padding:10px 14px;color:#fff;font-weight:600;text-align:center;">Acciones</th>
+                                <th style="padding:12px 16px;color:#fff;font-weight:600;white-space:nowrap;">Tipo</th>
+                                <th style="padding:12px 16px;color:#fff;font-weight:600;white-space:nowrap;">Solicitante</th>
+                                <th style="padding:12px 16px;color:#fff;font-weight:600;white-space:nowrap;">Espacio</th>
+                                <th style="padding:12px 16px;color:#fff;font-weight:600;text-align:center;white-space:nowrap;">Fecha inicio</th>
+                                <th style="padding:12px 16px;color:#fff;font-weight:600;text-align:center;white-space:nowrap;">Fecha fin</th>
+                                <th style="padding:12px 16px;color:#fff;font-weight:600;text-align:center;white-space:nowrap;">Horario</th>
+                                <th style="padding:12px 16px;color:#fff;font-weight:600;white-space:nowrap;">Estado</th>
+                                <th style="padding:12px 16px;color:#fff;font-weight:600;text-align:center;white-space:nowrap;">Fecha solicitud</th>
+                                <th style="padding:12px 16px;color:#fff;font-weight:600;text-align:center;white-space:nowrap;">Acciones</th>
                             </tr>
                         </thead>
                         <tbody id="tbody-solicitudes">

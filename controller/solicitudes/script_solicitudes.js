@@ -52,21 +52,25 @@ function loadSolicitudes() {
                         + 'onclick="cambiarEstado(' + s.id_solicitud + ',\'cancelado\')" title="Cancelar">'
                         + '<i class="fas fa-times"></i> Cancelar</button>';
                 }
-                html += '<tr>'
-                    + '<td><span style="background:' + tc.bg + ';color:' + tc.text + ';'
-                    +     'padding:3px 10px;border-radius:4px;font-size:11px;font-weight:600;">'
+                var tdBase  = 'style="padding:10px 16px;vertical-align:middle;"';
+                var tdCtr   = 'style="padding:10px 16px;vertical-align:middle;text-align:center;white-space:nowrap;"';
+                var tdNowrap= 'style="padding:10px 16px;vertical-align:middle;white-space:nowrap;"';
+                var rowBg   = (i % 2 === 0) ? '#fff' : '#fafafa';
+                html += '<tr style="border-bottom:1px solid #ececec;background:' + rowBg + ';">'
+                    + '<td ' + tdNowrap + '><span style="background:' + tc.bg + ';color:' + tc.text + ';'
+                    +     'padding:4px 12px;border-radius:4px;font-size:11px;font-weight:600;white-space:nowrap;">'
                     +     tc.label + '</span></td>'
-                    + '<td>' + (s.solicitante || '—') + '</td>'
-                    + '<td>' + esp + '</td>'
-                    + '<td class="text-center">' + (s.fecha_inicio_solicitada || '—') + '</td>'
-                    + '<td class="text-center">' + (s.fecha_fin_solicitada    || '—') + '</td>'
-                    + '<td class="text-center">' + (s.horario !== ' - ' ? s.horario : '—') + '</td>'
-                    + '<td><span style="background:' + ec.bg + ';color:' + ec.text + ';'
+                    + '<td ' + tdBase  + '>' + (s.solicitante || '—') + '</td>'
+                    + '<td ' + tdBase  + '>' + esp + '</td>'
+                    + '<td ' + tdCtr   + '>' + (s.fecha_inicio_solicitada || '—') + '</td>'
+                    + '<td ' + tdCtr   + '>' + (s.fecha_fin_solicitada    || '—') + '</td>'
+                    + '<td ' + tdCtr   + '>' + (s.horario && s.horario !== ' - ' ? s.horario : '—') + '</td>'
+                    + '<td ' + tdNowrap + '><span style="background:' + ec.bg + ';color:' + ec.text + ';'
                     +     'border:1px solid ' + ec.border + ';'
-                    +     'padding:3px 10px;border-radius:20px;font-size:11px;font-weight:600;">'
+                    +     'padding:4px 12px;border-radius:20px;font-size:11px;font-weight:600;white-space:nowrap;">'
                     +     ec.label + '</span></td>'
-                    + '<td class="text-center">' + fechaS + '</td>'
-                    + '<td class="text-center">' + acciones + '</td>'
+                    + '<td ' + tdCtr   + '>' + fechaS + '</td>'
+                    + '<td ' + tdCtr   + '>' + acciones + '</td>'
                     + '</tr>';
             });
             $('#tbody-solicitudes').html(html);
