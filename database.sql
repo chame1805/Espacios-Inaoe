@@ -412,19 +412,6 @@ INSERT INTO programas_academicos (nombre_programa, clave_programa, nivel, duraci
     ('Maestría en Ciencias Computacionales',      'MCC', 'maestria',  2),
     ('Doctorado en Ciencias en Electrónica',      'DCE', 'doctorado', 4);
 
-INSERT INTO edificios (nombre_edificio, clave_edificio, num_pisos, descripcion) VALUES
-    ('Edificio A',  'EDA',  2, 'Edificio principal de investigación'),
-    ('Edificio B',  'EDB',  3, 'Laboratorios y cubículos'),
-    ('Edificio C',  'EDC',  1, 'Aulas de posgrado'),
-    ('CARO',        'CARO', 1, 'Centro de radioastronomía y astrofísica óptica');
-
-INSERT INTO espacios (id_edificio, codigo_espacio, nombre_espacio, piso, capacidad, tipo_espacio, estado_actual) VALUES
-    (2, 'B-101',  'Cubículo 101',            1,  1, 'cubiculo',    'disponible'),
-    (2, 'B-102',  'Cubículo 102',            1,  1, 'cubiculo',    'disponible'),
-    (2, 'B-103',  'Cubículo 103',            1,  1, 'cubiculo',    'ocupado'),
-    (3, 'C-201',  'Aula 201',                2, 30, 'aula',        'disponible'),
-    (3, 'C-202',  'Aula 202',                2, 30, 'aula',        'disponible'),
-    (1, 'A-LAB1', 'Laboratorio de Cómputo',  1, 20, 'laboratorio', 'disponible');
 
 -- min inicial: correo = admin@inaoep.mx  /  contraseña = Admin1234!
 INSERT INTO usuarios (matricula, nombre_completo, correo_institucional, password_hash, id_rol, activo)
