@@ -132,6 +132,9 @@ function renderEdificios(data) {
             html += "        <th style='padding:10px 16px;color:#691C32;font-weight:600;'>Oficina</th>";
             html += "        <th style='padding:10px 16px;color:#691C32;font-weight:600;'>Espacio</th>";
             html += "        <th style='padding:10px 16px;color:#691C32;font-weight:600;'>Solicitante</th>";
+            html += "        <th style='padding:10px 16px;color:#691C32;font-weight:600;'>Matrícula</th>";
+            html += "        <th style='padding:10px 16px;color:#691C32;font-weight:600;'>Programa</th>";
+            html += "        <th style='padding:10px 16px;color:#691C32;font-weight:600;'>Grado en curso</th>";
             html += "        <th style='padding:10px 16px;color:#691C32;font-weight:600;text-align:center;'>Fecha inicio</th>";
             html += "        <th style='padding:10px 16px;color:#691C32;font-weight:600;text-align:center;'>Fecha término</th>";
             html += "        <th style='padding:10px 16px;color:#691C32;font-weight:600;text-align:center;'>Horario</th>";
@@ -148,6 +151,9 @@ function renderEdificios(data) {
                      +       (f.numero_oficina || "—") + "</td>";
                 html += "  <td style='padding:10px 16px;'>" + (f.nombre_espacio || "—") + "</td>";
                 html += "  <td style='padding:10px 16px;'>" + (f.solicitante    || "—") + "</td>";
+                 html += "  <td style='padding:10px 16px;'>" + (f.matricula      || "—") + "</td>";
+                 html += "  <td style='padding:10px 16px;'>" + (f.programa_alumno || "—") + "</td>";
+                 html += "  <td style='padding:10px 16px;'>" + (f.grado_en_curso  || "—") + "</td>";
                 html += "  <td style='padding:10px 16px;text-align:center;color:#555;'>"
                      +       (f.asignacion_fecha_inicio || "—") + "</td>";
                 html += "  <td style='padding:10px 16px;text-align:center;color:#555;'>"
