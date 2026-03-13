@@ -50,9 +50,11 @@ if(isset($_SESSION['username']))
                 </div>
                
             <div class="seccionesEstatus">
-                <li><a href="view/validacion_proceso/validateProcess.php">Estatus de Solicitud</a></li>
-				<li><a href="#">Realizar Préstamo</a></li>
-				<li><a href="view/consulta_folio/consulta_folio_login.php">Consulta de Folio</a></li>
+                <li>
+                    <button type="button" class="btn btn-sm" style="color:#fff;border:none;background:transparent;" data-toggle="modal" data-target="#modalRegistroAlumno">
+                        <i class="fa-solid fa-user-plus mr-1"></i> Registrar alumno
+                    </button>
+                </li>
             </div>
             </div>
         </div>
@@ -85,11 +87,6 @@ if(isset($_SESSION['username']))
 							</div>-->
 							<div style="display:flex;  justify-content:center;">
 							<button type="submit" style="display:flex;  justify-content:center; " class="btn btn-success w-20">ENTRAR</button>
-							</div>
-							<div class="text-center mt-3">
-								<button type="button" class="btn btn-outline-dark" data-toggle="modal" data-target="#modalRegistroAlumno">
-									Registrar alumno
-								</button>
 							</div>
 								
 								<!--<button type="submit" class="btn btn-success w-100" disabled>PÁGINA EN MANTENIMIENTO</button>-->

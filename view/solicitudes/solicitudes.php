@@ -80,7 +80,7 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
                     <i class="fas fa-redo mr-1"></i> Solicitar Renovación
                 </button>
                 <button class="nav-tab-gov" onclick="mostrarFormulario('nueva_asignacion'); activarTab(this)">
-                    <i class="fas fa-plus-circle mr-1"></i> Crear Espacio
+                    <i class="fas fa-plus-circle mr-1"></i> Solicitar Espacio
                 </button>
                 <button class="nav-tab-gov" onclick="mostrarFormulario('cancelacion'); activarTab(this)">
                     <i class="fas fa-ban mr-1"></i> Cancelar Espacio

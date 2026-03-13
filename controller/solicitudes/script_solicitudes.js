@@ -105,7 +105,7 @@ function cargarEspacios() {
             var opts = '<option value="">— Seleccionar espacio —</option>';
             $.each(data, function (i, e) {
                 opts += '<option value="' + e.id_espacio + '">'
-                      + e.nombre_edificio + ' / ' + e.codigo_espacio + ' – ' + e.nombre_espacio
+                      + e.nombre_edificio + ' / ' + e.nombre_espacio
                       + '</option>';
             });
             $('.sel-espacio-nuevo').html(opts);
@@ -176,7 +176,7 @@ function enviarSolicitud(tipo) {
 }
 
 function limpiarForm(tipo) {
-    $('#form-' + tipo + ' input, #form-' + tipo + ' select, #form-' + tipo + ' textarea').val('');
+    $('#form-' + tipo + ' input:not([readonly]), #form-' + tipo + ' select, #form-' + tipo + ' textarea').val('');
     $('#form-' + tipo + ' input[type=checkbox]').prop('checked', false);
 }
 
