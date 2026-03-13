@@ -352,7 +352,7 @@ $("#form-espacio").submit(function (e) {
     // Recopilar equipamiento adicional
     // Auto-generar código si es nuevo espacio y campo está vacío
     if (!id && !$("#esp-codigo").val()) {
-        $("#esp-codigo").val("ESP-" + Date.now());
+        $("#esp-codigo").val("ESP-" + Math.random().toString(36).substr(2, 6).toUpperCase());
     }
     var equipoOtro = [];
     $("#equipo-otros-lista span.badge").each(function() {

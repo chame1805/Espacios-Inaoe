@@ -30,10 +30,9 @@ class espacios {
         $con = new DBconnection();
         $con->openDB();
         $res = $con->queryParams(
-            "SELECT e.*, ed.nombre_edificio, o.codigo_oficina, o.nombre_oficina
+            "SELECT e.*, ed.nombre_edificio
              FROM   espacios e
              LEFT JOIN edificios ed ON e.id_edificio = ed.id_edificio
-             LEFT JOIN oficinas o ON e.id_oficina = o.id_oficina
              WHERE  e.id_espacio = $1",
             [intval($id)]
         );

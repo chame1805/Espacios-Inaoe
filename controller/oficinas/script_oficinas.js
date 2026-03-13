@@ -119,9 +119,10 @@ function renderOficinas(data) {
 function nuevaOficina() {
     $("#id_oficina_edit").val("");
     $("#form-oficina")[0].reset();
-    loadEdificiosSelect();
-    $("#modalOficinaLabel").text("Nueva Oficina");
-    $("#modalOficina").modal("show");
+    loadEdificiosSelect(null, function() {
+        $("#modalOficinaLabel").text("Nueva Oficina");
+        $("#modalOficina").modal("show");
+    });
 }
 
 function editOficina(id) {
@@ -133,16 +134,16 @@ function editOficina(id) {
         success: function (data) {
             if (data.id_oficina) {
                 $("#id_oficina_edit").val(data.id_oficina);
-                $("#inp-edificio").val(data.id_edificio);
                 $("#inp-codigo-of").val(data.codigo_oficina);
                 $("#inp-nombre-of").val(data.nombre_oficina);
                 $("#inp-piso-of").val(data.piso);
                 $("#inp-desc-of").val(data.descripcion);
                 $("#inp-responsable").val(data.responsable);
                 $("#inp-telefono").val(data.telefono_oficina);
-                loadEdificiosSelect();
-                $("#modalOficinaLabel").text("Editar Oficina");
-                $("#modalOficina").modal("show");
+                loadEdificiosSelect(data.id_edificio, function() {
+                    $("#modalOficinaLabel").text("Editar Oficina");
+                    $("#modalOficina").modal("show");
+                });
             } else {
                 toastr.error("Oficina no encontrada");
             }
@@ -243,7 +244,7 @@ function verEspacios(id_oficina, nombre_oficina) {
     });
 }
 
-function loadEdificiosSelect() {
+function loadEdificiosSelect(selectedId, callback) {
     $.ajax({
         url: "../../controller/edificios/controller_edificios.php",
         type: "POST",
@@ -252,10 +253,12 @@ function loadEdificiosSelect() {
         success: function (data) {
             var html = "<option value=''>Seleccionar edificio...</option>";
             $.each(data, function (i, v) {
-                html += "<option value='" + v.id_edificio + "'>" + v.nombre_edificio + "</option>";
+                var sel = (selectedId && v.id_edificio == selectedId) ? " selected" : "";
+                html += "<option value='" + v.id_edificio + "'" + sel + ">" + v.nombre_edificio + "</option>";
             });
             $("#inp-edificio").html(html);
             $("#filtro-edificio-sel").html("<option value=''>Todos los edificios</option>" + html);
+            if (typeof callback === "function") callback();
         }
     });
 }
