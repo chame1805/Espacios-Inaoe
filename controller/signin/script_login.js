@@ -17,6 +17,10 @@
 }(jQuery));
 
 $(document).ready(function() {
+	function isStrongPassword(password) {
+		return /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/.test(password);
+	}
+
     $("#username").inputFilter(function(value) {
         return /^[a-zA-Z0-9@_.-]*$/.test(value); // Agrega '@' a la validación
     });
@@ -71,7 +75,7 @@ $(document).ready(function() {
                     bootbox.alert({
                         closeButton: false,
                         title: 'Registro exitoso',
-                        message: 'Tu cuenta ha sido creada. Por favor, ingresa tu correo y contraseña en el formulario de login para acceder al sistema.',
+                        message: (response.message || 'Tu cuenta ha sido creada. Ya puedes iniciar sesión.'),
                         buttons: { ok: { label: 'ok', className: 'btn-success' } }
                     });
                 } else {
@@ -90,6 +94,77 @@ $(document).ready(function() {
                     message: 'No se pudo completar el registro en este momento.',
                     buttons: { ok: { label: 'ok', className: 'btn-success' } }
                 });
+            }
+        });
+    });
+
+    $("#btn-forgot-password").on("click", function(event) {
+        event.preventDefault();
+        $("#recover-email").val("");
+        $("#modalRecuperarPassword").modal("show");
+    });
+
+    $("#btn-send-recover").on("click", function() {
+        var correo = $("#recover-email").val().trim().toLowerCase();
+        if (!correo) {
+            bootbox.alert({ closeButton:false, message:'Ingresa tu correo institucional.', buttons:{ ok:{ label:'ok', className:'btn-success' } } });
+            return;
+        }
+        $.ajax({
+            url: "controller/signin/controller_login.php",
+            type: "POST",
+            dataType: "JSON",
+            data: { action: 5, correo: correo },
+            success: function(res) {
+                $("#modalRecuperarPassword").modal("hide");
+                bootbox.alert({
+                    closeButton: false,
+                    title: 'Recuperación',
+                    message: (res && res.message) ? res.message : 'Si el correo existe, recibirás instrucciones.',
+                    buttons: { ok: { label: 'ok', className: 'btn-success' } }
+                });
+            }
+        });
+    });
+
+    $("#btn-reset-password").on("click", function() {
+        var token = $("#reset-token").val();
+        var pass1 = $("#reset-new-password").val();
+        var pass2 = $("#reset-confirm-password").val();
+
+        if (!token) {
+            bootbox.alert({ closeButton:false, message:'Token inválido.', buttons:{ ok:{ label:'ok', className:'btn-danger' } } });
+            return;
+        }
+        if (!isStrongPassword(pass1)) {
+            bootbox.alert({ closeButton:false, message:'La contraseña debe tener mínimo 8 caracteres, 1 mayúscula, 1 minúscula y 1 número.', buttons:{ ok:{ label:'ok', className:'btn-danger' } } });
+            return;
+        }
+        if (pass1 !== pass2) {
+            bootbox.alert({ closeButton:false, message:'Las contraseñas no coinciden.', buttons:{ ok:{ label:'ok', className:'btn-danger' } } });
+            return;
+        }
+
+        $.ajax({
+            url: "controller/signin/controller_login.php",
+            type: "POST",
+            dataType: "JSON",
+            data: { action: 6, token: token, new_password: pass1 },
+            success: function(res) {
+                if (res && res.success) {
+                    $("#modalResetPassword").modal("hide");
+                    bootbox.alert({
+                        closeButton: false,
+                        title: 'Contraseña actualizada',
+                        message: res.message || 'Tu contraseña fue actualizada.',
+                        buttons: { ok: { label: 'ok', className: 'btn-success' } },
+                        callback: function() {
+                            window.history.replaceState({}, document.title, window.location.pathname);
+                        }
+                    });
+                } else {
+                    bootbox.alert({ closeButton:false, message:(res && res.message) ? res.message : 'No se pudo actualizar la contraseña.', buttons:{ ok:{ label:'ok', className:'btn-danger' } } });
+                }
             }
         });
     });
@@ -142,27 +217,28 @@ $("#login-form").submit(function(event) {
                     url: "controller/signin/controller_login.php",
                     cache: false,
                     type: 'POST',
+                    dataType: 'JSON',
                     data: { action:1 , username: username, password: password },
                     success: function(response){
-                        var rol = $.trim(response);
-                        if(rol == "no exit")
+                        if(response && response.success)
                         {
-                             bootbox.alert({
-                                closeButton: false,
-                                title: 'Error en la información de acceso. ',
-                                message: 'Favor de verificar el correo y contraseña.',
-                                closeButton: false,
-                                backdrop: true,
-                                onEscape:true,
-                                buttons: {
-                                    ok: {
-                                        label: 'ok',
-                                        className: 'btn-success'
-                                    }
-                                }
-                            });
-                        } else {
                             location.href = "view/home/home.php";
+                        } else {
+                            var msg = (response && response.message) ? response.message : 'Favor de verificar el correo y contraseña.';
+                            bootbox.alert({
+                               closeButton: false,
+                               title: 'Error en la información de acceso.',
+                               message: msg,
+                               closeButton: false,
+                               backdrop: true,
+                               onEscape:true,
+                               buttons: {
+                                   ok: {
+                                       label: 'ok',
+                                       className: 'btn-success'
+                                   }
+                               }
+                           });
                         }
                     }
                 });

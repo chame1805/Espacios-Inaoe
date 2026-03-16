@@ -4,6 +4,34 @@ require_once '../../model/db_connection.php';
 
 class solicitudes {
 
+	public function getNivelAcademicoUsuario($id_usuario) {
+		$con = new DBconnection();
+		$con->openDB();
+		$res = $con->queryParams(
+			"SELECT nivel_academico::text AS nivel FROM usuarios WHERE id_usuario = $1 LIMIT 1",
+			[intval($id_usuario)]
+		);
+		$row = $res ? pg_fetch_assoc($res) : null;
+		$con->closeDB();
+		return ['nivel' => strtolower(trim($row['nivel'] ?? ''))];
+	}
+
+    private function calcularFechaFinPorNivel($con, $id_usuario, $fecha_inicio) {
+        if (!$fecha_inicio) {
+            return null;
+        }
+
+        $res = $con->queryParams(
+            "SELECT nivel_academico::text AS nivel FROM usuarios WHERE id_usuario = $1 LIMIT 1",
+            [intval($id_usuario)]
+        );
+        $row = $res ? pg_fetch_assoc($res) : null;
+        $nivel = strtolower(trim($row['nivel'] ?? ''));
+        $years = ($nivel === 'maestria' || $nivel === 'maestría') ? 3 : 5;
+        $ts = strtotime($fecha_inicio . ' +' . $years . ' years');
+        return date('Y-m-d', $ts);
+    }
+
     public function listSolicitudes($id_usuario = 0, $rol = '') {
         $con = new DBconnection();
         $con->openDB();
@@ -71,6 +99,9 @@ class solicitudes {
                                    $hora_inicio, $hora_fin, $motivo, $notas) {
         $con = new DBconnection();
         $con->openDB();
+		if ($tipo === 'nueva_asignacion' || $tipo === 'renovacion') {
+			$fecha_fin = $this->calcularFechaFinPorNivel($con, $id_usuario, $fecha_inicio);
+		}
         $res = $con->queryParams(
             "INSERT INTO solicitudes_espacios
                 (id_usuario, id_espacio_solicitado, id_asignacion_origen,
@@ -88,7 +119,7 @@ class solicitudes {
                 $fecha_fin    ?: null,
                 $hora_inicio  ?: null,
                 $hora_fin     ?: null,
-                trim($motivo  ?? ''),
+                mb_strtoupper(trim($motivo ?? ''), 'UTF-8'),
                 trim($notas   ?? '')
             ]
         );
@@ -211,10 +242,12 @@ class solicitudes {
         $con = new DBconnection();
         $con->openDB();
         $res = $con->query(
-            "SELECT e.id_espacio, e.codigo_espacio, e.nombre_espacio,
-                    ed.nombre_edificio
+                        "SELECT e.id_espacio, e.id_edificio, e.id_oficina,
+                                        e.codigo_espacio, UPPER(e.nombre_espacio) AS nombre_espacio,
+                                        ed.nombre_edificio, o.nombre_oficina
              FROM   espacios e
              JOIN   edificios ed ON ed.id_edificio = e.id_edificio
+                         LEFT JOIN oficinas o ON o.id_oficina = e.id_oficina
              WHERE  e.activo = true
                AND  e.estado_actual = 'disponible'
              ORDER BY ed.nombre_edificio, e.codigo_espacio"

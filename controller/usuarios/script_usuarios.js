@@ -160,12 +160,15 @@ $("#formUsuario").on("submit", function (e) {
                     id_rol: id_rol, id_programa: id_programa, telefono: telefono,
                     generacion: generacion, password: password },
             success: function (r) {
-                if (r && r !== "error") {
-                    toastr.success("Usuario creado.");
+                if (r && r.success) {
+                    toastr.success(r.message || "Usuario creado.");
+                    if (r.warning) {
+                        toastr.warning(r.warning);
+                    }
                     $("#modalUsuario").modal("hide");
                     listUser();
                 } else {
-                    toastr.error("Error al crear usuario.");
+                    toastr.error((r && r.message) ? r.message : "Error al crear usuario.");
                 }
             }
         });

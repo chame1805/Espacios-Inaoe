@@ -52,6 +52,11 @@ class solicitudesController {
         $id_usuario = $_SESSION['id_usuario'] ?? 0;
         echo json_encode($this->model->listAsignacionesActivas($id_usuario));
     }
+
+    public function getNivelAcademico() {
+        $id_usuario = $_SESSION['id_usuario'] ?? 0;
+        echo json_encode($this->model->getNivelAcademicoUsuario($id_usuario));
+    }
 }
 
 $obj = new solicitudesController();
@@ -62,6 +67,7 @@ if (isset($_POST['action'])) {
         case 3: $obj->updateEstado();           break;
         case 4: $obj->listEspaciosDisponibles();break;
         case 5: $obj->listAsignacionesActivas();break;
+        case 6: $obj->getNivelAcademico();      break;
     }
 }
 ?>

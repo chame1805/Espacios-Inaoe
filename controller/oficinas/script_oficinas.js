@@ -1,12 +1,18 @@
 // Script para gestión de oficinas
 var datosOficinas = [];
+var _CTRL_ESP = "../../controller/espacios/controller_espacios.php";
 
 $(function () {
     $(".loader").fadeOut("slow");
     $("#info").removeClass("d-none");
     loadOficinasAgrupadas();
+    loadEdificiosSelect(null);
     $("#filtro-oficina").on("input", filtrarOficinas);
     $("#filtro-edificio-sel").on("change", filtrarOficinas);
+    $("#form-espacio-oficina").on("submit", function (e) {
+        e.preventDefault();
+        saveEspacioOficina();
+    });
 });
 
 function loadOficinasAgrupadas() {
@@ -76,21 +82,27 @@ function renderOficinas(data) {
         html += "<div style='padding:0;'>";
         html += "<table class='table table-sm table-hover mb-0' style='font-size:13px;'>";
         html += "<thead style='background:#f8f9fa;'><tr>";
-        html += "<th style='width:15%;'>Código</th>";
-        html += "<th style='width:25%;'>Oficina</th>";
+        html += "<th style='width:14%;'>Código</th>";
+        html += "<th style='width:18%;'>Oficina</th>";
+        html += "<th style='width:18%;'>Edificio</th>";
         html += "<th style='width:10%;text-align:center;'>Piso</th>";
+        html += "<th style='width:10%;text-align:center;'>Capacidad</th>";
         html += "<th style='width:10%;text-align:center;'>Espacios</th>";
-        html += "<th style='width:20%;'>Responsable</th>";
-        html += "<th style='width:15%;'>Teléfono</th>";
-        html += "<th style='width:5%;text-align:center;'>Acciones</th>";
+        html += "<th style='width:14%;'>Responsable</th>";
+        html += "<th style='width:10%;'>Teléfono</th>";
+        html += "<th style='width:16%;text-align:center;'>Acciones</th>";
         html += "</tr></thead><tbody>";
 
         $.each(g.oficinas, function (j, ofi) {
+            var oficinaSafe = String(ofi.nombre_oficina || "").replace(/"/g, '&quot;').replace(/'/g, "\\'");
+            var edificioSafe = String(ofi.nombre_edificio || "").replace(/"/g, '&quot;').replace(/'/g, "\\'");
             html += "<tr>";
             html += "<td><span style='font-family:monospace;font-size:12px;background:#f0f0f0;"
                  +  "padding:2px 6px;border-radius:3px;'>" + ofi.codigo_oficina + "</span></td>";
             html += "<td><strong>" + ofi.nombre_oficina + "</strong></td>";
+            html += "<td>" + (ofi.nombre_edificio || "-") + "</td>";
             html += "<td style='text-align:center;'>" + ofi.piso + "</td>";
+            html += "<td style='text-align:center;'>" + (ofi.capacidad || 1) + "</td>";
             html += "<td style='text-align:center;'>";
             html += "  <span style='background:#28a745;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;'>"
                  +     (ofi.total_espacios || 0) + "</span>";
@@ -98,6 +110,8 @@ function renderOficinas(data) {
             html += "<td>" + (ofi.responsable || "-") + "</td>";
             html += "<td>" + (ofi.telefono_oficina || "-") + "</td>";
             html += "<td style='text-align:center;'>";
+              html += "  <button class='btn btn-sm btn-link p-0 mr-2' onclick='nuevoEspacioDesdeOficina(" + ofi.id_oficina + "," + ofi.id_edificio + ",\"" + oficinaSafe + "\",\"" + edificioSafe + "\")' title='Crear espacio'>"
+                  +     "<i class='fas fa-plus-circle' style='color:#28a745;'></i></button>";
             html += "  <button class='btn btn-sm btn-link p-0 mr-2' onclick='verEspacios(" + ofi.id_oficina + ",\"" + ofi.nombre_oficina + "\")' title='Ver espacios'>"
                  +     "<i class='fas fa-door-open' style='color:#691C32;'></i></button>";
             html += "  <button class='btn btn-sm btn-link p-0 mr-2' onclick='editOficina(" + ofi.id_oficina + ")' title='Editar'>"
@@ -137,6 +151,7 @@ function editOficina(id) {
                 $("#inp-codigo-of").val(data.codigo_oficina);
                 $("#inp-nombre-of").val(data.nombre_oficina);
                 $("#inp-piso-of").val(data.piso);
+                $("#inp-capacidad-of").val(data.capacidad || 1);
                 $("#inp-desc-of").val(data.descripcion);
                 $("#inp-responsable").val(data.responsable);
                 $("#inp-telefono").val(data.telefono_oficina);
@@ -161,6 +176,7 @@ function saveOficina() {
         codigo_oficina: $("#inp-codigo-of").val().trim(),
         nombre_oficina: $("#inp-nombre-of").val().trim(),
         piso: $("#inp-piso-of").val() || 1,
+        capacidad: $("#inp-capacidad-of").val() || 1,
         descripcion: $("#inp-desc-of").val().trim(),
         responsable: $("#inp-responsable").val().trim(),
         telefono_oficina: $("#inp-telefono").val().trim()
@@ -252,13 +268,73 @@ function loadEdificiosSelect(selectedId, callback) {
         data: { action: 1 },
         success: function (data) {
             var html = "<option value=''>Seleccionar edificio...</option>";
+            var htmlFiltro = "<option value=''>Todos los edificios</option>";
             $.each(data, function (i, v) {
                 var sel = (selectedId && v.id_edificio == selectedId) ? " selected" : "";
                 html += "<option value='" + v.id_edificio + "'" + sel + ">" + v.nombre_edificio + "</option>";
+                htmlFiltro += "<option value='" + v.id_edificio + "'>" + v.nombre_edificio + "</option>";
             });
             $("#inp-edificio").html(html);
-            $("#filtro-edificio-sel").html("<option value=''>Todos los edificios</option>" + html);
+            $("#filtro-edificio-sel").html(htmlFiltro);
             if (typeof callback === "function") callback();
+        }
+    });
+}
+
+function generarCodigoEspacio() {
+    var seed = Date.now().toString().slice(-6);
+    return "ESP-" + seed;
+}
+
+function nuevoEspacioDesdeOficina(idOficina, idEdificio, nombreOficina, nombreEdificio) {
+    $("#form-espacio-oficina")[0].reset();
+    $("#esp-id-oficina").val(idOficina);
+    $("#esp-id-edificio").val(idEdificio);
+    $("#esp-oficina-label").val(nombreOficina || "");
+    $("#esp-edificio-label").val(nombreEdificio || "");
+    $("#modalNuevoEspacioOficina").modal("show");
+}
+
+function saveEspacioOficina() {
+    var idOficina = $("#esp-id-oficina").val();
+    var idEdificio = $("#esp-id-edificio").val();
+    var tipo = $("#esp-tipo").val();
+    var codigo = generarCodigoEspacio();
+
+    if (!idOficina || !idEdificio || !tipo) {
+        toastr.warning("Completa los campos obligatorios");
+        return;
+    }
+
+    var nombreAuto = (tipo.replace("_", " ").toUpperCase()) + " " + codigo;
+
+    $.ajax({
+        url: _CTRL_ESP,
+        type: "POST",
+        dataType: "JSON",
+        data: {
+            action: 3,
+            id_edificio: idEdificio,
+            id_oficina: idOficina,
+            codigo_espacio: codigo,
+            nombre_espacio: nombreAuto,
+            piso: $("#esp-piso").val() || 1,
+            capacidad: $("#esp-capacidad").val() || 1,
+            tipo_espacio: tipo,
+            estado_actual: $("#esp-estado").val() || "disponible",
+            descripcion: $("#esp-descripcion").val().trim()
+        },
+        success: function (res) {
+            if (res.success || res.id) {
+                toastr.success("Espacio creado en la oficina");
+                $("#modalNuevoEspacioOficina").modal("hide");
+                loadOficinasAgrupadas();
+            } else {
+                toastr.error("No se pudo crear el espacio");
+            }
+        },
+        error: function () {
+            toastr.error("Error de conexión al crear espacio");
         }
     });
 }

@@ -138,7 +138,11 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
                             <label>Responsable</label>
                             <input type="text" class="form-control" id="inp-responsable" maxlength="200">
                         </div>
-                        <div class="col-md-4 form-group">
+                        <div class="col-md-2 form-group">
+                            <label>Capacidad</label>
+                            <input type="number" class="form-control" id="inp-capacidad-of" min="1" value="1">
+                        </div>
+                        <div class="col-md-2 form-group">
                             <label>Teléfono</label>
                             <input type="text" class="form-control" id="inp-telefono" maxlength="20">
                         </div>
@@ -172,6 +176,75 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
             <div class="modal-footer">
                 <button type="button" class="btn btnCancel" data-dismiss="modal">Cerrar</button>
             </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL NUEVO ESPACIO DESDE OFICINA -->
+<div class="modal fade" id="modalNuevoEspacioOficina" tabindex="-1" role="dialog">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header" style="background:#691C32;color:#fff;">
+                <h5 class="modal-title">Nuevo Espacio</h5>
+                <button type="button" class="close" data-dismiss="modal" style="color:#fff;"><span>&times;</span></button>
+            </div>
+            <form id="form-espacio-oficina">
+                <div class="modal-body">
+                    <input type="hidden" id="esp-id-edificio">
+                    <input type="hidden" id="esp-id-oficina">
+
+                    <div class="form-group mb-2">
+                        <label class="mb-1">Edificio</label>
+                        <input type="text" class="form-control" id="esp-edificio-label" readonly>
+                    </div>
+                    <div class="form-group mb-3">
+                        <label class="mb-1">Oficina</label>
+                        <input type="text" class="form-control" id="esp-oficina-label" readonly>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6 form-group">
+                            <label>Tipo <span class="text-danger">*</span></label>
+                            <select class="form-control" id="esp-tipo" required>
+                                <option value="">Seleccionar...</option>
+                                <option value="cubiculo">Cubículo</option>
+                                <option value="aula">Aula</option>
+                                <option value="laboratorio">Laboratorio</option>
+                                <option value="auditorio">Auditorio</option>
+                                <option value="sala_reuniones">Sala de Reuniones</option>
+                                <option value="biblioteca">Biblioteca</option>
+                                <option value="otro">Otro</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3 form-group">
+                            <label>Piso</label>
+                            <input type="number" class="form-control" id="esp-piso" min="1" value="1">
+                        </div>
+                        <div class="col-md-3 form-group">
+                            <label>Capacidad</label>
+                            <input type="number" class="form-control" id="esp-capacidad" min="1" value="1">
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Estado inicial</label>
+                        <select class="form-control" id="esp-estado">
+                            <option value="disponible">Disponible</option>
+                            <option value="mantenimiento">Mantenimiento</option>
+                            <option value="reservado">Reservado</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group mb-0">
+                        <label>Descripción</label>
+                        <textarea class="form-control" id="esp-descripcion" rows="2" maxlength="300"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btnCancel" data-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn" style="background:#691C32;color:#fff;">Guardar espacio</button>
+                </div>
+            </form>
         </div>
     </div>
 </div>

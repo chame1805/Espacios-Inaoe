@@ -11,6 +11,18 @@ if (file_exists('./model/db_connection.php')) {
 
 class usuarios
 {
+    private function sendActivationEmail($correo, $nombreCompleto, $token) {
+        require_once __DIR__ . '/../../services/auth_mailer.php';
+        $base = getenv('APP_BASE_URL') ?: 'http://localhost:8085';
+        $url = rtrim($base, '/') . '/controller/signin/controller_login.php?action=4&token=' . urlencode($token);
+        $subject = 'Activa tu cuenta - Sistema INAOE';
+        $html = '<p>Hola ' . htmlspecialchars($nombreCompleto, ENT_QUOTES, 'UTF-8') . ',</p>'
+            . '<p>Se creó tu cuenta en el sistema. Actívala aquí:</p>'
+            . '<p><a href="' . htmlspecialchars($url, ENT_QUOTES, 'UTF-8') . '">Activar cuenta</a></p>'
+            . '<p>El enlace vence en 24 horas.</p>';
+        return auth_send_email($correo, $subject, $html);
+    }
+
     /* ---- Listar todos los usuarios activos ---- */
     public function listUser()
     {
@@ -185,14 +197,17 @@ class usuarios
         $res = $con->queryParams(
             "INSERT INTO usuarios (nombre_completo, correo_institucional, matricula, id_rol, id_programa, 
                                    telefono, generacion, password_hash, nivel_academico, fecha_ingreso, 
-                                   semestre_actual, tutor_id, fecha_registro)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, NOW()) RETURNING id_usuario",
+                                   semestre_actual, tutor_id, activo, email_verificado_at, activation_token, activation_token_expires_at, fecha_registro)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, true, NOW(), NULL, NULL, NOW()) RETURNING id_usuario",
             [$nombre, $correo, $matricula, intval($id_rol), $prog, $telefono, $generacion, $hash,
              $nivel_academico, $fecha_ingreso, $semestre_actual, $tutor]
         );
         $row = pg_fetch_assoc($res);
         $con->closeDB();
-        return $row ? $row['id_usuario'] : 'error';
+        if (!$row) {
+            return ['success' => false, 'message' => 'No se pudo crear el usuario.'];
+        }
+        return ['success' => true, 'id_usuario' => $row['id_usuario'], 'message' => 'Usuario creado y activo.'];
     }
 
     /* ---- Actualizar usuario ---- */

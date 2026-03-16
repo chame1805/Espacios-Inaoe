@@ -81,6 +81,10 @@ if(isset($_SESSION['username']))
 									<span class="input-group-text" id="basic-addon1"><i class="fa-solid fa-lock"></i></span>
 									<input type="password" class="form-control" id="password" placeholder="Contraseña">
 								</div>
+								<small class="text-muted d-block mb-2">Mínimo 8 caracteres, 1 mayúscula, 1 minúscula y 1 número.</small>
+								<div class="text-center mb-3">
+									<a href="#" id="btn-forgot-password" style="font-size:13px;">¿Olvidaste tu contraseña?</a>
+								</div>
 								<!--<div class="form-group">
 								<label for="password">Contraseña</label>
 								<input type="password" class="form-control" id="password">
@@ -172,6 +176,48 @@ if(isset($_SESSION['username']))
 		</div>
 	</div>
 </div>
+
+<div class="modal fade" id="modalRecuperarPassword" tabindex="-1" role="dialog" aria-hidden="true">
+	<div class="modal-dialog modal-dialog-centered" role="document">
+		<div class="modal-content">
+			<div class="modal-header" style="background:#691C32;color:#fff;">
+				<h5 class="modal-title">Recuperar contraseña</h5>
+				<button type="button" class="close text-white" data-dismiss="modal"><span>&times;</span></button>
+			</div>
+			<div class="modal-body">
+				<div class="form-group">
+					<label>Correo institucional</label>
+					<input type="email" class="form-control" id="recover-email" placeholder="usuario@inaoep.mx">
+				</div>
+				<button class="btn btn-success w-100" id="btn-send-recover">Enviar enlace</button>
+			</div>
+		</div>
+	</div>
+</div>
+
+<div class="modal fade" id="modalResetPassword" tabindex="-1" role="dialog" aria-hidden="true">
+	<div class="modal-dialog modal-dialog-centered" role="document">
+		<div class="modal-content">
+			<div class="modal-header" style="background:#691C32;color:#fff;">
+				<h5 class="modal-title">Restablecer contraseña</h5>
+				<button type="button" class="close text-white" data-dismiss="modal"><span>&times;</span></button>
+			</div>
+			<div class="modal-body">
+				<input type="hidden" id="reset-token" value="<?= htmlspecialchars($_GET['reset_token'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
+				<div class="form-group">
+					<label>Nueva contraseña</label>
+					<input type="password" class="form-control" id="reset-new-password" placeholder="Nueva contraseña">
+				</div>
+				<div class="form-group">
+					<label>Confirmar contraseña</label>
+					<input type="password" class="form-control" id="reset-confirm-password" placeholder="Confirmar contraseña">
+				</div>
+				<small class="text-muted d-block mb-3">Mín. 8 caracteres, 1 mayúscula, 1 minúscula y 1 número.</small>
+				<button class="btn btn-success w-100" id="btn-reset-password">Actualizar contraseña</button>
+			</div>
+		</div>
+	</div>
+</div>
 <br><br><br>
 
 <?php include './view/components/footer/footer.php'; ?>
@@ -187,6 +233,29 @@ if(isset($_SESSION['username']))
 	<!-- <script src="../../controller/signatureDocument/script_signature.js"></script> -->
 	<script>
 		$(document).ready(function() {
+			var activation = '<?= htmlspecialchars($_GET['activation'] ?? '', ENT_QUOTES, 'UTF-8') ?>';
+			if (activation === 'success') {
+				bootbox.alert({
+					closeButton: false,
+					title: 'Cuenta activada',
+					message: 'Tu cuenta se activó correctamente. Ya puedes iniciar sesión.',
+					buttons: { ok: { label: 'ok', className: 'btn-success' } }
+				});
+			}
+			if (activation === 'error') {
+				bootbox.alert({
+					closeButton: false,
+					title: 'Enlace inválido',
+					message: 'El enlace de activación es inválido o expiró.',
+					buttons: { ok: { label: 'ok', className: 'btn-danger' } }
+				});
+			}
+
+			var resetToken = $('#reset-token').val();
+			if (resetToken) {
+				$('#modalResetPassword').modal('show');
+			}
+
             function disableBack() {
                 window.history.forward()
             }

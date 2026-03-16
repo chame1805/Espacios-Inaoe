@@ -8,13 +8,13 @@ class espacios {
         $con = new DBconnection();
         $con->openDB();
         $res = $con->query(
-            "SELECT e.id_espacio, e.codigo_espacio, e.nombre_espacio, e.piso,
+                "SELECT e.id_espacio, e.id_oficina, e.codigo_espacio, e.nombre_espacio, e.piso,
                     e.capacidad, e.tipo_espacio, e.estado_actual,
-                    e.tiene_proyector, e.tiene_ac, e.tiene_internet,
-                    e.descripcion, e.activo, e.numero_oficina,
-                    ed.nombre_edificio
+                    e.descripcion, e.activo,
+                    ed.nombre_edificio, o.nombre_oficina, o.codigo_oficina
              FROM   espacios e
              LEFT JOIN edificios ed ON e.id_edificio = ed.id_edificio
+                 LEFT JOIN oficinas o ON e.id_oficina = o.id_oficina
              WHERE  e.activo = true
              ORDER BY ed.nombre_edificio, e.codigo_espacio"
         );
@@ -30,9 +30,10 @@ class espacios {
         $con = new DBconnection();
         $con->openDB();
         $res = $con->queryParams(
-            "SELECT e.*, ed.nombre_edificio
+            "SELECT e.*, ed.nombre_edificio, o.nombre_oficina, o.codigo_oficina
              FROM   espacios e
              LEFT JOIN edificios ed ON e.id_edificio = ed.id_edificio
+             LEFT JOIN oficinas o ON e.id_oficina = o.id_oficina
              WHERE  e.id_espacio = $1",
             [intval($id)]
         );
@@ -41,33 +42,30 @@ class espacios {
         return $row ?: [];
     }
 
-    public function saveEspacio($id_edificio, $codigo, $nombre, $piso, $capacidad,
-                                $tipo, $estado, $proyector, $ac, $internet, $descripcion,
-                                $numero_oficina = null, $equipamiento_otro = null, $fecha_inicio = null,
+    public function saveEspacio($id_edificio, $id_oficina, $codigo, $nombre, $piso, $capacidad,
+                                $tipo, $estado, $descripcion, $numero_oficina = '',
+                                $fecha_inicio = null,
                                 $fecha_fin = null, $horario = null) {
         $con = new DBconnection();
         $con->openDB();
         $res = $con->queryParams(
             "INSERT INTO espacios
-                (id_edificio, codigo_espacio, nombre_espacio, piso, capacidad,
+                (id_edificio, id_oficina, codigo_espacio, nombre_espacio, piso, capacidad,
                  tipo_espacio, estado_actual, tiene_proyector, tiene_ac, tiene_internet,
                  descripcion, numero_oficina, equipamiento_otro, fecha_inicio, fecha_fin, horario)
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,false,false,false,$9,$10,NULL,$11,$12,$13)
              RETURNING id_espacio",
             [
                 intval($id_edificio),
+                intval($id_oficina),
                 trim($codigo),
-                trim($nombre),
+                mb_strtoupper(trim($nombre), 'UTF-8'),
                 intval($piso),
                 intval($capacidad),
                 $tipo,
                 $estado,
-                ($proyector == '1' || $proyector === true) ? 'true' : 'false',
-                ($ac       == '1' || $ac       === true) ? 'true' : 'false',
-                ($internet == '1' || $internet === true) ? 'true' : 'false',
                 trim($descripcion),
-                !empty($numero_oficina) ? trim($numero_oficina) : null,
-                !empty($equipamiento_otro) ? trim($equipamiento_otro) : null,
+                trim($numero_oficina),
                 !empty($fecha_inicio) ? $fecha_inicio : null,
                 !empty($fecha_fin) ? $fecha_fin : null,
                 !empty($horario) ? trim($horario) : null
@@ -78,46 +76,44 @@ class espacios {
         return $row ? ['success' => true, 'id' => $row['id_espacio']] : ['success' => false];
     }
 
-    public function updateEspacio($id, $id_edificio, $codigo, $nombre, $piso, $capacidad,
-                                  $tipo, $estado, $proyector, $ac, $internet, $descripcion,
-                                  $numero_oficina = null, $equipamiento_otro = null, $fecha_inicio = null,
+    public function updateEspacio($id, $id_edificio, $id_oficina, $codigo, $nombre, $piso, $capacidad,
+                                  $tipo, $estado, $descripcion, $numero_oficina = '',
+                                  $fecha_inicio = null,
                                   $fecha_fin = null, $horario = null) {
         $con = new DBconnection();
         $con->openDB();
         $res = $con->queryParams(
             "UPDATE espacios SET
                 id_edificio    = $2,
-                codigo_espacio = $3,
-                nombre_espacio = $4,
-                piso           = $5,
-                capacidad      = $6,
-                tipo_espacio   = $7,
-                estado_actual  = $8,
-                tiene_proyector= $9,
-                tiene_ac       = $10,
-                tiene_internet = $11,
-                descripcion    = $12,
-                numero_oficina = $13,
-                equipamiento_otro = $14,
-                fecha_inicio   = $15,
-                fecha_fin      = $16,
-                horario        = $17
+                id_oficina     = $3,
+                codigo_espacio = $4,
+                nombre_espacio = $5,
+                piso           = $6,
+                capacidad      = $7,
+                tipo_espacio   = $8,
+                estado_actual  = $9,
+                tiene_proyector= false,
+                tiene_ac       = false,
+                tiene_internet = false,
+                descripcion    = $10,
+                numero_oficina = $11,
+                equipamiento_otro = NULL,
+                fecha_inicio   = $12,
+                fecha_fin      = $13,
+                horario        = $14
              WHERE id_espacio = $1",
             [
                 intval($id),
                 intval($id_edificio),
+                intval($id_oficina),
                 trim($codigo),
-                trim($nombre),
+                mb_strtoupper(trim($nombre), 'UTF-8'),
                 intval($piso),
                 intval($capacidad),
                 $tipo,
                 $estado,
-                ($proyector == '1' || $proyector === true) ? 'true' : 'false',
-                ($ac        == '1' || $ac        === true) ? 'true' : 'false',
-                ($internet  == '1' || $internet  === true) ? 'true' : 'false',
                 trim($descripcion),
-                !empty($numero_oficina) ? trim($numero_oficina) : null,
-                !empty($equipamiento_otro) ? trim($equipamiento_otro) : null,
+                trim($numero_oficina),
                 !empty($fecha_inicio) ? $fecha_inicio : null,
                 !empty($fecha_fin) ? $fecha_fin : null,
                 !empty($horario) ? trim($horario) : null

@@ -78,12 +78,30 @@ function loadSelectUsuarios() {
         success: function (data) {
             var opts = "<option value=''>Seleccionar usuario...</option>";
             $.each(data, function (i, v) {
-                opts += "<option value='" + v.id_usuario + "'>" + v.nombre_completo + " — " + v.correo_institucional + "</option>";
+                opts += "<option value='" + v.id_usuario + "' data-nivel='" + (v.nivel_academico || '') + "'>" + v.nombre_completo + " — " + v.correo_institucional + "</option>";
             });
             $("#sel-usuario").html(opts);
         }
     });
 }
+
+function recalcularFechaLimiteAsignacion() {
+    var inicio = $("#inp-finicio").val();
+    var nivel = String($("#sel-usuario option:selected").data("nivel") || '').toLowerCase();
+    if (!inicio) {
+        $("#inp-ffin").val('');
+        return;
+    }
+    var years = (nivel === 'maestria' || nivel === 'maestría') ? 3 : 5;
+    var fecha = new Date(inicio + 'T00:00:00');
+    fecha.setFullYear(fecha.getFullYear() + years);
+    var yyyy = fecha.getFullYear();
+    var mm = String(fecha.getMonth() + 1).padStart(2, '0');
+    var dd = String(fecha.getDate()).padStart(2, '0');
+    $("#inp-ffin").val(yyyy + '-' + mm + '-' + dd);
+}
+
+$(document).on('change', '#inp-finicio, #sel-usuario', recalcularFechaLimiteAsignacion);
 
 function loadSelectEspacios() {
     $.ajax({

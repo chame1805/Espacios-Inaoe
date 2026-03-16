@@ -1,5 +1,7 @@
 var _CTRL = '../../controller/solicitudes/controller_solicitudes.php';
 var _ROL_ACTUAL = (window.ROL_ACTUAL || '').toLowerCase();
+var _ESPACIOS_DISPONIBLES = [];
+var _NIVEL_USUARIO = '';
 
 $(function () {
     $(".loader").fadeOut("slow");
@@ -7,7 +9,20 @@ $(function () {
     loadSolicitudes();
     cargarEspacios();
     cargarAsignaciones();
+    cargarNivelAcademico();
 });
+
+function cargarNivelAcademico() {
+    $.ajax({
+        url: _CTRL,
+        type: 'POST',
+        dataType: 'JSON',
+        data: { action: 6 },
+        success: function (res) {
+            _NIVEL_USUARIO = String((res && res.nivel) ? res.nivel : '').toLowerCase();
+        }
+    });
+}
 
 // ── Tipos ──────────────────────────────────────────────────────────────────
 var tipoConfig = {
@@ -40,7 +55,7 @@ function loadSolicitudes() {
             $.each(data, function (i, s) {
                 var tc  = tipoConfig[s.tipo_solicitud]  || { label: s.tipo_solicitud, bg: '#6c757d', text: '#fff' };
                 var ec  = estadoConfig[s.estado]        || { label: s.estado, bg: '#6c757d', text: '#fff', border: '#6c757d' };
-                var esp = s.nombre_espacio ? (s.codigo_espacio + ' – ' + s.nombre_espacio) : '—';
+                var esp = s.nombre_espacio ? (s.codigo_espacio + ' – ' + String(s.nombre_espacio).toUpperCase()) : '—';
                 var fechaS = s.fecha_solicitud ? s.fecha_solicitud.substring(0, 10) : '—';
                 var acciones = '';
                 if (_ROL_ACTUAL !== 'alumno' && (s.estado === 'pendiente' || s.estado === 'en_revision')) {
@@ -102,16 +117,60 @@ function cargarEspacios() {
         url: _CTRL, type: 'POST', dataType: 'JSON',
         data: { action: 4 },
         success: function (data) {
-            var opts = '<option value="">— Seleccionar espacio —</option>';
-            $.each(data, function (i, e) {
-                opts += '<option value="' + e.id_espacio + '">'
-                      + e.nombre_edificio + ' / ' + e.nombre_espacio
-                      + '</option>';
+            _ESPACIOS_DISPONIBLES = data || [];
+            var edificios = {};
+            $.each(_ESPACIOS_DISPONIBLES, function(i, e) {
+                if (!edificios[e.id_edificio]) {
+                    edificios[e.id_edificio] = e.nombre_edificio;
+                }
             });
-            $('.sel-espacio-nuevo').html(opts);
+
+            var optsEd = '<option value="">— Seleccionar edificio —</option>';
+            $.each(Object.keys(edificios), function(i, idEd) {
+                optsEd += '<option value="' + idEd + '">' + edificios[idEd] + '</option>';
+            });
+            $('.sel-edificio-nuevo').html(optsEd);
+            $('.sel-espacio-nuevo').html('<option value="">— Seleccionar espacio —</option>');
         }
     });
 }
+
+$(document).on('change', '.sel-edificio-nuevo', function () {
+    var idEdificio = $(this).val();
+    var opts = '<option value="">— Seleccionar espacio —</option>';
+    $.each(_ESPACIOS_DISPONIBLES, function (i, e) {
+        if (String(e.id_edificio) === String(idEdificio)) {
+            opts += '<option value="' + e.id_espacio + '">'
+                  + (e.nombre_oficina ? (e.nombre_oficina + ' / ') : '')
+                  + e.codigo_espacio + ' - ' + String(e.nombre_espacio).toUpperCase()
+                  + '</option>';
+        }
+    });
+    $('.sel-espacio-nuevo').html(opts);
+});
+
+function autoCalcularFechaFin(selectorInicio, selectorFin) {
+    var inicio = $(selectorInicio).val();
+    if (!inicio) {
+        $(selectorFin).val('');
+        return;
+    }
+    var fecha = new Date(inicio + 'T00:00:00');
+    var years = (_NIVEL_USUARIO === 'maestria' || _NIVEL_USUARIO === 'maestría') ? 3 : 5;
+    fecha.setFullYear(fecha.getFullYear() + years);
+    var yyyy = fecha.getFullYear();
+    var mm = String(fecha.getMonth() + 1).padStart(2, '0');
+    var dd = String(fecha.getDate()).padStart(2, '0');
+    $(selectorFin).val(yyyy + '-' + mm + '-' + dd);
+}
+
+$(document).on('change', '#nuevo-fecha-inicio', function () {
+    autoCalcularFechaFin('#nuevo-fecha-inicio', '#nuevo-fecha-fin');
+});
+
+$(document).on('change', '#renov-fecha-inicio', function () {
+    autoCalcularFechaFin('#renov-fecha-inicio', '#renov-fecha-fin');
+});
 
 function cargarAsignaciones() {
     $.ajax({

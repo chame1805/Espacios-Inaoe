@@ -120,10 +120,10 @@ $corto      = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
             <form id="form-asignacion">
                 <div class="modal-body">
                     <div class="row">
-                        <div class="col-md-6 form-group">
-                            <label>Usuario *</label>
-                            <select class="form-control" id="sel-usuario" required>
-                                <option value="">Seleccionar usuario...</option>
+                        <div class="col-md-3 form-group">
+                            <label>Fecha límite (automática)</label>
+                            <input type="date" class="form-control" id="inp-ffin" readonly>
+                        </div>
                             </select>
                         </div>
                         <div class="col-md-6 form-group">

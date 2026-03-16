@@ -4,6 +4,21 @@ require_once '../../model/db_connection.php';
 
 class asignaciones {
 
+    private function calcularFechaFinPorNivel($con, $id_usuario, $fecha_inicio) {
+        if (!$fecha_inicio) {
+            return null;
+        }
+        $res = $con->queryParams(
+            "SELECT nivel_academico::text AS nivel FROM usuarios WHERE id_usuario = $1 LIMIT 1",
+            [intval($id_usuario)]
+        );
+        $row = $res ? pg_fetch_assoc($res) : null;
+        $nivel = strtolower(trim($row['nivel'] ?? ''));
+        $years = ($nivel === 'maestria' || $nivel === 'maestría') ? 3 : 5;
+        $ts = strtotime($fecha_inicio . ' +' . $years . ' years');
+        return date('Y-m-d', $ts);
+    }
+
     public function listAsignaciones() {
         $con = new DBconnection();
         $con->openDB();
@@ -60,6 +75,7 @@ class asignaciones {
                                    $hora_inicio, $hora_fin, $observaciones) {
         $con = new DBconnection();
         $con->openDB();
+		$fecha_fin = $this->calcularFechaFinPorNivel($con, $id_usuario, $fecha_inicio);
         $res = $con->queryParams(
             "INSERT INTO asignaciones_espacios
                 (id_usuario, id_espacio, id_aprobado_por, fecha_inicio, fecha_fin,
@@ -106,7 +122,7 @@ class asignaciones {
         $con = new DBconnection();
         $con->openDB();
         $res = $con->query(
-            "SELECT u.id_usuario, u.nombre_completo, u.correo_institucional
+              "SELECT u.id_usuario, u.nombre_completo, u.correo_institucional, u.nivel_academico::text AS nivel_academico
              FROM   usuarios u
              WHERE  u.activo = true
              ORDER BY u.nombre_completo"

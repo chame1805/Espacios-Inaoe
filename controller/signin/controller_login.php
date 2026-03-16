@@ -16,6 +16,29 @@
 	      	echo $data;
 		}
 
+		public function activateAccount(){
+			$this->login = new login();
+			$result = $this->login->activateAccount($_GET['token'] ?? '');
+			if ($result['success']) {
+				header('Location: ../../index.php?activation=success');
+			} else {
+				header('Location: ../../index.php?activation=error');
+			}
+			exit;
+		}
+
+		public function requestPasswordReset(){
+			$this->login = new login();
+			$result = $this->login->requestPasswordReset($_POST['correo'] ?? '');
+			echo json_encode($result);
+		}
+
+		public function resetPassword(){
+			$this->login = new login();
+			$result = $this->login->resetPassword($_POST['token'] ?? '', $_POST['new_password'] ?? '');
+			echo json_encode($result);
+		}
+
 		public function logOut(){
 			$_SESSION = array();
 			if (ini_get("session.use_cookies")) {
@@ -55,6 +78,14 @@
 	     	$obj->logOut();
 	    }else if ($_POST["action"]==3){
 	    	$obj->registerAlumno();
+	    }else if ($_POST["action"]==5){
+	    	$obj->requestPasswordReset();
+	    }else if ($_POST["action"]==6){
+	    	$obj->resetPassword();
 	    }
+	}
+
+	if (isset($_GET['action']) && intval($_GET['action']) === 4) {
+		$obj->activateAccount();
 	}
  ?>

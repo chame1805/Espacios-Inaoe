@@ -9,7 +9,7 @@ class oficinas {
         $con->openDB();
         $res = $con->query(
             "SELECT o.id_oficina, o.codigo_oficina, o.nombre_oficina, o.piso,
-                    o.descripcion, o.responsable, o.telefono_oficina, o.activo,
+                    o.capacidad, o.descripcion, o.responsable, o.telefono_oficina, o.activo,
                     ed.nombre_edificio, ed.clave_edificio,
                     COUNT(e.id_espacio) AS total_espacios
              FROM   oficinas o
@@ -42,17 +42,18 @@ class oficinas {
         return $row ?: [];
     }
 
-    public function saveOficina($id_edificio, $codigo, $nombre, $piso, $descripcion, $responsable, $telefono) {
+    public function saveOficina($id_edificio, $codigo, $nombre, $piso, $capacidad, $descripcion, $responsable, $telefono) {
         $con = new DBconnection();
         $con->openDB();
         $res = $con->queryParams(
-            "INSERT INTO oficinas (id_edificio, codigo_oficina, nombre_oficina, piso, descripcion, responsable, telefono_oficina)
-             VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id_oficina",
+            "INSERT INTO oficinas (id_edificio, codigo_oficina, nombre_oficina, piso, capacidad, descripcion, responsable, telefono_oficina)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id_oficina",
             [
                 intval($id_edificio),
                 trim($codigo),
                 trim($nombre),
                 intval($piso),
+                intval($capacidad),
                 trim($descripcion),
                 trim($responsable),
                 trim($telefono)
@@ -63,7 +64,7 @@ class oficinas {
         return $row ? ['success' => true, 'id' => $row['id_oficina']] : ['success' => false];
     }
 
-    public function updateOficina($id, $id_edificio, $codigo, $nombre, $piso, $descripcion, $responsable, $telefono) {
+    public function updateOficina($id, $id_edificio, $codigo, $nombre, $piso, $capacidad, $descripcion, $responsable, $telefono) {
         $con = new DBconnection();
         $con->openDB();
         $res = $con->queryParams(
@@ -72,9 +73,10 @@ class oficinas {
                 codigo_oficina   = $3,
                 nombre_oficina   = $4,
                 piso             = $5,
-                descripcion      = $6,
-                responsable      = $7,
-                telefono_oficina = $8,
+                capacidad        = $6,
+                descripcion      = $7,
+                responsable      = $8,
+                telefono_oficina = $9,
                 updated_at       = CURRENT_TIMESTAMP
              WHERE id_oficina = $1",
             [
@@ -83,6 +85,7 @@ class oficinas {
                 trim($codigo),
                 trim($nombre),
                 intval($piso),
+                intval($capacidad),
                 trim($descripcion),
                 trim($responsable),
                 trim($telefono)
@@ -129,19 +132,44 @@ class oficinas {
         $res = $con->query(
             "SELECT
                 o.id_oficina,
+                 o.id_edificio,
                 o.codigo_oficina,
                 o.nombre_oficina,
                 o.piso,
+                 o.capacidad AS capacidad_oficina,
                 ed.nombre_edificio,
                 e.id_espacio,
                 e.codigo_espacio,
                 e.nombre_espacio,
                 e.tipo_espacio,
                 e.capacidad,
-                e.estado_actual
+                 e.estado_actual,
+                 a.id_asignacion,
+                 a.fecha_inicio AS asignacion_fecha_inicio,
+                 a.fecha_fin AS asignacion_fecha_fin,
+                 CONCAT(TO_CHAR(a.hora_inicio,'HH24:MI'),' - ', TO_CHAR(a.hora_fin,'HH24:MI')) AS asignacion_horario,
+                 a.estado_asignacion,
+                 u.nombre_completo AS solicitante,
+                 u.matricula AS matricula,
+                 CASE
+                    WHEN a.estado_asignacion = 'aprobado'
+                        AND a.fecha_fin >= CURRENT_DATE  THEN 'ocupado'
+                    WHEN a.estado_asignacion = 'aprobado'
+                        AND a.fecha_fin < CURRENT_DATE   THEN 'disponible'
+                    WHEN a.estado_asignacion IN ('pendiente','en_revision')
+                        AND a.fecha_fin >= CURRENT_DATE  THEN 'reservado'
+                    ELSE e.estado_actual
+                 END AS estado_visual
              FROM   oficinas o
              LEFT JOIN edificios ed ON o.id_edificio = ed.id_edificio
              LEFT JOIN espacios e ON e.id_oficina = o.id_oficina AND e.activo = true
+               LEFT JOIN LATERAL (
+                 SELECT * FROM asignaciones_espacios aa
+                 WHERE aa.id_espacio = e.id_espacio
+                 ORDER BY aa.created_at DESC
+                 LIMIT 1
+               ) a ON true
+               LEFT JOIN usuarios u ON u.id_usuario = a.id_usuario
              WHERE  o.activo = true
              ORDER BY ed.nombre_edificio, o.codigo_oficina, e.codigo_espacio"
         );

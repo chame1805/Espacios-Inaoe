@@ -19,6 +19,7 @@ class oficinasController {
             $_POST['codigo_oficina'],
             $_POST['nombre_oficina'],
             $_POST['piso'],
+            $_POST['capacidad'] ?? 1,
             $_POST['descripcion'] ?? '',
             $_POST['responsable'] ?? '',
             $_POST['telefono_oficina'] ?? ''
@@ -32,6 +33,7 @@ class oficinasController {
             $_POST['codigo_oficina'],
             $_POST['nombre_oficina'],
             $_POST['piso'],
+            $_POST['capacidad'] ?? 1,
             $_POST['descripcion'] ?? '',
             $_POST['responsable'] ?? '',
             $_POST['telefono_oficina'] ?? ''

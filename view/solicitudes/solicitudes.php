@@ -176,8 +176,8 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
                             <input type="date" class="form-control form-control-sm" id="renov-fecha-inicio" required>
                         </div>
                         <div class="col-md-3 form-group">
-                            <label class="form-label-gov">Fecha de fin <span class="text-danger">*</span></label>
-                            <input type="date" class="form-control form-control-sm" id="renov-fecha-fin" required>
+                            <label class="form-label-gov">Fecha límite (automática)</label>
+                            <input type="date" class="form-control form-control-sm" id="renov-fecha-fin" readonly>
                         </div>
                         <div class="col-md-3 form-group">
                             <label class="form-label-gov">Hora inicio</label>
@@ -234,6 +234,12 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
                             <input type="text" class="form-control form-control-sm" value="<?= htmlspecialchars($nombre) ?>" readonly style="background:#f5f5f5;">
                         </div>
                         <div class="col-md-6 form-group">
+                            <label class="form-label-gov">Edificio <span class="text-danger">*</span></label>
+                            <select class="form-control form-control-sm sel-edificio-nuevo" id="nuevo-id-edificio" required>
+                                <option value="">— Seleccionar —</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6 form-group">
                             <label class="form-label-gov">Espacio solicitado <span class="text-danger">*</span></label>
                             <select class="form-control form-control-sm sel-espacio-nuevo" id="nuevo-id-espacio" required>
                                 <option value="">— Seleccionar —</option>
@@ -244,8 +250,8 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
                             <input type="date" class="form-control form-control-sm" id="nuevo-fecha-inicio" required>
                         </div>
                         <div class="col-md-3 form-group">
-                            <label class="form-label-gov">Fecha de fin <span class="text-danger">*</span></label>
-                            <input type="date" class="form-control form-control-sm" id="nuevo-fecha-fin" required>
+                            <label class="form-label-gov">Fecha límite (automática)</label>
+                            <input type="date" class="form-control form-control-sm" id="nuevo-fecha-fin" readonly>
                         </div>
                         <div class="col-md-3 form-group">
                             <label class="form-label-gov">Hora inicio</label>

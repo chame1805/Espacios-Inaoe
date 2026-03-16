@@ -95,7 +95,7 @@ class edificios {
                 e.tipo_espacio,
                 e.capacidad,
                 e.estado_actual,
-                e.numero_oficina,
+                COALESCE(o.codigo_oficina || ' - ' || o.nombre_oficina, e.numero_oficina) AS numero_oficina,
                 e.fecha_inicio,
                 e.fecha_fin,
                 e.horario,
@@ -121,6 +121,7 @@ class edificios {
              FROM   edificios ed
              LEFT JOIN espacios e
                     ON e.id_edificio = ed.id_edificio AND e.activo = true
+                  LEFT JOIN oficinas o ON o.id_oficina = e.id_oficina
              LEFT JOIN LATERAL (
                     SELECT * FROM asignaciones_espacios aa
                     WHERE  aa.id_espacio = e.id_espacio

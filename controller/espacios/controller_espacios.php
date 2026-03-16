@@ -20,12 +20,10 @@ class espaciosController {
 
     public function saveEspacio() {
         $data = $this->model->saveEspacio(
-            $_POST['id_edificio'], $_POST['codigo_espacio'],
+            $_POST['id_edificio'], $_POST['id_oficina'], $_POST['codigo_espacio'],
             $_POST['nombre_espacio'], $_POST['piso'], $_POST['capacidad'], $_POST['tipo_espacio'],
-            $_POST['estado_actual'], $_POST['tiene_proyector'] ?? '0',
-            $_POST['tiene_ac']    ?? '0', $_POST['tiene_internet'] ?? '1',
-            $_POST['descripcion'] ?? '', $_POST['numero_oficina'] ?? null,
-            $_POST['equipamiento_otro'] ?? null, $_POST['fecha_inicio'] ?? null,
+            $_POST['estado_actual'],
+            $_POST['descripcion'] ?? '', $_POST['numero_oficina'] ?? '', $_POST['fecha_inicio'] ?? null,
             $_POST['fecha_fin'] ?? null, $_POST['horario'] ?? null
         );
         echo json_encode($data);
@@ -33,12 +31,10 @@ class espaciosController {
 
     public function updateEspacio() {
         $data = $this->model->updateEspacio(
-            $_POST['id_espacio'], $_POST['id_edificio'],
+            $_POST['id_espacio'], $_POST['id_edificio'], $_POST['id_oficina'],
             $_POST['codigo_espacio'], $_POST['nombre_espacio'], $_POST['piso'], $_POST['capacidad'],
-            $_POST['tipo_espacio'], $_POST['estado_actual'], $_POST['tiene_proyector'] ?? '0',
-            $_POST['tiene_ac']    ?? '0', $_POST['tiene_internet'] ?? '1',
-            $_POST['descripcion'] ?? '', $_POST['numero_oficina'] ?? null,
-            $_POST['equipamiento_otro'] ?? null, $_POST['fecha_inicio'] ?? null,
+            $_POST['tipo_espacio'], $_POST['estado_actual'],
+            $_POST['descripcion'] ?? '', $_POST['numero_oficina'] ?? '', $_POST['fecha_inicio'] ?? null,
             $_POST['fecha_fin'] ?? null, $_POST['horario'] ?? null
         );
         echo json_encode($data);
