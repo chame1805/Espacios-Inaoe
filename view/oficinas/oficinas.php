@@ -149,6 +149,32 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
                     </div>
 
                     <div class="form-group">
+                        <label>Equipamiento</label>
+                        <div class="row">
+                            <div class="col-md-3 form-group mb-2">
+                                <div class="custom-control custom-checkbox">
+                                    <input type="checkbox" class="custom-control-input" id="ofi-proyector">
+                                    <label class="custom-control-label" for="ofi-proyector">Proyector</label>
+                                </div>
+                            </div>
+                            <div class="col-md-3 form-group mb-2">
+                                <div class="custom-control custom-checkbox">
+                                    <input type="checkbox" class="custom-control-input" id="ofi-internet">
+                                    <label class="custom-control-label" for="ofi-internet">Internet</label>
+                                </div>
+                            </div>
+                            <div class="col-md-3 form-group mb-2">
+                                <div class="custom-control custom-checkbox">
+                                    <input type="checkbox" class="custom-control-input" id="ofi-ac">
+                                    <label class="custom-control-label" for="ofi-ac">Aire acondicionado</label>
+                                </div>
+                            </div>
+                            <div class="col-md-3 form-group mb-2">
+                                <input type="text" class="form-control" id="ofi-otros" maxlength="200" placeholder="Otros (lista libre)">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-group">
                         <label>Descripción</label>
                         <textarea class="form-control" id="inp-desc-of" rows="3" maxlength="500"></textarea>
                     </div>

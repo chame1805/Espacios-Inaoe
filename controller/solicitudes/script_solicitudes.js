@@ -141,9 +141,10 @@ $(document).on('change', '.sel-edificio-nuevo', function () {
     $.each(_ESPACIOS_DISPONIBLES, function (i, e) {
         if (String(e.id_edificio) === String(idEdificio)) {
             opts += '<option value="' + e.id_espacio + '">'
-                  + (e.nombre_oficina ? (e.nombre_oficina + ' / ') : '')
-                  + e.codigo_espacio + ' - ' + String(e.nombre_espacio).toUpperCase()
-                  + '</option>';
+                + (e.nombre_edificio ? (e.nombre_edificio + ' / ') : '')
+                + (e.nombre_oficina ? (e.nombre_oficina + ' / ') : '')
+                + String(e.nombre_espacio).toUpperCase()
+                + '</option>';
         }
     });
     $('.sel-espacio-nuevo').html(opts);

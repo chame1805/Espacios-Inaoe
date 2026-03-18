@@ -1,143 +1,275 @@
+var _CTRL_ESP = "../../controller/espacios/controller_espacios.php";
+var _CTRL_OFI = "../../controller/oficinas/controller_oficinas.php";
+
+var idOficinaParam = parseInt(window.ID_OFICINA_PARAM || 0, 10);
+var oficinasCache  = [];
+
 $(function () {
     $(".loader").fadeOut("slow");
     $("#info").removeClass("d-none");
-    loadEdificios();
-    loadEspacios();
+
+    loadOficinasMeta(function () {
+        renderResumenOficina();
+        loadEspacios();
+    });
+
+    $("#btnNuevoEspacio").on("click", function () {
+        openModalEspacio();
+    });
+
+    $("#form-espacio").on("submit", function (e) {
+        e.preventDefault();
+        saveEspacio();
+    });
 });
+
+function loadOficinasMeta(callback) {
+    $.ajax({
+        url: _CTRL_OFI,
+        type: "POST",
+        dataType: "JSON",
+        data: { action: 1 },
+        success: function (data) {
+            oficinasCache = data || [];
+            if (typeof callback === "function") callback();
+        },
+        error: function () {
+            oficinasCache = [];
+            if (typeof callback === "function") callback();
+        }
+    });
+}
+
+function renderResumenOficina() {
+    if (!idOficinaParam) return;
+    var oficina = oficinasCache.find(function (o) {
+        return String(o.id_oficina) === String(idOficinaParam);
+    });
+    if (!oficina) return;
+
+    $("#resumen-oficina")
+        .html("<strong>Oficina:</strong> " + (oficina.codigo_oficina || "") + " - " + (oficina.nombre_oficina || "")
+            + " &nbsp;|&nbsp; <strong>Edificio:</strong> " + (oficina.nombre_edificio || "")
+            + " &nbsp;|&nbsp; <strong>Piso:</strong> " + (oficina.piso || 1)
+            + " &nbsp;|&nbsp; <strong>Capacidad:</strong> " + (oficina.capacidad || 1))
+        .show();
+}
 
 function loadEspacios() {
     $.ajax({
-        url: "../../controller/espacios/controller_espacios.php",
+        url: _CTRL_ESP,
         type: "POST",
         dataType: "JSON",
-        data: { action: 9 },
+        data: { action: 1 },
         success: function (data) {
-            var html = "";
-            var count = 0;
-            var estadoMap = {
-                aprobado:    { label: "Activa",      bg: "#28a745" },
-                pendiente:   { label: "Pendiente",   bg: "#fd7e14" },
-                en_revision: { label: "En revisión", bg: "#007bff" },
-                rechazado:   { label: "Rechazado",   bg: "#dc3545" },
-                completado:  { label: "Completado",  bg: "#6c757d" },
-                cancelado:   { label: "Cancelado",   bg: "#6c757d" }
-            };
-            $.each(data, function (i, v) {
-                count++;
-                var est = estadoMap[v.estado] || { label: v.estado, bg: "#6c757d" };
-                html += "<tr>"
-                    + "<td class='text-center'>" + v.nombre_espacio + "</td>"
-                    + "<td class='text-center'>" + v.usuario + "</td>"
-                    + "<td class='text-center'>" + (v.horario || "—") + "</td>"
-                    + "<td style='padding:0;'>"
-                    +   "<div style='background:" + est.bg + ";color:#fff;text-align:center;"
-                    +   "padding:12px 0;font-weight:600;font-size:13px;'>" + est.label + "</div>"
-                    + "</td>"
-                    + "</tr>";
-            });
-            $("#count-espacios").text(count);
-            $("#tabla-espacios tbody").html(html || "<tr><td colspan='4' class='text-center'>Sin registros</td></tr>");
+            renderTabla(Array.isArray(data) ? data : []);
+        },
+        error: function () {
+            $("#tabla-espacios tbody").html(
+                "<tr><td colspan='12' class='text-center'>Error al cargar espacios</td></tr>"
+            );
         }
     });
 }
 
-function loadEdificios() {
-    $.ajax({
-        url: "../../controller/espacios/controller_espacios.php",
-        type: "POST",
-        dataType: "JSON",
-        data: { action: 7 },
-        success: function (data) {
-            var opts = "<option value=''>Seleccionar...</option>";
-            $.each(data, function (i, v) {
-                opts += "<option value='" + v.id_edificio + "'>" + v.nombre_edificio + "</option>";
-            });
-            $(".select-edificio").html(opts);
-        }
+function renderTabla(data) {
+    var rows = data;
+    if (idOficinaParam) {
+        rows = rows.filter(function (r) {
+            return String(r.id_oficina) === String(idOficinaParam);
+        });
+    }
+
+    if (!rows.length) {
+        $("#tabla-espacios tbody").html(
+            "<tr><td colspan='12' class='text-center'>Sin espacios registrados.</td></tr>"
+        );
+        return;
+    }
+
+    var html = "";
+
+    $.each(rows, function (_, r) {
+        var estado = r.estado_visual || r.estado_actual || "disponible";
+        var estadoMap = {
+            disponible:    "success",
+            ocupado:       "danger",
+            reservado:     "warning",
+            mantenimiento: "secondary",
+            inactivo:      "secondary"
+        };
+
+        html += "<tr>";
+        html += "<td>" + (r.nombre_espacio || "") + "</td>";
+        html += "<td><span class='badge badge-" + (estadoMap[estado] || "secondary") + "'>" + estado + "</span></td>";
+        html += "<td>" + (r.alumno_nombre         || "—") + "</td>";
+        html += "<td>" + (r.alumno_matricula       || "—") + "</td>";
+        html += "<td>" + (r.alumno_programa        || "—") + "</td>";
+        html += "<td>" + (r.alumno_grado           || "—") + "</td>";
+        html += "<td>" + (r.alumno_fecha_ingreso   || "—") + "</td>";
+        html += "<td>" + (r.fecha_asignacion       || "—") + "</td>";
+        html += "<td>" + (r.fecha_limite_prestamo  || "—") + "</td>";
+        html += "<td>" + (r.fecha_entrega_llave    || "—") + "</td>";
+        html += "<td>" + ((r.dias_restantes !== null && r.dias_restantes !== undefined) ? r.dias_restantes : "—") + "</td>";
+        html += "<td>";
+        html += "<button class='btn btn-sm btn-primary mr-1' onclick='editEspacio(" + r.id_espacio + ")'><i class='fas fa-edit'></i></button>";
+        html += "<button class='btn btn-sm btn-danger' onclick='deleteEspacio(" + r.id_espacio + ")'><i class='fas fa-trash'></i></button>";
+        html += "</td>";
+        html += "</tr>";
     });
+
+    $("#tabla-espacios tbody").html(html);
 }
 
-function badgeEstado(estado) {
-    var map = {
-        "disponible":    "<span class='badge badge-success'>Disponible</span>",
-        "ocupado":       "<span class='badge badge-danger'>Ocupado</span>",
-        "reservado":     "<span class='badge badge-warning'>Reservado</span>",
-        "mantenimiento": "<span class='badge badge-secondary'>Mantenimiento</span>"
-    };
-    return map[estado] || estado;
-}
+function openModalEspacio() {
+    if (!idOficinaParam) {
+        toastr.warning("Abre esta pantalla desde una oficina para crear espacios.");
+        return;
+    }
 
-// ───── Nueva Reservación ─────
-function nuevaReservacion() {
     $("#form-espacio")[0].reset();
+    $("#id_espacio_edit").val("");
 
-    // Cargar espacios disponibles
-    $.ajax({
-        url: "../../controller/asignaciones/controller_asignaciones.php",
-        type: "POST", dataType: "JSON",
-        data: { action: 6 },
-        success: function (data) {
-            var opts = "<option value=''>Seleccionar espacio...</option>";
-            $.each(data, function (i, v) {
-                opts += "<option value='" + v.id_espacio + "'>"
-                     + v.codigo_espacio + " - " + v.nombre_espacio
-                     + " (" + v.nombre_edificio + ")</option>";
-            });
-            $("#sel-espacio").html(opts);
-        }
+    var oficina = oficinasCache.find(function (o) {
+        return String(o.id_oficina) === String(idOficinaParam);
     });
 
-    // Cargar usuarios
-    $.ajax({
-        url: "../../controller/asignaciones/controller_asignaciones.php",
-        type: "POST", dataType: "JSON",
-        data: { action: 5 },
-        success: function (data) {
-            var opts = "<option value=''>Seleccionar usuario...</option>";
-            $.each(data, function (i, v) {
-                opts += "<option value='" + v.id_usuario + "'>" + v.nombre_completo + "</option>";
-            });
-            $("#sel-usuario").html(opts);
-        }
-    });
+    if (!oficina) {
+        toastr.error("No se encontró la oficina seleccionada.");
+        return;
+    }
 
-    $("#modalEspacioLabel").text("Nueva Reservación");
+    $("#id_edificio_fixed").val(oficina.id_edificio);
+    $("#id_oficina_fixed").val(oficina.id_oficina);
+    $("#esp-codigo").val("ESP-" + Date.now().toString().slice(-6));
+    $("#esp-estado-actual").val("disponible");
+    $("#esp-tipo").val("cubiculo");
+
+    $("#modalEspacioLabel").text("Nuevo Espacio");
     $("#modalEspacio").modal("show");
 }
 
-// ───── Guardar Reservación ─────
-$("#form-espacio").submit(function (e) {
-    e.preventDefault();
-    var payload = {
-        action:        3,
-        id_espacio:    $("#sel-espacio").val(),
-        id_usuario:    $("#sel-usuario").val(),
-        id_aprobado_por: $("#sel-usuario").val(),
-        fecha_inicio:  $("#inp-fecha-inicio").val(),
-        fecha_fin:     $("#inp-fecha-fin").val(),
-        horario_dias:  "",
-        hora_inicio:   $("#inp-hora-inicio").val(),
-        hora_fin:      $("#inp-hora-fin").val(),
-        observaciones: $("#inp-observaciones").val()
-    };
+function editEspacio(idEspacio) {
     $.ajax({
-        url: "../../controller/asignaciones/controller_asignaciones.php",
-        type: "POST", dataType: "JSON",
-        data: payload,
-        success: function (res) {
-            if (res.success) {
-                $("#modalEspacio").modal("hide");
-                loadEspacios();
-                toastr.success("Reservación registrada correctamente.");
-            } else {
-                toastr.error("Ocurrió un error al guardar la reservación.");
+        url: _CTRL_ESP,
+        type: "POST",
+        dataType: "JSON",
+        data: { action: 2, id_espacio: idEspacio },
+        success: function (r) {
+            if (!r || !r.id_espacio) {
+                toastr.error("No se encontró el espacio.");
+                return;
             }
+
+            $("#id_espacio_edit").val(r.id_espacio);
+            $("#id_edificio_fixed").val(r.id_edificio);
+            $("#id_oficina_fixed").val(r.id_oficina);
+            $("#esp-codigo").val(r.codigo_espacio  || "");
+            $("#esp-estado-actual").val(r.estado_actual || "disponible");
+            $("#esp-tipo").val(r.tipo_espacio      || "cubiculo");
+            $("#esp-nombre").val(r.nombre_espacio  || "");
+
+            $("#modalEspacioLabel").text("Editar Espacio");
+            $("#modalEspacio").modal("show");
+        },
+        error: function () {
+            toastr.error("No se pudo cargar el espacio.");
         }
     });
-});
+}
 
-// ───── Logout ─────
-$("#btnLogout").click(function () {    bootbox.confirm({
+function saveEspacio() {
+    var idEspacio  = $("#id_espacio_edit").val();
+    var idEdificio = $("#id_edificio_fixed").val();
+    var idOficina  = $("#id_oficina_fixed").val();
+
+    if (!idEdificio || !idOficina) {
+        toastr.error("No se identificó la oficina destino.");
+        return;
+    }
+
+    var oficina = oficinasCache.find(function (o) {
+        return String(o.id_oficina) === String(idOficina);
+    });
+
+    var numeroOficina = oficina ? (oficina.codigo_oficina || "") : "";
+    var piso          = oficina ? (oficina.piso      || 1) : 1;
+    var capacidad     = oficina ? (oficina.capacidad || 1) : 1;
+
+    var payload = {
+        action:         idEspacio ? 4 : 3,
+        id_espacio:     idEspacio,
+        id_edificio:    idEdificio,
+        id_oficina:     idOficina,
+        codigo_espacio: $("#esp-codigo").val() || ("ESP-" + Date.now().toString().slice(-6)),
+        nombre_espacio: $("#esp-nombre").val().trim(),
+        piso:           piso,
+        capacidad:      capacidad,
+        tipo_espacio:   $("#esp-tipo").val()         || "cubiculo",
+        estado_actual:  $("#esp-estado-actual").val() || "disponible",
+        descripcion:    "",
+        numero_oficina: numeroOficina,
+        tiene_proyector: 0,
+        tiene_ac:        0,
+        tiene_internet:  0,
+        equipamiento_otro: ""
+    };
+
+    if (!payload.nombre_espacio) {
+        toastr.warning("Ingresa el nombre del espacio.");
+        return;
+    }
+
+    $.ajax({
+        url: _CTRL_ESP,
+        type: "POST",
+        dataType: "JSON",
+        data: payload,
+        success: function (res) {
+            if (res.success || res.id) {
+                toastr.success(idEspacio ? "Espacio actualizado" : "Espacio creado");
+                $("#modalEspacio").modal("hide");
+                loadEspacios();
+            } else {
+                toastr.error(res.error || "No se pudo guardar el espacio");
+            }
+        },
+        error: function () {
+            toastr.error("Error al guardar espacio");
+        }
+    });
+}
+
+function deleteEspacio(idEspacio) {
+    bootbox.confirm({
+        title: "Eliminar espacio",
+        message: "¿Deseas eliminar este espacio?",
+        buttons: {
+            cancel:  { label: "Cancelar", className: "btnCancel" },
+            confirm: { label: "Eliminar", className: "btn btn-danger" }
+        },
+        callback: function (ok) {
+            if (!ok) return;
+            $.ajax({
+                url: _CTRL_ESP,
+                type: "POST",
+                dataType: "JSON",
+                data: { action: 5, id_espacio: idEspacio },
+                success: function (res) {
+                    if (res.success) {
+                        toastr.success("Espacio eliminado");
+                        loadEspacios();
+                    } else {
+                        toastr.error("No se pudo eliminar");
+                    }
+                }
+            });
+        }
+    });
+}
+
+$("#btnLogout").click(function () {
+    bootbox.confirm({
         title: "<h4>Cerrar sesión</h4>",
         message: "<h5>¿Desea cerrar la sesión?</h5>",
         buttons: {

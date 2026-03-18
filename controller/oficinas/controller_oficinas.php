@@ -1,42 +1,63 @@
 <?php
+ini_set('display_errors', '0');
+error_reporting(0);
 require_once '../../model/oficinas/model_oficinas.php';
 
 class oficinasController {
     private $model;
     public function __construct() { $this->model = new oficinas(); }
 
-    public function listOficinas() { 
-        echo json_encode($this->model->listOficinas()); 
+    public function listOficinas() {
+        echo json_encode($this->model->listOficinas());
     }
-    
-    public function getOficina() { 
-        echo json_encode($this->model->getOficina($_POST['id_oficina'])); 
+
+    public function getOficina() {
+        echo json_encode($this->model->getOficina($_POST['id_oficina']));
     }
 
     public function saveOficina() {
+        // FIX: parsea el equipamiento aquí en el controller y lo pasa al modelo
+        $proyector = filter_var($_POST['tiene_proyector'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        $internet  = filter_var($_POST['tiene_internet']  ?? false, FILTER_VALIDATE_BOOLEAN);
+        $ac        = filter_var($_POST['tiene_ac']        ?? false, FILTER_VALIDATE_BOOLEAN);
+        $otros     = trim($_POST['equipamiento_otro'] ?? '');
+
         echo json_encode($this->model->saveOficina(
             $_POST['id_edificio'],
             $_POST['codigo_oficina'],
             $_POST['nombre_oficina'],
             $_POST['piso'],
-            $_POST['capacidad'] ?? 1,
-            $_POST['descripcion'] ?? '',
-            $_POST['responsable'] ?? '',
-            $_POST['telefono_oficina'] ?? ''
+            $_POST['capacidad'],
+            $_POST['descripcion']      ?? '',
+            $_POST['responsable']      ?? '',
+            $_POST['telefono_oficina'] ?? '',
+            $proyector,
+            $internet,
+            $ac,
+            $otros ?: null
         ));
     }
 
     public function updateOficina() {
+        $proyector = filter_var($_POST['tiene_proyector'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        $internet  = filter_var($_POST['tiene_internet']  ?? false, FILTER_VALIDATE_BOOLEAN);
+        $ac        = filter_var($_POST['tiene_ac']        ?? false, FILTER_VALIDATE_BOOLEAN);
+        $otros     = trim($_POST['equipamiento_otro'] ?? '');
+
         echo json_encode($this->model->updateOficina(
             $_POST['id_oficina'],
             $_POST['id_edificio'],
             $_POST['codigo_oficina'],
             $_POST['nombre_oficina'],
             $_POST['piso'],
-            $_POST['capacidad'] ?? 1,
-            $_POST['descripcion'] ?? '',
-            $_POST['responsable'] ?? '',
-            $_POST['telefono_oficina'] ?? ''
+            $_POST['capacidad'],
+            $_POST['descripcion']      ?? '',
+            $_POST['responsable']      ?? '',
+            $_POST['telefono_oficina'] ?? '',
+            $proyector,
+            $internet,
+            $ac,
+            $otros ?: null
         ));
     }
 

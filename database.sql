@@ -8,6 +8,7 @@ DROP TABLE IF EXISTS expedientes_grado         CASCADE;
 DROP TABLE IF EXISTS solicitudes_espacios      CASCADE;
 DROP TABLE IF EXISTS asignaciones_espacios     CASCADE;
 DROP TABLE IF EXISTS espacios                  CASCADE;
+DROP TABLE IF EXISTS oficinas                  CASCADE;
 DROP TABLE IF EXISTS edificios                 CASCADE;
 DROP TABLE IF EXISTS usuarios                  CASCADE;
 DROP TABLE IF EXISTS programas_academicos      CASCADE;
@@ -102,7 +103,7 @@ CREATE TABLE programas_academicos (
 CREATE TABLE edificios (
     id_edificio          SERIAL PRIMARY KEY,
     nombre_edificio      VARCHAR(100) NOT NULL UNIQUE,
-    clave_edificio       VARCHAR(10) UNIQUE,
+    clave_edificio       VARCHAR(10)  UNIQUE,
     num_pisos            INT DEFAULT 1,
     descripcion          TEXT,
     ubicacion_referencia VARCHAR(200),
@@ -111,67 +112,108 @@ CREATE TABLE edificios (
 );
 
 -- ==============================================================
--- 4. USUARIOS
+-- 4. OFICINAS
+-- ==============================================================
+
+CREATE TABLE oficinas (
+    id_oficina        SERIAL PRIMARY KEY,
+    id_edificio       INT REFERENCES edificios(id_edificio) ON DELETE RESTRICT,
+    codigo_oficina    VARCHAR(20)  NOT NULL UNIQUE,
+    nombre_oficina    VARCHAR(100) NOT NULL,
+    piso              INT     NOT NULL DEFAULT 1,
+    capacidad         INT     NOT NULL DEFAULT 1,
+    descripcion       TEXT,
+    responsable       VARCHAR(200),
+    telefono_oficina  VARCHAR(20),
+    tiene_proyector   BOOLEAN DEFAULT FALSE,
+    tiene_internet    BOOLEAN DEFAULT FALSE,
+    tiene_ac          BOOLEAN DEFAULT FALSE,
+    equipamiento_otro TEXT,
+    activo            BOOLEAN DEFAULT TRUE,
+    created_at        TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at        TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX idx_oficinas_edificio ON oficinas(id_edificio);
+CREATE INDEX idx_oficinas_codigo   ON oficinas(codigo_oficina);
+
+-- ==============================================================
+-- 5. USUARIOS
 -- ==============================================================
 
 CREATE TABLE usuarios (
-    id_usuario           SERIAL PRIMARY KEY,
-    matricula            VARCHAR(20)  UNIQUE NOT NULL,
-    nombre_completo      VARCHAR(200) NOT NULL,
-    correo_institucional VARCHAR(150) UNIQUE NOT NULL,
-    password_hash        VARCHAR(255) NOT NULL,
-    id_rol               INT REFERENCES roles(id_rol) ON DELETE RESTRICT,
-    id_programa          INT REFERENCES programas_academicos(id_programa) ON DELETE SET NULL,
-    telefono             VARCHAR(20),
-    generacion           VARCHAR(10),
-    foto_perfil_url      TEXT,
-    nivel_academico      nivel_academico,
-    fecha_ingreso        DATE,
-    semestre_actual      INT DEFAULT 1,
-    tutor_id             INT,
-    activo               BOOLEAN DEFAULT TRUE,
-    ultimo_acceso        TIMESTAMP,
-    fecha_registro       TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at           TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    id_usuario                   SERIAL PRIMARY KEY,
+    matricula                    VARCHAR(20)  UNIQUE NOT NULL,
+    nombre_completo              VARCHAR(200) NOT NULL,
+    correo_institucional         VARCHAR(150) UNIQUE NOT NULL,
+    password_hash                VARCHAR(255) NOT NULL,
+    id_rol                       INT REFERENCES roles(id_rol) ON DELETE RESTRICT,
+    id_programa                  INT REFERENCES programas_academicos(id_programa) ON DELETE SET NULL,
+    telefono                     VARCHAR(20),
+    generacion                   VARCHAR(10),
+    foto_perfil_url              TEXT,
+    nivel_academico              nivel_academico,
+    fecha_ingreso                DATE,
+    semestre_actual              INT DEFAULT 1,
+    tutor_id                     INT,
+    activo                       BOOLEAN DEFAULT TRUE,
+    ultimo_acceso                TIMESTAMP,
+    fecha_registro               TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at                   TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    email_verificado_at          TIMESTAMP,
+    activation_token             VARCHAR(128),
+    activation_token_expires_at  TIMESTAMP,
+    reset_token                  VARCHAR(128),
+    reset_token_expires_at       TIMESTAMP
 );
 
-CREATE INDEX idx_usuarios_correo    ON usuarios(correo_institucional);
-CREATE INDEX idx_usuarios_matricula ON usuarios(matricula);
-CREATE INDEX idx_usuarios_rol       ON usuarios(id_rol);
+CREATE INDEX idx_usuarios_correo           ON usuarios(correo_institucional);
+CREATE INDEX idx_usuarios_matricula        ON usuarios(matricula);
+CREATE INDEX idx_usuarios_rol              ON usuarios(id_rol);
+CREATE INDEX idx_usuarios_activation_token ON usuarios(activation_token);
+CREATE INDEX idx_usuarios_reset_token      ON usuarios(reset_token);
 
 ALTER TABLE usuarios ADD CONSTRAINT fk_usuarios_tutor
     FOREIGN KEY (tutor_id) REFERENCES usuarios(id_usuario) ON DELETE SET NULL;
 
 -- ==============================================================
--- 5. MODULO DE ESPACIOS ACADEMICOS
+-- 6. ESPACIOS
 -- ==============================================================
 
 CREATE TABLE espacios (
-    id_espacio      SERIAL PRIMARY KEY,
-    id_edificio     INT REFERENCES edificios(id_edificio) ON DELETE RESTRICT,
-    codigo_espacio  VARCHAR(20) NOT NULL UNIQUE,
-    nombre_espacio  VARCHAR(100),
-    numero_oficina  VARCHAR(20),
-    piso            INT NOT NULL DEFAULT 1,
-    capacidad       INT NOT NULL DEFAULT 1,
-    tipo_espacio    tipo_espacio_enum DEFAULT 'cubiculo',
-    estado_actual   estado_espacio DEFAULT 'disponible',
-    tiene_proyector BOOLEAN DEFAULT FALSE,
-    tiene_ac        BOOLEAN DEFAULT FALSE,
-    tiene_internet  BOOLEAN DEFAULT TRUE,
-    descripcion     TEXT,
+    id_espacio        SERIAL PRIMARY KEY,
+    id_edificio       INT REFERENCES edificios(id_edificio) ON DELETE RESTRICT,
+    id_oficina        INT REFERENCES oficinas(id_oficina)   ON DELETE SET NULL,
+    codigo_espacio    VARCHAR(20) NOT NULL UNIQUE,
+    nombre_espacio    VARCHAR(100),
+    numero_oficina    VARCHAR(20),
+    piso              INT NOT NULL DEFAULT 1,
+    capacidad         INT NOT NULL DEFAULT 1,
+    tipo_espacio      tipo_espacio_enum DEFAULT 'cubiculo',
+    estado_actual     estado_espacio    DEFAULT 'disponible',
+    tiene_proyector   BOOLEAN DEFAULT FALSE,
+    tiene_ac          BOOLEAN DEFAULT FALSE,
+    tiene_internet    BOOLEAN DEFAULT TRUE,
+    descripcion       TEXT,
     equipamiento_otro TEXT,
-    fecha_inicio    DATE,
-    fecha_fin       DATE,
-    horario         VARCHAR(100),
-    activo          BOOLEAN DEFAULT TRUE,
-    created_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    responsable       VARCHAR(200),
+    telefono_oficina  VARCHAR(20),
+    fecha_inicio      DATE,
+    fecha_fin         DATE,
+    horario           VARCHAR(100),
+    activo            BOOLEAN DEFAULT TRUE,
+    created_at        TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at        TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE INDEX idx_espacios_estado   ON espacios(estado_actual);
 CREATE INDEX idx_espacios_tipo     ON espacios(tipo_espacio);
 CREATE INDEX idx_espacios_edificio ON espacios(id_edificio);
+CREATE INDEX idx_espacios_oficina  ON espacios(id_oficina);
+
+-- ==============================================================
+-- 7. ASIGNACIONES Y SOLICITUDES
+-- ==============================================================
 
 CREATE TABLE asignaciones_espacios (
     id_asignacion      SERIAL PRIMARY KEY,
@@ -225,7 +267,7 @@ CREATE INDEX idx_solicitudes_esp_estado  ON solicitudes_espacios(estado);
 CREATE INDEX idx_solicitudes_esp_tipo    ON solicitudes_espacios(tipo_solicitud);
 
 -- ==============================================================
--- 6. MODULO DE EXAMENES DE GRADO (INAOE)
+-- 8. MODULO DE EXAMENES DE GRADO
 -- ==============================================================
 
 CREATE TABLE expedientes_grado (
@@ -320,7 +362,7 @@ CREATE INDEX idx_examenes_expediente ON examenes_programados(id_expediente);
 CREATE INDEX idx_examenes_fecha      ON examenes_programados(fecha_examen);
 
 -- ==============================================================
--- 7. NOTIFICACIONES
+-- 9. NOTIFICACIONES
 -- ==============================================================
 
 CREATE TABLE notificaciones (
@@ -340,7 +382,7 @@ CREATE INDEX idx_notif_usuario ON notificaciones(id_usuario);
 CREATE INDEX idx_notif_leido   ON notificaciones(leido);
 
 -- ==============================================================
--- 8. REPORTES
+-- 10. REPORTES
 -- ==============================================================
 
 CREATE TABLE reportes (
@@ -357,7 +399,7 @@ CREATE INDEX idx_reportes_tipo      ON reportes(tipo_reporte);
 CREATE INDEX idx_reportes_generador ON reportes(generado_por);
 
 -- ==============================================================
--- 9. TRIGGER: updated_at automatico
+-- 11. TRIGGERS: updated_at automatico
 -- ==============================================================
 
 CREATE OR REPLACE FUNCTION fn_set_updated_at()
@@ -370,6 +412,10 @@ $$ LANGUAGE plpgsql;
 
 CREATE TRIGGER trg_usuarios_updated
     BEFORE UPDATE ON usuarios
+    FOR EACH ROW EXECUTE FUNCTION fn_set_updated_at();
+
+CREATE TRIGGER trg_oficinas_updated
+    BEFORE UPDATE ON oficinas
     FOR EACH ROW EXECUTE FUNCTION fn_set_updated_at();
 
 CREATE TRIGGER trg_espacios_updated
@@ -397,29 +443,29 @@ CREATE TRIGGER trg_examenes_updated
     FOR EACH ROW EXECUTE FUNCTION fn_set_updated_at();
 
 -- ==============================================================
--- 10. DATOS INICIALES (SEED)
+-- 12. SEED
 -- ==============================================================
 
 INSERT INTO roles (nombre, descripcion) VALUES
-    ('admin',   'Administrador del sistema'),
-    ('alumno',  'Alumno de posgrado'),
-    ('tutor',   'Tutor académico'),
-    ('comite',  'Miembro del comité académico');
+    ('admin',  'Administrador del sistema'),
+    ('alumno', 'Alumno de posgrado'),
+    ('tutor',  'Tutor académico'),
+    ('comite', 'Miembro del comité académico');
 
 INSERT INTO programas_academicos (nombre_programa, clave_programa, nivel, duracion_anios) VALUES
-    ('Doctorado en Astrofísica',                  'DA',  'doctorado', 4),
-    ('Maestría en Ciencias en Óptica',            'MCO', 'maestria',  2),
-    ('Maestría en Ciencias Computacionales',      'MCC', 'maestria',  2),
-    ('Doctorado en Ciencias en Electrónica',      'DCE', 'doctorado', 4);
+    ('Maestría en Ciencias en la Especialidad de Astrofísica',  'MCA', 'maestria',  2),
+    ('Doctorado en Ciencias en la Especialidad de Astrofísica', 'DCA', 'doctorado', 4),
+    ('Maestría en Ciencias en la Especialidad de Electrónica',  'MCE', 'maestria',  2),
+    ('Doctorado en Ciencias en la Especialidad de Electrónica', 'DCE', 'doctorado', 4);
 
-
--- min inicial: correo = admin@inaoep.mx  /  contraseña = Admin1234!
-INSERT INTO usuarios (matricula, nombre_completo, correo_institucional, password_hash, id_rol, activo)
+-- Admin: correo = admin@inaoep.mx  /  contraseña = Admin1234!
+INSERT INTO usuarios (matricula, nombre_completo, correo_institucional, password_hash, id_rol, activo, email_verificado_at)
 VALUES (
     'ADMIN001',
     'Administrador Sistema INAOE',
     'admin@inaoep.mx',
-    crypt('Admin1234!', gen_salt('bf')),
+    '$2y$10$9n2YXhjMFFSP6YD0CGRAdeAtXDhzAUIPwFiawLXRXUJnNYtKhLA/K',
     (SELECT id_rol FROM roles WHERE nombre = 'admin'),
-    true
+    true,
+    NOW()
 );

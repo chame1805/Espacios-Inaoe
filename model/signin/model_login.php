@@ -20,9 +20,9 @@
 
 		private function sendActivationEmail($correo, $nombreCompleto, $token) {
 			require_once __DIR__ . '/../../services/auth_mailer.php';
-			$url = $this->buildActivationUrl($token);
+			$url     = $this->buildActivationUrl($token);
 			$subject = 'Activa tu cuenta - Sistema INAOE';
-			$html = '<p>Hola ' . htmlspecialchars($nombreCompleto, ENT_QUOTES, 'UTF-8') . ',</p>'
+			$html    = '<p>Hola ' . htmlspecialchars($nombreCompleto, ENT_QUOTES, 'UTF-8') . ',</p>'
 				. '<p>Para activar tu cuenta, da clic en el siguiente enlace:</p>'
 				. '<p><a href="' . htmlspecialchars($url, ENT_QUOTES, 'UTF-8') . '">Activar cuenta</a></p>'
 				. '<p>Este enlace vence en 24 horas.</p>';
@@ -31,18 +31,18 @@
 
 		private function sendResetEmail($correo, $nombreCompleto, $token) {
 			require_once __DIR__ . '/../../services/auth_mailer.php';
-			$url = $this->buildResetUrl($token);
+			$url     = $this->buildResetUrl($token);
 			$subject = 'Recuperación de contraseña - Sistema INAOE';
-			$html = '<p>Hola ' . htmlspecialchars($nombreCompleto, ENT_QUOTES, 'UTF-8') . ',</p>'
+			$html    = '<p>Hola ' . htmlspecialchars($nombreCompleto, ENT_QUOTES, 'UTF-8') . ',</p>'
 				. '<p>Recibimos una solicitud para restablecer tu contraseña.</p>'
 				. '<p><a href="' . htmlspecialchars($url, ENT_QUOTES, 'UTF-8') . '">Restablecer contraseña</a></p>'
 				. '<p>Este enlace vence en 60 minutos.</p>';
 			return auth_send_email($correo, $subject, $html);
 		}
 
-		function loginUser($correo, $password){
+		function loginUser($correo, $password) {
 			session_start();
-			$con = new DBconnection();
+			$con    = new DBconnection();
 			$con->openDB();
 			$correo = strtolower(trim($correo));
 
@@ -67,30 +67,34 @@
 				return json_encode(['success' => false, 'code' => 'INVALID_PASSWORD', 'message' => 'La contraseña es incorrecta.']);
 			}
 
-			if ($row) {
-				$_SESSION['id_usuario'] = $row['id_usuario'];
-				$_SESSION['username']   = $row['correo_institucional'];
-				$_SESSION['name']       = $row['nombre_completo'];
-				$_SESSION['rol']        = $row['rol_nombre'];
-				$_SESSION['id_rol']     = $row['id_rol'];
-
-				$id = intval($row['id_usuario']);
-				$con->query("UPDATE usuarios SET ultimo_acceso = NOW() WHERE id_usuario = $id");
+			// NUEVO: bloquear login si el correo no ha sido verificado
+			if (empty($row['email_verificado_at'])) {
 				$con->closeDB();
-				return json_encode(['success' => true, 'rol' => $row['rol_nombre']]);
+				return json_encode(['success' => false, 'code' => 'EMAIL_NOT_VERIFIED', 'message' => 'Debes verificar tu correo institucional antes de iniciar sesión. Revisa tu bandeja de entrada.']);
 			}
+
+			$_SESSION['id_usuario'] = $row['id_usuario'];
+			$_SESSION['username']   = $row['correo_institucional'];
+			$_SESSION['name']       = $row['nombre_completo'];
+			$_SESSION['rol']        = $row['rol_nombre'];
+			$_SESSION['id_rol']     = $row['id_rol'];
+
+			$id = intval($row['id_usuario']);
+			$con->query("UPDATE usuarios SET ultimo_acceso = NOW() WHERE id_usuario = $id");
+			$con->closeDB();
+			return json_encode(['success' => true, 'rol' => $row['rol_nombre']]);
 		}
 
-		public function registerAlumno($nombre, $apellidos, $correo, $matricula, $gradoEnCurso, $programa, $ingreso, $password, $telefono = ''){
+		public function registerAlumno($nombre, $apellidos, $correo, $matricula, $gradoEnCurso, $programa, $ingreso, $password, $telefono = '') {
 			$con = new DBconnection();
 			$con->openDB();
 
 			$nombreCompleto = trim($nombre . ' ' . $apellidos);
-			$correo = strtolower(trim($correo));
-			$matricula = trim($matricula);
-			$grado = trim(strtolower($gradoEnCurso));
-			$fechaIngreso = trim($ingreso);
-			$programa = trim($programa);
+			$correo         = strtolower(trim($correo));
+			$matricula      = trim($matricula);
+			$grado          = trim(strtolower($gradoEnCurso));
+			$fechaIngreso   = trim($ingreso);
+			$programa       = trim($programa);
 
 			if ($nombreCompleto === '' || $correo === '' || $matricula === '' || $programa === '' || $fechaIngreso === '' || $grado === '' || $password === '') {
 				$con->closeDB();
@@ -100,6 +104,13 @@
 			if (!filter_var($correo, FILTER_VALIDATE_EMAIL)) {
 				$con->closeDB();
 				return ['success' => false, 'message' => 'Correo institucional inválido.'];
+			}
+
+			// NUEVO: validar dominio @inaoep.mx
+			$dominio = substr(strrchr($correo, '@'), 1);
+			if ($dominio !== 'gmail.com') {
+				$con->closeDB();
+				return ['success' => false, 'message' => 'Solo se permiten correos de gmail.'];
 			}
 
 			if (!$this->validatePasswordPolicy($password)) {
@@ -159,16 +170,32 @@
 					$con->closeDB();
 					return ['success' => false, 'message' => $dbError ?: 'No se pudo registrar el programa académico.'];
 				}
-				$progNew = pg_fetch_assoc($insProg);
+				$progNew    = pg_fetch_assoc($insProg);
 				$idPrograma = intval($progNew['id_programa']);
 			}
 
-			$hash = password_hash($password, PASSWORD_BCRYPT);
+			// NUEVO: generar token de activación
+			$activationToken = bin2hex(random_bytes(32));
+			$hash            = password_hash($password, PASSWORD_BCRYPT);
+
 			$ins = @$con->queryParams(
-				"INSERT INTO usuarios (matricula, nombre_completo, correo_institucional, password_hash, id_rol, id_programa, nivel_academico, fecha_ingreso, semestre_actual, telefono, activo, fecha_registro)
-				 VALUES ($1, $2, $3, $4, $5, $6, $7::nivel_academico, $8, $9, $10, true, NOW())
+				"INSERT INTO usuarios
+					(matricula, nombre_completo, correo_institucional, password_hash,
+					 id_rol, id_programa, nivel_academico, fecha_ingreso, semestre_actual,
+					 telefono, activo, fecha_registro,
+					 activation_token, activation_token_expires_at)
+				 VALUES ($1,$2,$3,$4,$5,$6,$7::nivel_academico,$8,$9,$10,
+				         false,
+				         NOW(),
+				         $11,
+				         NOW() + INTERVAL '24 hours')
 				 RETURNING id_usuario",
-				[$matricula, $nombreCompleto, $correo, $hash, intval($rolRow['id_rol']), $idPrograma, $grado, $fechaIngreso, 1, trim($telefono)]
+				[
+					$matricula, $nombreCompleto, $correo, $hash,
+					intval($rolRow['id_rol']), $idPrograma, $grado,
+					$fechaIngreso, 1, trim($telefono),
+					$activationToken
+				]
 			);
 
 			if (!$ins) {
@@ -178,23 +205,31 @@
 			}
 
 			$row = pg_fetch_assoc($ins);
-			$idUsuario = intval($row['id_usuario']);
-			$con->queryParams(
-				"UPDATE usuarios
-				 SET email_verificado_at = NOW(),
-				     activation_token = NULL,
-				     activation_token_expires_at = NULL
-				 WHERE id_usuario = $1",
-				[$idUsuario]
-			);
 			$con->closeDB();
-			return ['success' => true, 'id_usuario' => $row['id_usuario'] ?? null, 'message' => 'Registro exitoso. Ya puedes iniciar sesión.'];
+
+			// NUEVO: enviar correo de activación
+			$mailOk = $this->sendActivationEmail($correo, $nombreCompleto, $activationToken);
+
+			if (!$mailOk) {
+				return [
+					'success'    => true,
+					'id_usuario' => $row['id_usuario'] ?? null,
+					'message'    => 'Cuenta creada, pero no se pudo enviar el correo de activación. Contacta al administrador.'
+				];
+			}
+
+			return [
+				'success'    => true,
+				'id_usuario' => $row['id_usuario'] ?? null,
+				'message'    => 'Registro exitoso. Revisa tu correo institucional (@inaoep.mx) para activar tu cuenta.'
+			];
 		}
 
 		public function activateAccount($token) {
-			$con = new DBconnection();
+			$con   = new DBconnection();
 			$con->openDB();
 			$token = trim($token);
+
 			if ($token === '') {
 				$con->closeDB();
 				return ['success' => false, 'message' => 'Token inválido.'];
@@ -209,6 +244,7 @@
 				[$token]
 			);
 			$row = $res ? pg_fetch_assoc($res) : null;
+
 			if (!$row) {
 				$con->closeDB();
 				return ['success' => false, 'message' => 'El enlace de activación es inválido o expiró.'];
@@ -216,11 +252,11 @@
 
 			$con->queryParams(
 				"UPDATE usuarios
-				 SET activo = true,
-				     email_verificado_at = NOW(),
-				     activation_token = NULL,
-				     activation_token_expires_at = NULL,
-				     updated_at = NOW()
+				 SET activo                       = true,
+				     email_verificado_at          = NOW(),
+				     activation_token             = NULL,
+				     activation_token_expires_at  = NULL,
+				     updated_at                   = NOW()
 				 WHERE id_usuario = $1",
 				[intval($row['id_usuario'])]
 			);
@@ -230,9 +266,10 @@
 		}
 
 		public function requestPasswordReset($correo) {
-			$con = new DBconnection();
+			$con    = new DBconnection();
 			$con->openDB();
 			$correo = strtolower(trim($correo));
+
 			if (!filter_var($correo, FILTER_VALIDATE_EMAIL)) {
 				$con->closeDB();
 				return ['success' => true, 'message' => 'Si el correo existe, recibirás instrucciones.'];
@@ -246,6 +283,7 @@
 				[$correo]
 			);
 			$row = $res ? pg_fetch_assoc($res) : null;
+
 			if (!$row) {
 				$con->closeDB();
 				return ['success' => true, 'message' => 'Si el correo existe, recibirás instrucciones.'];
@@ -254,9 +292,9 @@
 			$resetToken = bin2hex(random_bytes(32));
 			$con->queryParams(
 				"UPDATE usuarios
-				 SET reset_token = $1,
-				     reset_token_expires_at = NOW() + INTERVAL '60 minute',
-				     updated_at = NOW()
+				 SET reset_token             = $1,
+				     reset_token_expires_at  = NOW() + INTERVAL '60 minute',
+				     updated_at              = NOW()
 				 WHERE id_usuario = $2",
 				[$resetToken, intval($row['id_usuario'])]
 			);
@@ -267,9 +305,10 @@
 		}
 
 		public function resetPassword($token, $newPassword) {
-			$con = new DBconnection();
+			$con   = new DBconnection();
 			$con->openDB();
 			$token = trim($token);
+
 			if ($token === '' || !$this->validatePasswordPolicy($newPassword)) {
 				$con->closeDB();
 				return ['success' => false, 'message' => 'Token o contraseña inválidos.'];
@@ -284,6 +323,7 @@
 				[$token]
 			);
 			$row = $res ? pg_fetch_assoc($res) : null;
+
 			if (!$row) {
 				$con->closeDB();
 				return ['success' => false, 'message' => 'El enlace de recuperación es inválido o expiró.'];
@@ -292,10 +332,10 @@
 			$hash = password_hash($newPassword, PASSWORD_BCRYPT);
 			$con->queryParams(
 				"UPDATE usuarios
-				 SET password_hash = $1,
-				     reset_token = NULL,
-				     reset_token_expires_at = NULL,
-				     updated_at = NOW()
+				 SET password_hash           = $1,
+				     reset_token             = NULL,
+				     reset_token_expires_at  = NULL,
+				     updated_at              = NOW()
 				 WHERE id_usuario = $2",
 				[$hash, intval($row['id_usuario'])]
 			);

@@ -19,24 +19,38 @@ class espaciosController {
     }
 
     public function saveEspacio() {
-        $data = $this->model->saveEspacio(
-            $_POST['id_edificio'], $_POST['id_oficina'], $_POST['codigo_espacio'],
-            $_POST['nombre_espacio'], $_POST['piso'], $_POST['capacidad'], $_POST['tipo_espacio'],
-            $_POST['estado_actual'],
-            $_POST['descripcion'] ?? '', $_POST['numero_oficina'] ?? '', $_POST['fecha_inicio'] ?? null,
-            $_POST['fecha_fin'] ?? null, $_POST['horario'] ?? null
-        );
+        try {
+            $data = $this->model->saveEspacio(
+                $_POST['id_edificio'], $_POST['id_oficina'], $_POST['codigo_espacio'],
+                $_POST['nombre_espacio'], $_POST['piso'], $_POST['capacidad'], $_POST['tipo_espacio'],
+                $_POST['estado_actual'],
+                $_POST['descripcion'] ?? '', $_POST['numero_oficina'] ?? '',
+                $_POST['tiene_proyector'] ?? false, $_POST['tiene_ac'] ?? false, $_POST['tiene_internet'] ?? false,
+                $_POST['equipamiento_otro'] ?? '',
+                $_POST['fecha_inicio'] ?? null,
+                $_POST['fecha_fin'] ?? null, $_POST['horario'] ?? null
+            );
+        } catch (Throwable $e) {
+            $data = ['success' => false, 'error' => $e->getMessage()];
+        }
         echo json_encode($data);
     }
 
     public function updateEspacio() {
-        $data = $this->model->updateEspacio(
-            $_POST['id_espacio'], $_POST['id_edificio'], $_POST['id_oficina'],
-            $_POST['codigo_espacio'], $_POST['nombre_espacio'], $_POST['piso'], $_POST['capacidad'],
-            $_POST['tipo_espacio'], $_POST['estado_actual'],
-            $_POST['descripcion'] ?? '', $_POST['numero_oficina'] ?? '', $_POST['fecha_inicio'] ?? null,
-            $_POST['fecha_fin'] ?? null, $_POST['horario'] ?? null
-        );
+        try {
+            $data = $this->model->updateEspacio(
+                $_POST['id_espacio'], $_POST['id_edificio'], $_POST['id_oficina'],
+                $_POST['codigo_espacio'], $_POST['nombre_espacio'], $_POST['piso'], $_POST['capacidad'],
+                $_POST['tipo_espacio'], $_POST['estado_actual'],
+                $_POST['descripcion'] ?? '', $_POST['numero_oficina'] ?? '',
+                $_POST['tiene_proyector'] ?? false, $_POST['tiene_ac'] ?? false, $_POST['tiene_internet'] ?? false,
+                $_POST['equipamiento_otro'] ?? '',
+                $_POST['fecha_inicio'] ?? null,
+                $_POST['fecha_fin'] ?? null, $_POST['horario'] ?? null
+            );
+        } catch (Throwable $e) {
+            $data = ['success' => false, 'error' => $e->getMessage()];
+        }
         echo json_encode($data);
     }
 

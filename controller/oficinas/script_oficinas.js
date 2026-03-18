@@ -90,6 +90,7 @@ function renderOficinas(data) {
         html += "<th style='width:10%;text-align:center;'>Espacios</th>";
         html += "<th style='width:14%;'>Responsable</th>";
         html += "<th style='width:10%;'>Teléfono</th>";
+        html += "<th style='width:14%;'>Equipamiento</th>";
         html += "<th style='width:16%;text-align:center;'>Acciones</th>";
         html += "</tr></thead><tbody>";
 
@@ -109,6 +110,14 @@ function renderOficinas(data) {
             html += "</td>";
             html += "<td>" + (ofi.responsable || "-") + "</td>";
             html += "<td>" + (ofi.telefono_oficina || "-") + "</td>";
+            html += "<td>";
+            var eq = [];
+            if (ofi.tiene_proyector) eq.push("Proyector");
+            if (ofi.tiene_internet) eq.push("Internet");
+            if (ofi.tiene_ac) eq.push("A/C");
+            if (ofi.equipamiento_otro) eq.push(ofi.equipamiento_otro);
+            html += eq.length ? eq.join(", ") : "-";
+            html += "</td>";
             html += "<td style='text-align:center;'>";
               html += "  <button class='btn btn-sm btn-link p-0 mr-2' onclick='nuevoEspacioDesdeOficina(" + ofi.id_oficina + "," + ofi.id_edificio + ",\"" + oficinaSafe + "\",\"" + edificioSafe + "\")' title='Crear espacio'>"
                   +     "<i class='fas fa-plus-circle' style='color:#28a745;'></i></button>";
@@ -155,6 +164,10 @@ function editOficina(id) {
                 $("#inp-desc-of").val(data.descripcion);
                 $("#inp-responsable").val(data.responsable);
                 $("#inp-telefono").val(data.telefono_oficina);
+                $("#ofi-proyector").prop("checked", !!data.tiene_proyector);
+                $("#ofi-internet").prop("checked", !!data.tiene_internet);
+                $("#ofi-ac").prop("checked", !!data.tiene_ac);
+                $("#ofi-otros").val(data.equipamiento_otro || "");
                 loadEdificiosSelect(data.id_edificio, function() {
                     $("#modalOficinaLabel").text("Editar Oficina");
                     $("#modalOficina").modal("show");
@@ -179,7 +192,11 @@ function saveOficina() {
         capacidad: $("#inp-capacidad-of").val() || 1,
         descripcion: $("#inp-desc-of").val().trim(),
         responsable: $("#inp-responsable").val().trim(),
-        telefono_oficina: $("#inp-telefono").val().trim()
+        telefono_oficina: $("#inp-telefono").val().trim(),
+        tiene_proyector: $("#ofi-proyector").is(":checked"),
+        tiene_internet: $("#ofi-internet").is(":checked"),
+        tiene_ac: $("#ofi-ac").is(":checked"),
+        equipamiento_otro: $("#ofi-otros").val().trim()
     };
 
     if (!formData.codigo_oficina || !formData.nombre_oficina || !formData.id_edificio) {

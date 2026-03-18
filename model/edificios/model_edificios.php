@@ -40,14 +40,56 @@ class edificios {
     public function saveEdificio($nombre, $clave, $pisos, $descripcion, $ubicacion) {
         $con = new DBconnection();
         $con->openDB();
+
+        $nombre = trim($nombre);
+        $clave = trim($clave);
+
+        $existsByName = $con->queryParams(
+            "SELECT id_edificio, activo, clave_edificio
+             FROM edificios
+             WHERE LOWER(nombre_edificio) = LOWER($1)
+             LIMIT 1",
+            [$nombre]
+        );
+        $rowByName = $existsByName ? pg_fetch_assoc($existsByName) : null;
+
+        if ($rowByName) {
+            if ($rowByName['activo'] === 't') {
+                $con->closeDB();
+                return ['success' => false, 'message' => 'Ya existe un edificio activo con ese nombre.'];
+            }
+
+            $resReactivate = $con->queryParams(
+                "UPDATE edificios
+                 SET activo = true,
+                     nombre_edificio = $2,
+                     clave_edificio = $3,
+                     num_pisos = $4,
+                     descripcion = $5,
+                     ubicacion_referencia = $6
+                 WHERE id_edificio = $1",
+                [intval($rowByName['id_edificio']), $nombre, $clave, intval($pisos), trim($descripcion), trim($ubicacion)]
+            );
+            $ok = $resReactivate && pg_affected_rows($resReactivate) > 0;
+            $con->closeDB();
+            return $ok
+                ? ['success' => true, 'id' => $rowByName['id_edificio'], 'message' => 'Edificio reactivado correctamente.']
+                : ['success' => false, 'message' => 'No se pudo reactivar el edificio.'];
+        }
+
         $res = $con->queryParams(
             "INSERT INTO edificios (nombre_edificio, clave_edificio, num_pisos, descripcion, ubicacion_referencia)
              VALUES ($1,$2,$3,$4,$5) RETURNING id_edificio",
-            [trim($nombre), trim($clave), intval($pisos), trim($descripcion), trim($ubicacion)]
+            [$nombre, $clave, intval($pisos), trim($descripcion), trim($ubicacion)]
         );
+        if (!$res) {
+            $err = $con->lastError();
+            $con->closeDB();
+            return ['success' => false, 'message' => $err ?: 'No se pudo crear el edificio.'];
+        }
         $row = pg_fetch_assoc($res);
         $con->closeDB();
-        return $row ? ['success' => true, 'id' => $row['id_edificio']] : ['success' => false];
+        return $row ? ['success' => true, 'id' => $row['id_edificio']] : ['success' => false, 'message' => 'No se pudo crear el edificio.'];
     }
 
     public function updateEdificio($id, $nombre, $clave, $pisos, $descripcion, $ubicacion) {
