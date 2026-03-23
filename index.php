@@ -19,10 +19,9 @@ if(isset($_SESSION['username']))
 	<link rel="stylesheet" href="assets/css/estilos.css">
 	<link rel="stylesheet" href="./assets/css/navLogin.css">
 	<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.1.1/css/all.min.css" integrity="sha512-KfkfwYDsLkIlwQp6LFnl8zNdLGxu9YAA1QvwINks4PhcElQSvqcyVLLD9aMhXd13uQjoXtEKNosOWaZqXgel0g==" crossorigin="anonymous" referrerpolicy="no-referrer" />
-	<script src= "https://code.jquery.com/jquery-3.6.0.min.js"  integrity= "sha256-/xUj+3OJU5yExlq6GSYGSHk7tPXikynS7ogEvDej/m4="  crossorigin="anonymous">
-    </script>
+	<!-- ✅ FIX: jQuery solo una vez, aquí en el head, eliminado el duplicado al final del body -->
 </head>
-<body >
+<body>
 
 <nav class="navbar">
         <div class="container-fluid">
@@ -30,14 +29,13 @@ if(isset($_SESSION['username']))
                 <div class="contGob">
                     <a class="navbar-brand" href="https://www.gob.mx/"><img
                         src="https://framework-gb.cdn.gob.mx/landing/img/logoheader.svg" width="110" height="35"
-                        alt="PÃƒÂ¡gina de inicio, Gobierno de MÃƒÂ©xico"></a>
+                        alt="Página de inicio, Gobierno de México"></a>
                 </div>
                
             <div class="secciones">
                 <li><a href="https://www.gob.mx/tramites">Trámites</a></li>
                 <li><a href="https://www.gob.mx/gobierno">Gobierno</a></li>
                 <a href="https://www.gob.mx/busqueda"><span class="sr-only">Búsqueda</span><i class="fa fa-search" style="color: white;"></i></a>
-
             </div>
             </div>
         </div>
@@ -65,9 +63,7 @@ if(isset($_SESSION['username']))
 					<h4 class="text-center" style="background:  with; color: black; padding: 10px;">Inicio de sesión</h4>
 
 					<div align="center" style="padding-top: 10px;">
-						<!--/<img src="assets/images/siste_4.png" style="max-width:100%;width: 300px; height:100px; align:center">-->
 						<h4 style="color:black; padding-top: 10px">Sistema de Administración de Espacios Académicos</h4>
-
 					</div>
 
 					<div style="padding: 10px; padding-top: 20px;">
@@ -85,15 +81,9 @@ if(isset($_SESSION['username']))
 								<div class="text-center mb-3">
 									<a href="#" id="btn-forgot-password" style="font-size:13px;">¿Olvidaste tu contraseña?</a>
 								</div>
-								<!--<div class="form-group">
-								<label for="password">Contraseña</label>
-								<input type="password" class="form-control" id="password">
-							</div>-->
-							<div style="display:flex;  justify-content:center;">
-							<button type="submit" style="display:flex;  justify-content:center; " class="btn btn-success w-20">ENTRAR</button>
+							<div style="display:flex; justify-content:center;">
+								<button type="submit" style="display:flex; justify-content:center;" class="btn btn-success w-20">ENTRAR</button>
 							</div>
-								
-								<!--<button type="submit" class="btn btn-success w-100" disabled>PÁGINA EN MANTENIMIENTO</button>-->
 							</div>
 						</div>
 					</div>
@@ -101,6 +91,7 @@ if(isset($_SESSION['username']))
 			</div>
 		</div>
 
+<!-- Modal Registro Alumno -->
 <div class="modal fade" id="modalRegistroAlumno" tabindex="-1" role="dialog" aria-hidden="true">
 	<div class="modal-dialog modal-lg modal-dialog-centered" role="document">
 		<div class="modal-content">
@@ -177,6 +168,7 @@ if(isset($_SESSION['username']))
 	</div>
 </div>
 
+<!-- Modal Recuperar Password -->
 <div class="modal fade" id="modalRecuperarPassword" tabindex="-1" role="dialog" aria-hidden="true">
 	<div class="modal-dialog modal-dialog-centered" role="document">
 		<div class="modal-content">
@@ -195,6 +187,7 @@ if(isset($_SESSION['username']))
 	</div>
 </div>
 
+<!-- Modal Reset Password -->
 <div class="modal fade" id="modalResetPassword" tabindex="-1" role="dialog" aria-hidden="true">
 	<div class="modal-dialog modal-dialog-centered" role="document">
 		<div class="modal-content">
@@ -222,51 +215,48 @@ if(isset($_SESSION['username']))
 
 <?php include './view/components/footer/footer.php'; ?>
 <?php endif; ?>
-	
-	<script src="https://code.jquery.com/jquery-3.2.1.min.js"></script>
-	<script src="https://cdnjs.cloudflare.com/ajax/libs/popper.js/1.14.7/umd/popper.min.js"></script>
-	<script src="https://stackpath.bootstrapcdn.com/bootstrap/4.3.1/js/bootstrap.min.js"></script>
-	<script src="https://cdnjs.cloudflare.com/ajax/libs/bootbox.js/5.3.2/bootbox.min.js"></script>
-	<script src="controller/signin/script_login.js?v=<?= time() ?>"></script>
-	<script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.1.1/js/all.min.js" integrity="sha512-6PM0qYu5KExuNcKt5bURAoT6KCThUmHRewN3zUFNaoI6Di7XJPTMoT6K0nsagZKk2OB4L7E3q1uQKHNHd4stIQ==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 
-	<!-- <script src="../../controller/signatureDocument/script_signature.js"></script> -->
-	<script>
-		$(document).ready(function() {
-			var activation = '<?= htmlspecialchars($_GET['activation'] ?? '', ENT_QUOTES, 'UTF-8') ?>';
-			if (activation === 'success') {
-				bootbox.alert({
-					closeButton: false,
-					title: 'Cuenta activada',
-					message: 'Tu cuenta se activó correctamente. Ya puedes iniciar sesión.',
-					buttons: { ok: { label: 'ok', className: 'btn-success' } }
-				});
-			}
-			if (activation === 'error') {
-				bootbox.alert({
-					closeButton: false,
-					title: 'Enlace inválido',
-					message: 'El enlace de activación es inválido o expiró.',
-					buttons: { ok: { label: 'ok', className: 'btn-danger' } }
-				});
-			}
+<!-- ✅ Scripts al final del body, jQuery UNA SOLA VEZ -->
+<script src="https://code.jquery.com/jquery-3.6.0.min.js" integrity="sha256-/xUj+3OJU5yExlq6GSYGSHk7tPXikynS7ogEvDej/m4=" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/popper.js/1.14.7/umd/popper.min.js"></script>
+<script src="https://stackpath.bootstrapcdn.com/bootstrap/4.3.1/js/bootstrap.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/bootbox.js/5.3.2/bootbox.min.js"></script>
+<script src="controller/signin/script_login.js?v=<?= time() ?>"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.1.1/js/all.min.js" integrity="sha512-6PM0qYu5KExuNcKt5bURAoT6KCThUmHRewN3zUFNaoI6Di7XJPTMoT6K0nsagZKk2OB4L7E3q1uQKHNHd4stIQ==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 
-			var resetToken = $('#reset-token').val();
-			if (resetToken) {
-				$('#modalResetPassword').modal('show');
-			}
+<script>
+	$(document).ready(function() {
+		var activation = '<?= htmlspecialchars($_GET['activation'] ?? '', ENT_QUOTES, 'UTF-8') ?>';
+		if (activation === 'success') {
+			bootbox.alert({
+				closeButton: false,
+				title: 'Cuenta activada',
+				message: 'Tu cuenta se activó correctamente. Ya puedes iniciar sesión.',
+				buttons: { ok: { label: 'ok', className: 'btn-success' } }
+			});
+		}
+		if (activation === 'error') {
+			bootbox.alert({
+				closeButton: false,
+				title: 'Enlace inválido',
+				message: 'El enlace de activación es inválido o expiró.',
+				buttons: { ok: { label: 'ok', className: 'btn-danger' } }
+			});
+		}
 
-            function disableBack() {
-                window.history.forward()
-            }
-            window.onload = disableBack();
-            window.onpageshow = function(e) {
-                if (e.persisted)
-                    disableBack();
-            }
+		var resetToken = $('#reset-token').val();
+		if (resetToken) {
+			$('#modalResetPassword').modal('show');
+		}
 
-                 
-        });
-	</script>
+		function disableBack() {
+			window.history.forward();
+		}
+		window.onload = disableBack();
+		window.onpageshow = function(e) {
+			if (e.persisted) disableBack();
+		}
+	});
+</script>
 </body>
 </html>

@@ -4,7 +4,7 @@
     
         public function openDB(){
             $host   = getenv('DB_HOST') ?: 'localhost';
-            $port   = getenv('DB_PORT') ?: '5433';
+            $port   = getenv('DB_PORT') ?: '5434';
             $dbname = getenv('DB_NAME') ?: 'areas_liberacion';
             $user   = getenv('DB_USER') ?: 'postgres';
             $pass   = getenv('DB_PASS') ?: '021114';
@@ -42,7 +42,7 @@
 
         public function closeDB(){
             if ($this->conn) {
-                pg_close($this->conn); // Se cierra la conexión correctamente
+                pg_close($this->conn);
             }
         }
     }

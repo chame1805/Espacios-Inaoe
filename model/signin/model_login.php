@@ -67,7 +67,6 @@
 				return json_encode(['success' => false, 'code' => 'INVALID_PASSWORD', 'message' => 'La contraseña es incorrecta.']);
 			}
 
-			// NUEVO: bloquear login si el correo no ha sido verificado
 			if (empty($row['email_verificado_at'])) {
 				$con->closeDB();
 				return json_encode(['success' => false, 'code' => 'EMAIL_NOT_VERIFIED', 'message' => 'Debes verificar tu correo institucional antes de iniciar sesión. Revisa tu bandeja de entrada.']);
@@ -106,16 +105,9 @@
 				return ['success' => false, 'message' => 'Correo institucional inválido.'];
 			}
 
-			// NUEVO: validar dominio @inaoep.mx
-			$dominio = substr(strrchr($correo, '@'), 1);
-			if ($dominio !== 'gmail.com') {
-				$con->closeDB();
-				return ['success' => false, 'message' => 'Solo se permiten correos de gmail.'];
-			}
-
 			if (!$this->validatePasswordPolicy($password)) {
 				$con->closeDB();
-				return ['success' => false, 'message' => 'La contraseña no cumple con el formato requerido.'];
+				return ['success' => false, 'message' => 'La contraseña no cumple con el formato requerido (mín. 8 caracteres, 1 mayúscula, 1 minúscula, 1 número).'];
 			}
 
 			$gradosPermitidos = ['maestria', 'doctorado'];
@@ -174,7 +166,6 @@
 				$idPrograma = intval($progNew['id_programa']);
 			}
 
-			// NUEVO: generar token de activación
 			$activationToken = bin2hex(random_bytes(32));
 			$hash            = password_hash($password, PASSWORD_BCRYPT);
 
@@ -207,7 +198,6 @@
 			$row = pg_fetch_assoc($ins);
 			$con->closeDB();
 
-			// NUEVO: enviar correo de activación
 			$mailOk = $this->sendActivationEmail($correo, $nombreCompleto, $activationToken);
 
 			if (!$mailOk) {
@@ -221,7 +211,7 @@
 			return [
 				'success'    => true,
 				'id_usuario' => $row['id_usuario'] ?? null,
-				'message'    => 'Registro exitoso. Revisa tu correo institucional (@inaoep.mx) para activar tu cuenta.'
+				'message'    => 'Registro exitoso. Revisa tu correo institucional  para activar tu cuenta.'
 			];
 		}
 

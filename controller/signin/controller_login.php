@@ -9,11 +9,11 @@ error_reporting(E_ALL);
     	private $login;
 
     	public function __construct(){
-        	$this->challenges = new login();
+        	$this->login = new login(); // ✅ FIX: era $this->challenges
     	}
 
     	public function loginUser(){
-    		$this->login= new login();
+    		$this->login = new login();
 	      	$data = $this->login->loginUser($_POST["username"], $_POST["password"]);
 	      	echo $data;
 		}
@@ -90,4 +90,4 @@ error_reporting(E_ALL);
 	if (isset($_GET['action']) && intval($_GET['action']) === 4) {
 		$obj->activateAccount();
 	}
- ?>
+?>
