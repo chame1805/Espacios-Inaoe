@@ -9,12 +9,12 @@
 		}
 
 		private function buildActivationUrl($token) {
-			$base = getenv('APP_BASE_URL') ?: 'http://localhost:8085';
+			$base = $_ENV['APP_BASE_URL'] ?? 'http://localhost:8000';
 			return rtrim($base, '/') . '/controller/signin/controller_login.php?action=4&token=' . urlencode($token);
 		}
 
 		private function buildResetUrl($token) {
-			$base = getenv('APP_BASE_URL') ?: 'http://localhost:8085';
+			$base = $_ENV['APP_BASE_URL'] ?? 'http://localhost:8000';
 			return rtrim($base, '/') . '/index.php?reset_token=' . urlencode($token);
 		}
 
@@ -198,20 +198,23 @@
 			$row = pg_fetch_assoc($ins);
 			$con->closeDB();
 
-			$mailOk = $this->sendActivationEmail($correo, $nombreCompleto, $activationToken);
+			$mailResult = $this->sendActivationEmail($correo, $nombreCompleto, $activationToken);
 
-			if (!$mailOk) {
+			// Verificar correctamente el resultado del envío de correo
+			if (!$mailResult || !isset($mailResult['success']) || $mailResult['success'] !== true) {
+				$errorMsg = isset($mailResult['message']) ? $mailResult['message'] : 'Error desconocido al enviar correo';
+				error_log("Error al enviar correo de activación a $correo: $errorMsg");
 				return [
 					'success'    => true,
 					'id_usuario' => $row['id_usuario'] ?? null,
-					'message'    => 'Cuenta creada, pero no se pudo enviar el correo de activación. Contacta al administrador.'
+					'message'    => 'Cuenta creada, pero no se pudo enviar el correo de activación. Error: ' . $errorMsg
 				];
 			}
 
 			return [
 				'success'    => true,
 				'id_usuario' => $row['id_usuario'] ?? null,
-				'message'    => 'Registro exitoso. Revisa tu correo institucional  para activar tu cuenta.'
+				'message'    => 'Registro exitoso. Revisa tu correo institucional para activar tu cuenta.'
 			];
 		}
 

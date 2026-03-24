@@ -220,6 +220,7 @@ $("#login-form").submit(function(event) {
                     dataType: 'JSON',
                     data: { action:1 , username: username, password: password },
                     success: function(response){
+                        console.log("Respuesta del servidor:", response);
                         if(response && response.success)
                         {
                             location.href = "view/home/home.php";
@@ -240,6 +241,21 @@ $("#login-form").submit(function(event) {
                                }
                            });
                         }
+                    },
+                    error: function(xhr, status, error) {
+                        console.error("Error AJAX:", status, error);
+                        console.error("Respuesta del servidor:", xhr.responseText);
+                        bootbox.alert({
+                            closeButton: false,
+                            title: 'Error de conexión',
+                            message: 'No se pudo conectar con el servidor. Error: ' + error + '<br><br>Revisa la consola del navegador para más detalles.',
+                            buttons: {
+                                ok: {
+                                    label: 'ok',
+                                    className: 'btn-danger'
+                                }
+                            }
+                        });
                     }
                 });
     } else {
