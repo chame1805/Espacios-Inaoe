@@ -9,7 +9,7 @@ require_once __DIR__ . '/PHPMailer/src/SMTP.php';
 function auth_send_email($to, $subject, $bodyHtml, $bodyText = '') {
     $mail = new PHPMailer(true);
     try {
-        $smtpHost = getenv('SMTP_HOST') ?: 'ccc.inaoep.mx';
+        $smtpHost = getenv('SMTP_HOST') ?: 'smtp.gmail.com';
         $smtpPort = intval(getenv('SMTP_PORT') ?: 587);
         $smtpUser = getenv('SMTP_USER') ?: '';
         $smtpPass = getenv('SMTP_PASS') ?: '';

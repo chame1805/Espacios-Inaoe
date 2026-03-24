@@ -4,10 +4,10 @@
     
         public function openDB(){
             $host   = getenv('DB_HOST') ?: 'localhost';
-            $port   = getenv('DB_PORT') ?: '5434';
+            $port   = getenv('DB_PORT') ?: '5433';
             $dbname = getenv('DB_NAME') ?: 'areas_liberacion';
             $user   = getenv('DB_USER') ?: 'postgres';
-            $pass   = getenv('DB_PASS') ?: '021114';
+            $pass   = getenv('DB_PASS') ?: 'nueva_password';
 
             $this->conn = pg_connect(
                 "host=$host port=$port dbname=$dbname user=$user password=$pass"
