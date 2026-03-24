@@ -34,6 +34,13 @@ function _sidebarActive($dir, $file = null) {
             <i class="fas fa-file-alt mr-2"></i>Solicitudes
         </a>
     </li>
+    <?php if ($_rolActual === 'admin'): ?>
+    <li>
+        <a href="../usuarios/usuarios.php" class="<?= _sidebarActive('usuarios') ?>">
+            <i class="fas fa-users mr-2"></i>Usuarios
+        </a>
+    </li>
+    <?php endif; ?>
     <li>
         <a href="#" id="btnLogout">
             <i class="fas fa-sign-out-alt mr-2"></i>Cerrar sesión
