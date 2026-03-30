@@ -8,13 +8,28 @@
 			return preg_match('/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/', $password) === 1;
 		}
 
+		private function getAppBaseUrl() {
+			if (!empty($_ENV['APP_BASE_URL'])) return $_ENV['APP_BASE_URL'];
+			if (getenv('APP_BASE_URL')) return getenv('APP_BASE_URL');
+			// Cargar .env si aún no se ha cargado
+			$envFile = __DIR__ . '/../../.env';
+			if (file_exists($envFile)) {
+				foreach (file($envFile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) {
+					if (strpos(trim($line), '#') === 0) continue;
+					[$key, $val] = array_pad(explode('=', $line, 2), 2, '');
+					if (trim($key) === 'APP_BASE_URL') return trim($val);
+				}
+			}
+			return '';
+		}
+
 		private function buildActivationUrl($token) {
-			$base = $_ENV['APP_BASE_URL'] ?? 'http://localhost:8000';
+			$base = $this->getAppBaseUrl();
 			return rtrim($base, '/') . '/controller/signin/controller_login.php?action=4&token=' . urlencode($token);
 		}
 
 		private function buildResetUrl($token) {
-			$base = $_ENV['APP_BASE_URL'] ?? 'http://localhost:8000';
+			$base = $this->getAppBaseUrl();
 			return rtrim($base, '/') . '/index.php?reset_token=' . urlencode($token);
 		}
 
@@ -127,8 +142,26 @@
 				return ['success' => false, 'message' => 'Programa inválido.'];
 			}
 
+			// Eliminar usuarios inactivos con el mismo correo o matrícula (restos de soft-delete)
+			$inactRes = $con->queryParams(
+				"SELECT id_usuario FROM usuarios
+				 WHERE (LOWER(correo_institucional) = \$1 OR matricula = \$2) AND activo = false",
+				[$correo, $matricula]
+			);
+			while ($inactRow = $inactRes ? pg_fetch_assoc($inactRes) : null) {
+				$oldId = intval($inactRow['id_usuario']);
+				$con->queryParams("UPDATE asignaciones_espacios SET id_aprobado_por = NULL WHERE id_aprobado_por = \$1", [$oldId]);
+				$con->queryParams("UPDATE solicitudes_espacios SET revisado_por = NULL WHERE revisado_por = \$1", [$oldId]);
+				$con->queryParams("DELETE FROM asignaciones_espacios WHERE id_usuario = \$1", [$oldId]);
+				$con->queryParams("DELETE FROM solicitudes_espacios WHERE id_usuario = \$1", [$oldId]);
+				$con->queryParams("DELETE FROM usuarios WHERE id_usuario = \$1", [$oldId]);
+			}
+
 			$dup = $con->queryParams(
-				"SELECT 1 FROM usuarios WHERE LOWER(correo_institucional) = $1 OR matricula = $2 LIMIT 1",
+				"SELECT 1 FROM usuarios
+				 WHERE (LOWER(correo_institucional) = $1 OR matricula = $2)
+				   AND (activo = true OR activation_token_expires_at >= NOW())
+				 LIMIT 1",
 				[$correo, $matricula]
 			);
 			if ($dup && pg_fetch_assoc($dup)) {
@@ -165,6 +198,7 @@
 				$progNew    = pg_fetch_assoc($insProg);
 				$idPrograma = intval($progNew['id_programa']);
 			}
+
 
 			$activationToken = bin2hex(random_bytes(32));
 			$hash            = password_hash($password, PASSWORD_BCRYPT);

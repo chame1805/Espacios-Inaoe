@@ -75,35 +75,73 @@ class asignaciones {
                                    $hora_inicio, $hora_fin, $observaciones) {
         $con = new DBconnection();
         $con->openDB();
-		$fecha_fin = $this->calcularFechaFinPorNivel($con, $id_usuario, $fecha_inicio);
-        $res = $con->queryParams(
+
+        // Verificar si el alumno ya tiene una asignación activa en un espacio vigente
+        $dupRes = $con->queryParams(
+            "SELECT a.id_asignacion FROM asignaciones_espacios a
+             INNER JOIN espacios e ON a.id_espacio = e.id_espacio
+             WHERE a.id_usuario = $1 AND a.estado_asignacion = 'aprobado'
+               AND a.fecha_fin >= CURRENT_DATE AND e.activo = true
+             LIMIT 1",
+            [intval($id_usuario)]
+        );
+        if ($dupRes && pg_fetch_assoc($dupRes)) {
+            $con->closeDB();
+            return ['success' => false, 'message' => 'El alumno ya tiene un espacio asignado activo.'];
+        }
+
+        $fecha_fin = $this->calcularFechaFinPorNivel($con, $id_usuario, $fecha_inicio);
+
+        // Crear solicitud ya aprobada (asignación directa por admin)
+        $solRes = $con->queryParams(
+            "INSERT INTO solicitudes_espacios
+                (id_usuario, id_espacio_solicitado, tipo_solicitud,
+                 fecha_inicio_solicitada, fecha_fin_solicitada,
+                 hora_inicio_solicitada, hora_fin_solicitada,
+                 motivo, notas_adicionales, terminos_aceptados,
+                 estado, revisado_por, fecha_revision)
+             VALUES ($1,$2,'nueva_asignacion',$3,$4,$5,$6,$7,$8,true,
+                     'aprobado',$9,NOW())
+             RETURNING id_solicitud",
+            [
+                intval($id_usuario), intval($id_espacio),
+                $fecha_inicio, $fecha_fin,
+                $hora_inicio ?: null,
+                $hora_fin    ?: null,
+                'ASIGNACIÓN DIRECTA POR ADMINISTRADOR',
+                trim($observaciones),
+                intval($id_aprobado_por)
+            ]
+        );
+        if (!$solRes) {
+            $con->closeDB();
+            return ['success' => false];
+        }
+
+        // Crear la asignación activa directamente
+        $con->queryParams(
             "INSERT INTO asignaciones_espacios
-                (id_usuario, id_espacio, id_aprobado_por, fecha_inicio, fecha_fin,
-                 horario_dias, hora_inicio, hora_fin, observaciones,
-                 estado_asignacion, terminos_aceptados)
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'aprobado',true)
-             RETURNING id_asignacion",
+                (id_usuario, id_espacio, id_aprobado_por,
+                 fecha_inicio, fecha_fin,
+                 hora_inicio, hora_fin, terminos_aceptados, estado_asignacion)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,true,'aprobado')",
             [
                 intval($id_usuario), intval($id_espacio), intval($id_aprobado_por),
                 $fecha_inicio, $fecha_fin,
-                trim($horario_dias),
                 $hora_inicio ?: null,
-                $hora_fin    ?: null,
-                trim($observaciones)
+                $hora_fin    ?: null
             ]
         );
-        if ($res) {
-            $row = pg_fetch_assoc($res);
-            // Marcar espacio como ocupado
-            $con->queryParams(
-                "UPDATE espacios SET estado_actual = 'ocupado' WHERE id_espacio = $1",
-                [intval($id_espacio)]
-            );
-            $con->closeDB();
-            return ['success' => true, 'id' => $row['id_asignacion']];
-        }
+
+        // Marcar espacio como ocupado directamente
+        $con->queryParams(
+            "UPDATE espacios SET estado_actual = 'ocupado' WHERE id_espacio = $1",
+            [intval($id_espacio)]
+        );
+
+        $row = pg_fetch_assoc($solRes);
         $con->closeDB();
-        return ['success' => false];
+        return ['success' => true, 'id' => $row['id_solicitud']];
     }
 
     public function updateEstado($id, $estado) {

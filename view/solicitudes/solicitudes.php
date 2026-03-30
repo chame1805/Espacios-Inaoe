@@ -19,19 +19,19 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Solicitudes - INAOE</title>
-    <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.3.1/css/bootstrap.min.css">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.1.1/css/all.min.css"
-          integrity="sha512-KfkfwYDsLkIlwQp6LFnl8zNdLGxu9YAA1QvwINks4PhcElQSvqcyVLLD9aMhXd13uQjoXtEKNosOWaZqXgel0g=="
-          crossorigin="anonymous" referrerpolicy="no-referrer">
+    <link rel="stylesheet" href="../../assets/css/bootstrap.min.css">
+    <link rel="stylesheet" href="../../assets/css/fontawesome.all.min.css">
     <link rel="stylesheet" href="../../assets/css/estilos.css">
     <link rel="stylesheet" href="../../assets/css/sidebar.css">
     <link rel="stylesheet" href="../../assets/css/navInaoe.css">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.css">
+    <link rel="stylesheet" href="../../assets/css/toastr.min.css">
     <style>
         .form-label-gov { font-size: 12px; font-weight: 600; color: #444; margin-bottom: 4px; display:block; }
         .btnCancel { background:#6d6e71; color:#fff; }
         .nav-tab-gov { background:none; border:none; color:rgba(255,255,255,.7); padding:14px 22px; font-size:13px; font-weight:600; cursor:pointer; border-bottom:3px solid transparent; transition:all .2s; outline:none; }
         .nav-tab-gov:hover, .nav-tab-gov.active { color:#fff; border-bottom-color:#fff; background:rgba(255,255,255,.1); }
+        .btn-filtro { background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.25); color:rgba(255,255,255,.8); padding:4px 12px; font-size:12px; font-weight:600; border-radius:4px; cursor:pointer; transition:all .2s; }
+        .btn-filtro:hover, .btn-filtro.active { background:#fff; color:#1a1a2e; border-color:#fff; }
     </style>
 </head>
 <body>
@@ -49,7 +49,7 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
         <div class="container-fluid p-0">
             <nav class="navbar" style="background-color:#691C32;padding:7px 24px;">
                 <a href="https://www.gob.mx/">
-                    <img src="https://framework-gb.cdn.gob.mx/landing/img/logoheader.svg" height="28" alt="Gobierno de México">
+                    <img src="../../assets/img/logoheader.svg" height="28" alt="Gobierno de México">
                 </a>
                 <div class="d-flex align-items-center" style="gap:20px;">
                     <a href="https://www.gob.mx/tramites" style="color:#fff;font-size:13px;text-decoration:none;">Trámites</a>
@@ -113,14 +113,22 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
             <!-- Tabla de solicitudes -->
             <div id="tabla-solicitudes-wrapper" style="background:#fff;border-radius:8px;box-shadow:0 1px 4px rgba(0,0,0,.07);
                         overflow:hidden;margin-bottom:28px;">
-                <div style="background:#1a1a2e;padding:12px 20px;">
-                    <span style="color:#fff;font-weight:700;font-size:14px;">
-                        <i class="fas fa-folder mr-2"></i>
-                        <?= $rol === 'admin' ? 'Todas las solicitudes' : 'Mis solicitudes' ?>
-                    </span>
-                    <small style="color:rgba(255,255,255,.6);margin-left:8px;font-size:12px;">
-                        — <?= $rol === 'admin' ? 'Revisa y gestiona todas las solicitudes' : 'Consulta el estado de tus trámites registrados' ?>
-                    </small>
+                <div style="background:#1a1a2e;padding:12px 20px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+                    <div>
+                        <span style="color:#fff;font-weight:700;font-size:14px;">
+                            <i class="fas fa-folder mr-2"></i>
+                            <?= $rol === 'admin' ? 'Todas las solicitudes' : 'Mis solicitudes' ?>
+                        </span>
+                        <small style="color:rgba(255,255,255,.6);margin-left:8px;font-size:12px;">
+                            — <?= $rol === 'admin' ? 'Revisa y gestiona todas las solicitudes' : 'Consulta el estado de tus trámites registrados' ?>
+                        </small>
+                    </div>
+                    <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                        <button class="btn-filtro active" data-filtro="todos" onclick="filtrarSolicitudes('todos',this)">Todas</button>
+                        <button class="btn-filtro" data-filtro="pendiente" onclick="filtrarSolicitudes('pendiente',this)">Pendiente</button>
+                        <button class="btn-filtro" data-filtro="aprobado" onclick="filtrarSolicitudes('aprobado',this)">Aprobadas</button>
+                        <button class="btn-filtro" data-filtro="cancelado" onclick="filtrarSolicitudes('cancelado',this)">Cancelado</button>
+                    </div>
                 </div>
                 <div class="table-responsive">
                     <table style="width:100%;border-collapse:collapse;font-size:13px;">
@@ -354,13 +362,13 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
     </div>
 </div>
 
-<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/popper.js/1.14.7/umd/popper.min.js"></script>
-<script src="https://stackpath.bootstrapcdn.com/bootstrap/4.3.1/js/bootstrap.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/bootbox.js/5.3.2/bootbox.min.js"></script>
+<script src="../../assets/js/jquery-3.6.0.min.js"></script>
+<script src="../../assets/js/popper.min.js"></script>
+<script src="../../assets/js/bootstrap.min.js"></script>
+<script src="../../assets/js/bootbox.min.js"></script>
 <script src="../../assets/js/sidebar.js"></script>
 <script src="../../controller/signin/script_login.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js"></script>
+<script src="../../assets/js/toastr.min.js"></script>
 <script>
     window.ROL_ACTUAL = '<?= htmlspecialchars($rol, ENT_QUOTES, 'UTF-8') ?>';
 </script>

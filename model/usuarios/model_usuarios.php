@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 date_default_timezone_set("America/Mexico_City");
 
 if (file_exists('./model/db_connection.php')) {
@@ -13,7 +13,17 @@ class usuarios
 {
     private function sendActivationEmail($correo, $nombreCompleto, $token) {
         require_once __DIR__ . '/../../services/auth_mailer.php';
-        $base = getenv('APP_BASE_URL') ?: 'http://localhost:8085';
+        $base = $_ENV['APP_BASE_URL'] ?? getenv('APP_BASE_URL');
+        if (!$base) {
+            $envFile = __DIR__ . '/../../.env';
+            if (file_exists($envFile)) {
+                foreach (file($envFile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) {
+                    if (strpos(trim($line), '#') === 0) continue;
+                    [$key, $val] = array_pad(explode('=', $line, 2), 2, '');
+                    if (trim($key) === 'APP_BASE_URL') { $base = trim($val); break; }
+                }
+            }
+        }
         $url = rtrim($base, '/') . '/controller/signin/controller_login.php?action=4&token=' . urlencode($token);
         $subject = 'Activa tu cuenta - Sistema INAOE';
         $html = '<p>Hola ' . htmlspecialchars($nombreCompleto, ENT_QUOTES, 'UTF-8') . ',</p>'
@@ -39,7 +49,7 @@ class usuarios
                             FROM usuarios u
                             INNER JOIN roles r ON u.id_rol = r.id_rol
                             LEFT JOIN programas_academicos p ON u.id_programa = p.id_programa
-                            WHERE u.activo = true
+                            WHERE u.activo = true AND r.nombre = 'alumno'
                             ORDER BY u.id_usuario");
         $data = [];
         while ($row = pg_fetch_assoc($res)) {
@@ -140,7 +150,7 @@ class usuarios
         }
     }
 
-    /* ---- Eliminar usuario (soft delete) ---- */
+    /* ---- Eliminar usuario (hard delete) ---- */
     public function deleteUser($id_usuario)
     {
         $con = new DBconnection();
@@ -148,9 +158,34 @@ class usuarios
         $id = intval($id_usuario);
 
         try {
-            $r = $con->queryParams("UPDATE usuarios SET activo = false, updated_at = NOW() WHERE id_usuario = $1", [$id]);
+            // Liberar espacios activos del alumno
+            $con->queryParams(
+                "UPDATE espacios SET estado_actual = 'disponible'
+                 WHERE id_espacio IN (
+                     SELECT id_espacio FROM asignaciones_espacios
+                     WHERE id_usuario = $1 AND estado_asignacion = 'aprobado' AND fecha_fin >= CURRENT_DATE
+                 )",
+                [$id]
+            );
+
+            // Desligar al usuario como aprobador/revisor en registros de otros alumnos
+            $con->queryParams(
+                "UPDATE asignaciones_espacios SET id_aprobado_por = NULL WHERE id_aprobado_por = $1",
+                [$id]
+            );
+            $con->queryParams(
+                "UPDATE solicitudes_espacios SET revisado_por = NULL WHERE revisado_por = $1",
+                [$id]
+            );
+
+            // Eliminar sus asignaciones y solicitudes
+            $con->queryParams("DELETE FROM asignaciones_espacios WHERE id_usuario = $1", [$id]);
+            $con->queryParams("DELETE FROM solicitudes_espacios WHERE id_usuario = $1", [$id]);
+
+            // Eliminar el usuario completamente
+            $r = $con->queryParams("DELETE FROM usuarios WHERE id_usuario = $1", [$id]);
             $con->closeDB();
-            return $r
+            return (pg_affected_rows($r) > 0)
                 ? ['status' => 'success', 'message' => 'Usuario eliminado correctamente.']
                 : ['status' => 'error',   'message' => 'Error al eliminar usuario.'];
         } catch (Exception $e) {
@@ -194,9 +229,39 @@ class usuarios
         $prog = $id_programa ? intval($id_programa) : null;
         $tutor = $tutor_id ? intval($tutor_id) : null;
 
+        // Eliminar registros inactivos con el mismo correo o matrícula (restos de soft-delete antiguo)
+        $inactRes = $con->queryParams(
+            "SELECT id_usuario FROM usuarios
+             WHERE (LOWER(correo_institucional) = LOWER($1) OR matricula = $2) AND activo = false",
+            [$correo, $matricula]
+        );
+        while ($inactRow = pg_fetch_assoc($inactRes)) {
+            $oldId = intval($inactRow['id_usuario']);
+            $con->queryParams("UPDATE asignaciones_espacios SET id_aprobado_por = NULL WHERE id_aprobado_por = $1", [$oldId]);
+            $con->queryParams("UPDATE solicitudes_espacios SET revisado_por = NULL WHERE revisado_por = $1", [$oldId]);
+            $con->queryParams("DELETE FROM asignaciones_espacios WHERE id_usuario = $1", [$oldId]);
+            $con->queryParams("DELETE FROM solicitudes_espacios WHERE id_usuario = $1", [$oldId]);
+            $con->queryParams("DELETE FROM usuarios WHERE id_usuario = $1", [$oldId]);
+        }
+
+        // Verificar duplicados activos antes de insertar
+        $dupRes = $con->queryParams(
+            "SELECT correo_institucional, matricula FROM usuarios
+             WHERE (LOWER(correo_institucional) = LOWER($1) OR matricula = $2) AND activo = true
+             LIMIT 1",
+            [$correo, $matricula]
+        );
+        if ($dupRes && ($dupRow = pg_fetch_assoc($dupRes))) {
+            $con->closeDB();
+            if (strtolower($dupRow['correo_institucional']) === strtolower($correo)) {
+                return ['success' => false, 'message' => 'El correo institucional ya está registrado en el sistema.'];
+            }
+            return ['success' => false, 'message' => 'La matrícula ya está registrada en el sistema.'];
+        }
+
         $res = $con->queryParams(
-            "INSERT INTO usuarios (nombre_completo, correo_institucional, matricula, id_rol, id_programa, 
-                                   telefono, generacion, password_hash, nivel_academico, fecha_ingreso, 
+            "INSERT INTO usuarios (nombre_completo, correo_institucional, matricula, id_rol, id_programa,
+                                   telefono, generacion, password_hash, nivel_academico, fecha_ingreso,
                                    semestre_actual, tutor_id, activo, email_verificado_at, activation_token, activation_token_expires_at, fecha_registro)
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, true, NOW(), NULL, NULL, NOW()) RETURNING id_usuario",
             [$nombre, $correo, $matricula, intval($id_rol), $prog, $telefono, $generacion, $hash,

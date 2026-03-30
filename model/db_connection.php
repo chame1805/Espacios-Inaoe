@@ -7,7 +7,7 @@
             $port   = $_ENV['DB_PORT'] ?? '5432';
             $dbname = $_ENV['DB_NAME'] ?? 'areas_liberacion';
             $user   = $_ENV['DB_USER'] ?? 'postgres';
-            $pass   = $_ENV['DB_PASS'] ?? 'nueva_password';
+            $pass   = $_ENV['DB_PASS'] ?? 'secret';//nueva_password
 
             $this->conn = pg_connect(
                 "host=$host port=$port dbname=$dbname user=$user password=$pass"

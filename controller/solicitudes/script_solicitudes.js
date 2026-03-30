@@ -42,56 +42,77 @@ var estadoConfig = {
     con_observaciones:  { label: 'Con observaciones', bg: '#fff',     text: '#A57F2C', border: '#A57F2C' }
 };
 
+// ── Filtro activo ───────────────────────────────────────────────────────────
+var _filtroActivo = 'todos';
+
+function filtrarSolicitudes(filtro, btn) {
+    _filtroActivo = filtro;
+    $('.btn-filtro').removeClass('active');
+    $(btn).addClass('active');
+    renderSolicitudes(_datosSolicitudes);
+}
+
+var _datosSolicitudes = [];
+
+function renderSolicitudes(data) {
+    var filtrados = _filtroActivo === 'todos' ? data : data.filter(function(s) { return s.estado === _filtroActivo; });
+    var html = '';
+    if (!filtrados || filtrados.length === 0) {
+        html = '<tr><td colspan="9" class="text-center text-muted py-3">Sin solicitudes registradas</td></tr>';
+    }
+    $.each(filtrados, function (i, s) {
+        var tc  = tipoConfig[s.tipo_solicitud]  || { label: s.tipo_solicitud, bg: '#6c757d', text: '#fff' };
+        var ec  = estadoConfig[s.estado]        || { label: s.estado, bg: '#6c757d', text: '#fff', border: '#6c757d' };
+        var esp = s.nombre_espacio ? (s.codigo_espacio + ' – ' + String(s.nombre_espacio).toUpperCase()) : '—';
+        var fechaS = s.fecha_solicitud ? s.fecha_solicitud.substring(0, 10) : '—';
+        var acciones = '';
+        if (_ROL_ACTUAL !== 'alumno' && (s.estado === 'pendiente' || s.estado === 'en_revision')) {
+            acciones =
+                '<button class="btn btn-sm mr-1" style="background:#1a1a2e;color:#fff;" '
+                + 'onclick="cambiarEstado(' + s.id_solicitud + ',\'aprobado\')" title="Aprobar">'
+                + '<i class="fas fa-check"></i> Aprobar</button>'
+                + '<button class="btn btn-sm" style="background:#691C32;color:#fff;" '
+                + 'onclick="cambiarEstado(' + s.id_solicitud + ',\'cancelado\')" title="Cancelar">'
+                + '<i class="fas fa-times"></i> Cancelar</button>';
+        } else if (_ROL_ACTUAL !== 'alumno' && s.estado === 'aprobado') {
+            acciones =
+                '<button class="btn btn-sm" style="background:#691C32;color:#fff;" '
+                + 'onclick="cambiarEstado(' + s.id_solicitud + ',\'cancelado\')" title="Cancelar aprobación">'
+                + '<i class="fas fa-times"></i> Cancelar</button>';
+        }
+        var tdBase  = 'style="padding:10px 16px;vertical-align:middle;"';
+        var tdCtr   = 'style="padding:10px 16px;vertical-align:middle;text-align:center;white-space:nowrap;"';
+        var tdNowrap= 'style="padding:10px 16px;vertical-align:middle;white-space:nowrap;"';
+        var rowBg   = (i % 2 === 0) ? '#fff' : '#fafafa';
+        html += '<tr style="border-bottom:1px solid #ececec;background:' + rowBg + ';">'
+            + '<td ' + tdNowrap + '><span style="background:' + tc.bg + ';color:' + tc.text + ';'
+            + 'padding:3px 9px;border-radius:4px;font-size:11px;font-weight:600;">' + tc.label + '</span></td>'
+            + '<td ' + tdBase + '>' + (s.solicitante || '—') + '</td>'
+            + '<td ' + tdBase + '>' + esp + '</td>'
+            + '<td ' + tdCtr + '>' + (s.fecha_inicio_solicitada ? s.fecha_inicio_solicitada.substring(0,10) : '—') + '</td>'
+            + '<td ' + tdCtr + '>' + (s.fecha_fin_solicitada ? s.fecha_fin_solicitada.substring(0,10) : '—') + '</td>'
+            + '<td ' + tdCtr + '>' + (s.horario || '—') + '</td>'
+            + '<td ' + tdBase + '><span style="background:' + ec.bg + ';color:' + ec.text + ';border:1px solid ' + ec.border + ';'
+            + 'padding:3px 9px;border-radius:4px;font-size:11px;font-weight:600;">' + ec.label + '</span></td>'
+            + '<td ' + tdCtr + '>' + fechaS + '</td>'
+            + '<td ' + tdCtr + '>' + acciones + '</td>'
+            + '</tr>';
+    });
+    $('#tbody-solicitudes').html(html);
+}
+
 // ── Carga tabla ────────────────────────────────────────────────────────────
 function loadSolicitudes() {
     $.ajax({
         url: _CTRL, type: 'POST', dataType: 'JSON',
         data: { action: 2 },
         success: function (data) {
-            var html = '';
-            if (!data || data.length === 0) {
-                html = '<tr><td colspan="9" class="text-center text-muted py-3">Sin solicitudes registradas</td></tr>';
-            }
-            $.each(data, function (i, s) {
-                var tc  = tipoConfig[s.tipo_solicitud]  || { label: s.tipo_solicitud, bg: '#6c757d', text: '#fff' };
-                var ec  = estadoConfig[s.estado]        || { label: s.estado, bg: '#6c757d', text: '#fff', border: '#6c757d' };
-                var esp = s.nombre_espacio ? (s.codigo_espacio + ' – ' + String(s.nombre_espacio).toUpperCase()) : '—';
-                var fechaS = s.fecha_solicitud ? s.fecha_solicitud.substring(0, 10) : '—';
-                var acciones = '';
-                if (_ROL_ACTUAL !== 'alumno' && (s.estado === 'pendiente' || s.estado === 'en_revision')) {
-                    acciones =
-                        '<button class="btn btn-sm mr-1" style="background:#1a1a2e;color:#fff;" '
-                        + 'onclick="cambiarEstado(' + s.id_solicitud + ',\'aprobado\')" title="Aprobar">'
-                        + '<i class="fas fa-check"></i> Aprobar</button>'
-                        + '<button class="btn btn-sm" style="background:#691C32;color:#fff;" '
-                        + 'onclick="cambiarEstado(' + s.id_solicitud + ',\'cancelado\')" title="Cancelar">'
-                        + '<i class="fas fa-times"></i> Cancelar</button>';
-                }
-                var tdBase  = 'style="padding:10px 16px;vertical-align:middle;"';
-                var tdCtr   = 'style="padding:10px 16px;vertical-align:middle;text-align:center;white-space:nowrap;"';
-                var tdNowrap= 'style="padding:10px 16px;vertical-align:middle;white-space:nowrap;"';
-                var rowBg   = (i % 2 === 0) ? '#fff' : '#fafafa';
-                html += '<tr style="border-bottom:1px solid #ececec;background:' + rowBg + ';">'
-                    + '<td ' + tdNowrap + '><span style="background:' + tc.bg + ';color:' + tc.text + ';'
-                    +     'padding:4px 12px;border-radius:4px;font-size:11px;font-weight:600;white-space:nowrap;">'
-                    +     tc.label + '</span></td>'
-                    + '<td ' + tdBase  + '>' + (s.solicitante || '—') + '</td>'
-                    + '<td ' + tdBase  + '>' + esp + '</td>'
-                    + '<td ' + tdCtr   + '>' + (s.fecha_inicio_solicitada || '—') + '</td>'
-                    + '<td ' + tdCtr   + '>' + (s.fecha_fin_solicitada    || '—') + '</td>'
-                    + '<td ' + tdCtr   + '>' + (s.horario && s.horario !== ' - ' ? s.horario : '—') + '</td>'
-                    + '<td ' + tdNowrap + '><span style="background:' + ec.bg + ';color:' + ec.text + ';'
-                    +     'border:1px solid ' + ec.border + ';'
-                    +     'padding:4px 12px;border-radius:20px;font-size:11px;font-weight:600;white-space:nowrap;">'
-                    +     ec.label + '</span></td>'
-                    + '<td ' + tdCtr   + '>' + fechaS + '</td>'
-                    + '<td ' + tdCtr   + '>' + acciones + '</td>'
-                    + '</tr>';
-            });
-            $('#tbody-solicitudes').html(html);
+            _datosSolicitudes = data || [];
+            renderSolicitudes(_datosSolicitudes);
         }
     });
 }
+
 
 // ── Mostrar / ocultar formularios ─────────────────────────────────────────
 function mostrarFormulario(tipo) {
@@ -229,7 +250,7 @@ function enviarSolicitud(tipo) {
                 loadSolicitudes();
                 limpiarForm(tipo);
             } else {
-                toastr.error('Error al enviar la solicitud.');
+                toastr.error(res.message || 'Error al enviar la solicitud.');
             }
         }
     });

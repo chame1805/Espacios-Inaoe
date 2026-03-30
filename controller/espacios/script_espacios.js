@@ -113,6 +113,9 @@ function renderTabla(data) {
         html += "<td>" + ((r.dias_restantes !== null && r.dias_restantes !== undefined) ? r.dias_restantes : "—") + "</td>";
         html += "<td>";
         html += "<button class='btn btn-sm btn-primary mr-1' onclick='editEspacio(" + r.id_espacio + ")'><i class='fas fa-edit'></i></button>";
+        if (estado === 'disponible') {
+            html += "<button class='btn btn-sm btn-success mr-1' onclick='abrirAsignarAlumno(" + r.id_espacio + ", \"" + (r.nombre_espacio || "").replace(/"/g, '') + "\")' title='Asignar alumno'><i class='fas fa-user-plus'></i></button>";
+        }
         html += "<button class='btn btn-sm btn-danger' onclick='deleteEspacio(" + r.id_espacio + ")'><i class='fas fa-trash'></i></button>";
         html += "</td>";
         html += "</tr>";
@@ -267,6 +270,80 @@ function deleteEspacio(idEspacio) {
         }
     });
 }
+
+// ── Asignar alumno a espacio ───────────────────────────────────────────────
+var _CTRL_ASIG = "../../controller/asignaciones/controller_asignaciones.php";
+
+function abrirAsignarAlumno(idEspacio, nombreEspacio) {
+    $("#asig-id-espacio").val(idEspacio);
+    $("#asig-nombre-espacio").val(nombreEspacio);
+    $("#asig-id-alumno").html('<option value="">Cargando...</option>');
+    $("#asig-fecha-inicio").val(new Date().toISOString().split("T")[0]);
+    $("#asig-fecha-fin").val("");
+    $("#asig-observaciones").val("");
+
+    $.ajax({
+        url: _CTRL_ASIG, type: "POST", dataType: "JSON",
+        data: { action: 5 },
+        success: function (data) {
+            var opts = '<option value="">Seleccionar alumno...</option>';
+            $.each(data, function (i, v) {
+                opts += '<option value="' + v.id_usuario + '">' + v.nombre_completo + ' (' + v.matricula + ')</option>';
+            });
+            $("#asig-id-alumno").html(opts);
+        },
+        error: function () {
+            $("#asig-id-alumno").html('<option value="">Error al cargar alumnos</option>');
+        }
+    });
+
+    $("#modalAsignarAlumno").modal("show");
+}
+
+$("#form-asignar-alumno").on("submit", function (e) {
+    e.preventDefault();
+    var idEspacio  = $("#asig-id-espacio").val();
+    var idAlumno   = $("#asig-id-alumno").val();
+    var fechaInicio = $("#asig-fecha-inicio").val();
+    var fechaFin    = $("#asig-fecha-fin").val();
+    var obs         = $("#asig-observaciones").val();
+
+    if (!idAlumno || !fechaInicio || !fechaFin) {
+        toastr.warning("Completa alumno, fecha inicio y fecha fin.");
+        return;
+    }
+
+    var $btn = $(this).find("button[type=submit]");
+    $btn.prop("disabled", true).text("Guardando...");
+
+    $.ajax({
+        url: _CTRL_ASIG, type: "POST", dataType: "JSON",
+        data: {
+            action:         3,
+            id_usuario:     idAlumno,
+            id_espacio:     idEspacio,
+            id_aprobado_por: window.ID_ADMIN || 0,
+            fecha_inicio:   fechaInicio,
+            fecha_fin:      fechaFin,
+            observaciones:  obs
+        },
+        success: function (res) {
+            if (res && res.success) {
+                toastr.success("Alumno asignado al espacio correctamente.");
+                $("#modalAsignarAlumno").modal("hide");
+                loadEspacios();
+            } else {
+                toastr.error((res && res.message) ? res.message : "No se pudo crear la asignación.");
+            }
+        },
+        error: function () {
+            toastr.error("Error al guardar la asignación.");
+        },
+        complete: function () {
+            $btn.prop("disabled", false).html('<i class="fas fa-user-check mr-1"></i>Asignar');
+        }
+    });
+});
 
 $("#btnLogout").click(function () {
     bootbox.confirm({

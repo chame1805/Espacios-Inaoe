@@ -7,7 +7,7 @@ include_once 'core/Config.php';
 include_once 'core/Router.php';
 include_once 'core/Controller.php';
 session_start();
-if(isset($_SESSION['username']))
+if(isset($_SESSION['username']) && !isset($_GET['activation']))
 {
 	header("Location: view/home/home.php");
 	exit();
@@ -15,14 +15,14 @@ if(isset($_SESSION['username']))
 ?>
 <!DOCTYPE html>
 <html lang="en">
-<?php if(!isset($_SESSION['username'])): ?>
+<?php if(!isset($_SESSION['username']) || isset($_GET['activation'])): ?>
 <head>
 	<meta charset="UTF-8">
 	<title>Sistema de Administración de Espacios - INAOE</title>
 	<link rel="stylesheet" href="assets/css/bootstrap.min.css">
 	<link rel="stylesheet" href="assets/css/estilos.css">
 	<link rel="stylesheet" href="./assets/css/navLogin.css">
-	<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.1.1/css/all.min.css" integrity="sha512-KfkfwYDsLkIlwQp6LFnl8zNdLGxu9YAA1QvwINks4PhcElQSvqcyVLLD9aMhXd13uQjoXtEKNosOWaZqXgel0g==" crossorigin="anonymous" referrerpolicy="no-referrer" />
+	<link rel="stylesheet" href="assets/css/fontawesome.all.min.css" />
 </head>
 <body>
 
@@ -31,7 +31,7 @@ if(isset($_SESSION['username']))
             <div class="contNav">
                 <div class="contGob">
                     <a class="navbar-brand" href="https://www.gob.mx/"><img
-                        src="https://framework-gb.cdn.gob.mx/landing/img/logoheader.svg" width="110" height="35"
+                        src="assets/img/logoheader.svg" width="110" height="35"
                         alt="Página de inicio, Gobierno de México"></a>
                 </div>
                
@@ -220,12 +220,12 @@ if(isset($_SESSION['username']))
 <?php endif; ?>
 
 <!-- Scripts al final del body, jQuery UNA SOLA VEZ -->
-<script src="https://code.jquery.com/jquery-3.6.0.min.js" integrity="sha256-/xUj+3OJU5yExlq6GSYGSHk7tPXikynS7ogEvDej/m4=" crossorigin="anonymous"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/popper.js/1.14.7/umd/popper.min.js"></script>
-<script src="https://stackpath.bootstrapcdn.com/bootstrap/4.3.1/js/bootstrap.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/bootbox.js/5.3.2/bootbox.min.js"></script>
+<script src="assets/js/jquery-3.6.0.min.js"></script></script>
+<script src="assets/js/popper.min.js"></script>
+<script src="assets/js/bootstrap.min.js"></script>
+<script src="assets/js/bootbox.min.js"></script>
 <script src="controller/signin/script_login.js?v=<?= time() ?>"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.1.1/js/all.min.js" integrity="sha512-6PM0qYu5KExuNcKt5bURAoT6KCThUmHRewN3zUFNaoI6Di7XJPTMoT6K0nsagZKk2OB4L7E3q1uQKHNHd4stIQ==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script src="assets/js/fontawesome.all.min.js"></script></script>
 
 <script>
 	$(document).ready(function() {

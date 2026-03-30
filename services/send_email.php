@@ -63,7 +63,7 @@ $stages = $emailModel->getProcessEmails($fk_process_catalog);
 
 $asunto       = "Registro en el Proceso de Liberación – Sistema de No Adeudo Académico";
 $currentTime  = date("Y-m-d H:i:s");
-$enlaceSistema = getenv('APP_URL') ?: 'http://localhost/';
+$enlaceSistema = getenv('APP_URL') ?: 'http://52.14.176.208/Inaoe_establecimientos';
 
 $responses = [];
 

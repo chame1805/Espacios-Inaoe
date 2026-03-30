@@ -44,6 +44,7 @@ class espacios {
              LEFT JOIN LATERAL (
                 SELECT * FROM asignaciones_espacios aa
                 WHERE aa.id_espacio = e.id_espacio
+                  AND aa.estado_asignacion NOT IN ('cancelado', 'completado')
                 ORDER BY aa.created_at DESC
                 LIMIT 1
              ) a ON true
@@ -181,9 +182,24 @@ class espacios {
     public function deleteEspacio($id) {
         $con = new DBconnection();
         $con->openDB();
+        $id = intval($id);
+
+        // Cancelar asignaciones activas del espacio
+        $con->queryParams(
+            "UPDATE asignaciones_espacios SET estado_asignacion = 'cancelado'
+             WHERE id_espacio = $1 AND estado_asignacion = 'aprobado'",
+            [$id]
+        );
+        // Cancelar solicitudes pendientes del espacio
+        $con->queryParams(
+            "UPDATE solicitudes_espacios SET estado = 'cancelado'
+             WHERE id_espacio_solicitado = $1 AND estado IN ('pendiente','en_revision')",
+            [$id]
+        );
+
         $res = $con->queryParams(
             "UPDATE espacios SET activo = false WHERE id_espacio = $1",
-            [intval($id)]
+            [$id]
         );
         $ok = (pg_affected_rows($res) > 0);
         $con->closeDB();

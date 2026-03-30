@@ -20,11 +20,9 @@ $corto      = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Mi Cuenta - INAOE</title>
-    <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.3.1/css/bootstrap.min.css">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.1.1/css/all.min.css"
-          integrity="sha512-KfkfwYDsLkIlwQp6LFnl8zNdLGxu9YAA1QvwINks4PhcElQSvqcyVLLD9aMhXd13uQjoXtEKNosOWaZqXgel0g=="
-          crossorigin="anonymous" referrerpolicy="no-referrer">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.css">
+    <link rel="stylesheet" href="../../assets/css/bootstrap.min.css">
+    <link rel="stylesheet" href="../../assets/css/fontawesome.all.min.css">
+    <link rel="stylesheet" href="../../assets/css/toastr.min.css">
     <link rel="stylesheet" href="../../assets/css/estilos.css">
     <link rel="stylesheet" href="../../assets/css/sidebar.css">
     <link rel="stylesheet" href="../../assets/css/navInaoe.css">
@@ -59,7 +57,7 @@ $corto      = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
         <div class="container-fluid p-0">
             <nav class="navbar" style="background-color:#691C32;padding:7px 24px;">
                 <a href="https://www.gob.mx/">
-                    <img src="https://framework-gb.cdn.gob.mx/landing/img/logoheader.svg" height="28" alt="Gobierno de M&eacute;xico">
+                    <img src="../../assets/img/logoheader.svg" height="28" alt="Gobierno de M&eacute;xico">
                 </a>
                 <div class="d-flex align-items-center" style="gap:20px;">
                     <a href="https://www.gob.mx/tramites" style="color:#fff;font-size:13px;text-decoration:none;">Tr&aacute;mites</a>
@@ -379,11 +377,11 @@ $corto      = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
     </div>
 </div>
 
-<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/popper.js/1.14.7/umd/popper.min.js"></script>
-<script src="https://stackpath.bootstrapcdn.com/bootstrap/4.3.1/js/bootstrap.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/bootbox.js/5.3.2/bootbox.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js"></script>
+<script src="../../assets/js/jquery-3.6.0.min.js"></script>
+<script src="../../assets/js/popper.min.js"></script>
+<script src="../../assets/js/bootstrap.min.js"></script>
+<script src="../../assets/js/bootbox.min.js"></script>
+<script src="../../assets/js/toastr.min.js"></script>
 <script src="../../assets/js/sidebar.js"></script>
 <script src="../../controller/signin/script_login.js"></script>
 <script src="../../controller/usuarios/script_usuarios.js"></script>

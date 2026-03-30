@@ -18,9 +18,9 @@ $rol    = $_SESSION['rol']  ?? '';
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Espacios - INAOE</title>
-    <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.3.1/css/bootstrap.min.css">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.1.1/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.css">
+    <link rel="stylesheet" href="../../assets/css/bootstrap.min.css">
+    <link rel="stylesheet" href="../../assets/css/fontawesome.all.min.css">
+    <link rel="stylesheet" href="../../assets/css/toastr.min.css">
     <link rel="stylesheet" href="../../assets/css/estilos.css">
     <link rel="stylesheet" href="../../assets/css/sidebar.css">
     <link rel="stylesheet" href="../../assets/css/navInaoe.css">
@@ -40,7 +40,7 @@ $rol    = $_SESSION['rol']  ?? '';
 
         <div class="container-fluid p-0">
             <nav class="navbar" style="background-color:#691C32;padding:7px 24px;">
-                <a href="https://www.gob.mx/"><img src="https://framework-gb.cdn.gob.mx/landing/img/logoheader.svg" height="28" alt="Gobierno de México"></a>
+                <a href="https://www.gob.mx/"><img src="../../assets/img/logoheader.svg" height="28" alt="Gobierno de México"></a>
                 <div class="d-flex align-items-center" style="gap:20px;">
                     <a href="https://www.gob.mx/tramites"  style="color:#fff;font-size:13px;text-decoration:none;">Trámites</a>
                     <a href="https://www.gob.mx/gobierno"  style="color:#fff;font-size:13px;text-decoration:none;">Gobierno</a>
@@ -134,12 +134,58 @@ $rol    = $_SESSION['rol']  ?? '';
 
 <script>
 window.ID_OFICINA_PARAM = "<?= isset($_GET['id_oficina']) ? intval($_GET['id_oficina']) : 0 ?>";
+window.ID_ADMIN         = "<?= isset($_SESSION['id_usuario']) ? intval($_SESSION['id_usuario']) : 0 ?>";
 </script>
-<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/popper.js/1.14.7/umd/popper.min.js"></script>
-<script src="https://stackpath.bootstrapcdn.com/bootstrap/4.3.1/js/bootstrap.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/bootbox.js/5.3.2/bootbox.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js"></script>
+<!-- MODAL ASIGNAR ALUMNO A ESPACIO -->
+<div class="modal fade" id="modalAsignarAlumno" tabindex="-1" role="dialog">
+    <div class="modal-dialog modal-dialog-centered" role="document">
+        <div class="modal-content">
+            <div class="modal-header" style="background:#691C32;color:#fff;">
+                <h5 class="modal-title">Asignar Alumno a Espacio</h5>
+                <button type="button" class="close text-white" data-dismiss="modal"><span>&times;</span></button>
+            </div>
+            <form id="form-asignar-alumno">
+                <div class="modal-body">
+                    <input type="hidden" id="asig-id-espacio">
+                    <div class="form-group">
+                        <label>Espacio</label>
+                        <input type="text" class="form-control" id="asig-nombre-espacio" readonly>
+                    </div>
+                    <div class="form-group">
+                        <label>Alumno <span class="text-danger">*</span></label>
+                        <select class="form-control" id="asig-id-alumno" required>
+                            <option value="">Seleccionar alumno...</option>
+                        </select>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 form-group">
+                            <label>Fecha inicio <span class="text-danger">*</span></label>
+                            <input type="date" class="form-control" id="asig-fecha-inicio" required>
+                        </div>
+                        <div class="col-md-6 form-group">
+                            <label>Fecha fin <span class="text-danger">*</span></label>
+                            <input type="date" class="form-control" id="asig-fecha-fin" required>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Observaciones</label>
+                        <textarea class="form-control" id="asig-observaciones" rows="2"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btnCancel" data-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-success"><i class="fas fa-user-check mr-1"></i>Asignar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script src="../../assets/js/jquery-3.6.0.min.js"></script>
+<script src="../../assets/js/popper.min.js"></script>
+<script src="../../assets/js/bootstrap.min.js"></script>
+<script src="../../assets/js/bootbox.min.js"></script>
+<script src="../../assets/js/toastr.min.js"></script>
 <script src="../../assets/js/sidebar.js"></script>
 <script src="../../controller/espacios/script_espacios.js?v=<?= time() ?>"></script>
 </body>

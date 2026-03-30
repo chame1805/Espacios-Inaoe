@@ -99,6 +99,23 @@ class solicitudes {
                                    $hora_inicio, $hora_fin, $motivo, $notas) {
         $con = new DBconnection();
         $con->openDB();
+
+        // Bloquear nueva solicitud si el alumno ya tiene espacio asignado activo
+        if ($tipo === 'nueva_asignacion') {
+            $dupRes = $con->queryParams(
+                "SELECT a.id_asignacion FROM asignaciones_espacios a
+                 INNER JOIN espacios e ON a.id_espacio = e.id_espacio
+                 WHERE a.id_usuario = $1 AND a.estado_asignacion = 'aprobado'
+                   AND a.fecha_fin >= CURRENT_DATE AND e.activo = true
+                 LIMIT 1",
+                [intval($id_usuario)]
+            );
+            if ($dupRes && pg_fetch_assoc($dupRes)) {
+                $con->closeDB();
+                return ['success' => false, 'message' => 'Ya tienes un espacio asignado activo. No puedes solicitar otro.'];
+            }
+        }
+
 		if ($tipo === 'nueva_asignacion' || $tipo === 'renovacion') {
 			$fecha_fin = $this->calcularFechaFinPorNivel($con, $id_usuario, $fecha_inicio);
 		}
@@ -143,15 +160,16 @@ class solicitudes {
         $con = new DBconnection();
         $con->openDB();
 
-        // Obtener datos de la solicitud antes de actualizar
+        // Obtener datos de la solicitud antes de actualizar (incluyendo estado actual)
         $solRes = $con->queryParams(
             "SELECT tipo_solicitud, id_espacio_solicitado, id_asignacion_origen,
                     fecha_inicio_solicitada, fecha_fin_solicitada,
-                    hora_inicio_solicitada, hora_fin_solicitada, id_usuario
+                    hora_inicio_solicitada, hora_fin_solicitada, id_usuario, estado
              FROM   solicitudes_espacios WHERE id_solicitud = $1",
             [intval($id)]
         );
         $sol = pg_fetch_assoc($solRes);
+        $estadoAnterior = $sol['estado'] ?? '';
 
         // Actualizar estado de la solicitud
         $res = $con->queryParams(
@@ -223,8 +241,20 @@ class solicitudes {
                     }
                 }
             } elseif ($estado === 'rechazado' || $estado === 'cancelado') {
-                if ($tipo === 'nueva_asignacion' && $idEspacio) {
-                    // Revertir reservado → disponible
+                if ($estadoAnterior === 'aprobado' && $tipo === 'nueva_asignacion' && $idEspacio) {
+                    // La solicitud ya había sido aprobada: cancelar la asignación generada y liberar espacio
+                    $con->queryParams(
+                        "UPDATE asignaciones_espacios
+                         SET estado_asignacion = 'cancelado', updated_at = NOW()
+                         WHERE id_usuario = $1 AND id_espacio = $2 AND estado_asignacion = 'aprobado'",
+                        [$idUsuario, $idEspacio]
+                    );
+                    $con->queryParams(
+                        "UPDATE espacios SET estado_actual = 'disponible' WHERE id_espacio = $1",
+                        [$idEspacio]
+                    );
+                } elseif ($tipo === 'nueva_asignacion' && $idEspacio) {
+                    // Solicitud pendiente: solo revertir reservado → disponible
                     $con->queryParams(
                         "UPDATE espacios SET estado_actual = 'disponible' WHERE id_espacio = $1",
                         [$idEspacio]

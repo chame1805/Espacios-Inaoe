@@ -21,10 +21,24 @@ error_reporting(E_ALL);
 		public function activateAccount(){
 			$this->login = new login();
 			$result = $this->login->activateAccount($_GET['token'] ?? '');
+
+			$base = $_ENV['APP_BASE_URL'] ?? getenv('APP_BASE_URL') ?? '';
+			if (!$base) {
+				$envFile = __DIR__ . '/../../.env';
+				if (file_exists($envFile)) {
+					foreach (file($envFile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) {
+						if (strpos(trim($line), '#') === 0) continue;
+						[$key, $val] = array_pad(explode('=', $line, 2), 2, '');
+						if (trim($key) === 'APP_BASE_URL') { $base = trim($val); break; }
+					}
+				}
+			}
+			$base = rtrim($base, '/');
+
 			if ($result['success']) {
-				header('Location: ../../index.php?activation=success');
+				header('Location: ' . $base . '/index.php?activation=success');
 			} else {
-				header('Location: ../../index.php?activation=error');
+				header('Location: ' . $base . '/index.php?activation=error');
 			}
 			exit;
 		}

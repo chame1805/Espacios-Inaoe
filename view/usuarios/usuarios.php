@@ -19,11 +19,9 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Usuarios - INAOE</title>
-    <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.3.1/css/bootstrap.min.css">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.1.1/css/all.min.css"
-          integrity="sha512-KfkfwYDsLkIlwQp6LFnl8zNdLGxu9YAA1QvwINks4PhcElQSvqcyVLLD9aMhXd13uQjoXtEKNosOWaZqXgel0g=="
-          crossorigin="anonymous" referrerpolicy="no-referrer">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.css">
+    <link rel="stylesheet" href="../../assets/css/bootstrap.min.css">
+    <link rel="stylesheet" href="../../assets/css/fontawesome.all.min.css">
+    <link rel="stylesheet" href="../../assets/css/toastr.min.css">
     <link rel="stylesheet" href="../../assets/css/estilos.css">
     <link rel="stylesheet" href="../../assets/css/sidebar.css">
     <link rel="stylesheet" href="../../assets/css/navInaoe.css">
@@ -47,10 +45,10 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
         <div class="container-fluid p-0">
             <nav class="navbar" style="background-color:#691C32;padding:7px 24px;">
                 <a href="https://www.gob.mx/">
-                    <img src="https://framework-gb.cdn.gob.mx/landing/img/logoheader.svg" height="28" alt="Gobierno de M&eacute;xico">
+                    <img src="../../assets/img/logoheader.svg" height="28" alt="Gobierno de México">
                 </a>
                 <div class="d-flex align-items-center" style="gap:20px;">
-                    <a href="https://www.gob.mx/tramites" style="color:#fff;font-size:13px;text-decoration:none;">Tr&aacute;mites</a>
+                    <a href="https://www.gob.mx/tramites" style="color:#fff;font-size:13px;text-decoration:none;">Trámites</a>
                     <a href="https://www.gob.mx/gobierno" style="color:#fff;font-size:13px;text-decoration:none;">Gobierno</a>
                     <a href="https://www.gob.mx/busqueda" style="color:#fff;font-size:13px;text-decoration:none;"><i class="fas fa-search"></i></a>
                 </div>
@@ -69,9 +67,11 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
         <!-- CONTENIDO -->
         <div class="container mt-4">
             <div class="d-flex justify-content-between align-items-center mb-3">
-                <h5 style="color:#691C32;font-weight:700;"><i class="fas fa-users mr-2"></i>Gesti&oacute;n de Usuarios</h5>
+                <h5 style="color:#691C32;font-weight:700;"><i class="fas fa-users mr-2"></i>Gestión de Usuarios</h5>
                 <?php if ($rol === 'admin'): ?>
-                <button class="btn btn-outline-dark" onclick="newUser()"><i class="fas fa-plus mr-1"></i> Nuevo Usuario</button>
+                <div>
+                    <button class="btn btn-outline-success" onclick="openRegistroAlumno()"><i class="fas fa-user-graduate mr-1"></i> Registrar Alumno</button>
+                </div>
                 <?php endif; ?>
             </div>
 
@@ -87,7 +87,7 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
                                     <th class="text-center">ID</th>
                                     <th>Nombre</th>
                                     <th>Correo</th>
-                                    <th class="text-center">Matr&iacute;cula</th>
+                                    <th class="text-center">Matrícula</th>
                                     <th class="text-center">Rol</th>
                                     <th>Programa</th>
                                     <th class="text-center">Registro</th>
@@ -119,26 +119,48 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
                     <input type="hidden" id="formUserId">
                     <div class="row">
                         <div class="col-md-6 form-group">
-                            <label>Nombre completo *</label>
+                            <label>Nombre *</label>
                             <input type="text" class="form-control" id="formNombre" required>
                         </div>
+                        <div class="col-md-6 form-group">
+                            <label>Apellidos *</label>
+                            <input type="text" class="form-control" id="formApellidos" required>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 form-group">
+                            <label>Matrícula *</label>
+                            <input type="text" class="form-control" id="formMatricula" required>
+                        </div>
+                        <div class="col-md-6 form-group">
+                            <label>Grado en curso *</label>
+                            <select class="form-control" id="formGrado" required>
+                                <option value="">Seleccione...</option>
+                                <option value="maestria">Maestría</option>
+                                <option value="doctorado">Doctorado</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 form-group">
+                            <label>Programa *</label>
+                            <select class="form-control" id="sel-programa" required>
+                                <option value="">Seleccione...</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6 form-group">
+                            <label>Ingreso *</label>
+                            <input type="date" class="form-control" id="formIngreso" required>
+                        </div>
+                    </div>
+                    <div class="row">
                         <div class="col-md-6 form-group">
                             <label>Correo institucional *</label>
                             <input type="email" class="form-control" id="formCorreo" required>
                         </div>
-                    </div>
-                    <div class="row">
-                        <div class="col-md-4 form-group">
-                            <label>Matr&iacute;cula *</label>
-                            <input type="text" class="form-control" id="formMatricula" required>
-                        </div>
-                        <div class="col-md-4 form-group">
-                            <label>Tel&eacute;fono</label>
-                            <input type="text" class="form-control" id="formTelefono">
-                        </div>
-                        <div class="col-md-4 form-group">
-                            <label>Generaci&oacute;n</label>
-                            <input type="text" class="form-control" id="formGeneracion" placeholder="Ej. 2024">
+                        <div class="col-md-6 form-group">
+                            <label>Teléfono</label>
+                            <input type="tel" class="form-control" id="formTelefono" placeholder="10 dígitos">
                         </div>
                     </div>
                     <div class="row">
@@ -149,17 +171,15 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
                             </select>
                         </div>
                         <div class="col-md-6 form-group">
-                            <label>Programa acad&eacute;mico</label>
-                            <select class="form-control" id="sel-programa">
-                                <option value="">Sin programa</option>
-                            </select>
+                            <label>Generación</label>
+                            <input type="text" class="form-control" id="formGeneracion" placeholder="Ej. 2024">
                         </div>
                     </div>
                     <div class="row" id="passwordGroup">
-                        <div class="col-md-6 form-group">
-                            <label>Contrase&ntilde;a *</label>
+                        <div class="col-md-12 form-group">
+                            <label>Contraseña *</label>
                             <input type="password" class="form-control" id="formPassword">
-                            <small class="text-muted">M&iacute;n. 8 caracteres, 1 may&uacute;scula, 1 min&uacute;scula, 1 n&uacute;mero</small>
+                            <small class="text-muted">Mín. 8 caracteres, 1 mayúscula, 1 minúscula, 1 número</small>
                         </div>
                     </div>
                 </div>
@@ -172,13 +192,90 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
     </div>
 </div>
 
-<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/popper.js/1.14.7/umd/popper.min.js"></script>
-<script src="https://stackpath.bootstrapcdn.com/bootstrap/4.3.1/js/bootstrap.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/bootbox.js/5.3.2/bootbox.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js"></script>
+<!-- MODAL REGISTRAR ALUMNO (flujo de registro público) -->
+<div class="modal fade" id="modalRegistroAlumnoAdmin" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered" role="document">
+        <div class="modal-content">
+            <div class="modal-header" style="background:#691C32;color:#fff;">
+                <h5 class="modal-title">Registrar Alumno</h5>
+                <button type="button" class="close text-white" data-dismiss="modal"><span>&times;</span></button>
+            </div>
+            <form id="form-registro-alumno-admin">
+                <div class="modal-body">
+                    <div class="row">
+                        <div class="col-md-6 form-group">
+                            <label>Nombre *</label>
+                            <input type="text" class="form-control" id="admin-reg-nombre" required>
+                        </div>
+                        <div class="col-md-6 form-group">
+                            <label>Apellidos *</label>
+                            <input type="text" class="form-control" id="admin-reg-apellidos" required>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 form-group">
+                            <label>Matrícula *</label>
+                            <input type="text" class="form-control" id="admin-reg-matricula" required>
+                        </div>
+                        <div class="col-md-6 form-group">
+                            <label>Grado en curso *</label>
+                            <select class="form-control" id="admin-reg-grado" required>
+                                <option value="">Seleccione...</option>
+                                <option value="maestria">Maestría</option>
+                                <option value="doctorado">Doctorado</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 form-group">
+                            <label>Programa *</label>
+                            <select class="form-control" id="admin-reg-programa" required>
+                                <option value="">Seleccione...</option>
+                                <option value="Maestría en Ciencias en la Especialidad de Astrofísica">Maestría en Ciencias en la Especialidad de Astrofísica</option>
+                                <option value="Doctorado en Ciencias en la Especialidad de Astrofísica">Doctorado en Ciencias en la Especialidad de Astrofísica</option>
+                                <option value="Maestría en Ciencias en la Especialidad de Electrónica">Maestría en Ciencias en la Especialidad de Electrónica</option>
+                                <option value="Doctorado en Ciencias en la Especialidad de Electrónica">Doctorado en Ciencias en la Especialidad de Electrónica</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6 form-group">
+                            <label>Ingreso *</label>
+                            <input type="date" class="form-control" id="admin-reg-ingreso" required>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 form-group">
+                            <label>Correo institucional *</label>
+                            <input type="email" class="form-control" id="admin-reg-correo" required>
+                        </div>
+                        <div class="col-md-6 form-group">
+                            <label>Teléfono</label>
+                            <input type="tel" class="form-control" id="admin-reg-telefono" placeholder="10 dígitos">
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-12 form-group">
+                            <label>Contraseña *</label>
+                            <input type="password" class="form-control" id="admin-reg-password" required>
+                            <small class="text-muted">Mín. 8 caracteres, 1 mayúscula, 1 minúscula, 1 número</small>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btnCancel" data-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-success"><i class="fas fa-user-plus mr-1"></i>Registrar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script src="../../assets/js/jquery-3.6.0.min.js"></script>
+<script src="../../assets/js/popper.min.js"></script>
+<script src="../../assets/js/bootstrap.min.js"></script>
+<script src="../../assets/js/bootbox.min.js"></script>
+<script src="../../assets/js/toastr.min.js"></script>
 <script src="../../assets/js/sidebar.js"></script>
 <script src="../../controller/signin/script_login.js"></script>
-<script src="../../controller/usuarios/script_usuarios.js"></script>
+<script src="../../controller/usuarios/script_usuarios.js?v=<?= time() ?>"></script>
 </body>
 </html>

@@ -59,6 +59,9 @@ $(document).ready(function() {
             return;
         }
 
+        var $btn = $(this).find("button[type=submit]");
+        $btn.prop("disabled", true).text("Registrando...");
+
         $.ajax({
             url: "controller/signin/controller_login.php",
             cache: false,
@@ -67,11 +70,9 @@ $(document).ready(function() {
             data: payload,
             success: function(response) {
                 if (response && response.success) {
-                    // Cerrar modal de registro
                     $("#modalRegistroAlumno").modal("hide");
                     $("#form-registro-alumno")[0].reset();
 
-                    // Mostrar mensaje de éxito
                     bootbox.alert({
                         closeButton: false,
                         title: 'Registro exitoso',
@@ -94,6 +95,9 @@ $(document).ready(function() {
                     message: 'No se pudo completar el registro en este momento.',
                     buttons: { ok: { label: 'ok', className: 'btn-success' } }
                 });
+            },
+            complete: function() {
+                $btn.prop("disabled", false).text("Registrar");
             }
         });
     });

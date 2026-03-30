@@ -198,9 +198,9 @@ $("#form-asignacion").submit(function (e) {
             if (res.success) {
                 $("#modalAsignacion").modal("hide");
                 loadAsignaciones();
-                toastr.success("Asignación registrada correctamente.");
+                toastr.info("Solicitud creada. Ve al apartado de Solicitudes para aprobarla.", "", { timeOut: 5000 });
             } else {
-                toastr.error("Error al guardar. Verifique los datos.");
+                toastr.error(res.message || "Error al guardar. Verifique los datos.");
             }
         }
     });

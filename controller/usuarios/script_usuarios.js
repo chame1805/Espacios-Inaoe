@@ -1,4 +1,4 @@
-﻿var loader = $(".loader");
+var loader = $(".loader");
 
 $(function () {
     $(".loader").fadeOut("slow");
@@ -6,12 +6,11 @@ $(function () {
     listUser();
 });
 
-/* ---- Password validation rules ---- */
 function validatePasswordRules(password) {
     return /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/.test(password);
 }
 
-/* ===== LISTADO DE USUARIOS ===== */
+/* ===== LISTADO ===== */
 function listUser() {
     $.ajax({
         url: "../../controller/usuarios/controller_usuarios.php",
@@ -39,11 +38,7 @@ function listUser() {
                     + "</td></tr>";
             });
             $("#pf").text(count);
-            if (count > 0) {
-                $("#table-users").html(table);
-            } else {
-                $("#table-users").html("<tr><td colspan='8' class='text-center text-muted'>No hay usuarios registrados</td></tr>");
-            }
+            $("#table-users").html(count > 0 ? table : "<tr><td colspan='8' class='text-center text-muted'>No hay usuarios registrados</td></tr>");
         }
     });
 }
@@ -66,16 +61,22 @@ function capitalise(s) {
 function newUser() {
     loadRoles("#sel-rol");
     loadProgramas("#sel-programa");
-    $("#formUserId").val("");
-    $("#formNombre").val("");
-    $("#formCorreo").val("");
-    $("#formMatricula").val("");
-    $("#formTelefono").val("");
-    $("#formGeneracion").val("");
-    $("#formPassword").val("");
-    $("#passwordGroup").show();
-    $("#modalUsuarioLabel").text("Nuevo Usuario");
-    $("#modalUsuario").modal("show");
+
+    setTimeout(function () {
+        $("#formUserId").val("");
+        $("#formNombre").val("");
+        $("#formApellidos").val("");
+        $("#formCorreo").val("");
+        $("#formMatricula").val("");
+        $("#formTelefono").val("");
+        $("#formGeneracion").val("");
+        $("#formGrado").val("");
+        $("#formIngreso").val("");
+        $("#formPassword").val("");
+        $("#passwordGroup").show();
+        $("#modalUsuarioLabel").text("Nuevo Usuario");
+        $("#modalUsuario").modal("show");
+    }, 400);
 }
 
 /* ===== EDITAR USUARIO ===== */
@@ -91,16 +92,23 @@ function editUser(id) {
         success: function (r) {
             if (r.status === 200 && r.data) {
                 var d = r.data;
+                var partes    = (d.nombre_completo || "").split(" ");
+                var nombre    = partes[0] || "";
+                var apellidos = partes.slice(1).join(" ") || "";
+
                 $("#formUserId").val(d.id_usuario);
-                $("#formNombre").val(d.nombre_completo);
+                $("#formNombre").val(nombre);
+                $("#formApellidos").val(apellidos);
                 $("#formCorreo").val(d.correo_institucional);
                 $("#formMatricula").val(d.matricula);
                 $("#formTelefono").val(d.telefono);
                 $("#formGeneracion").val(d.generacion);
+                $("#formGrado").val(d.nivel_academico || "");
+                $("#formIngreso").val(d.fecha_ingreso || "");
                 setTimeout(function () {
                     $("#sel-rol").val(d.id_rol);
                     $("#sel-programa").val(d.id_programa || "");
-                }, 300);
+                }, 400);
                 $("#passwordGroup").hide();
                 $("#modalUsuarioLabel").text("Editar Usuario");
                 $("#modalUsuario").modal("show");
@@ -112,28 +120,43 @@ function editUser(id) {
 /* ===== GUARDAR / ACTUALIZAR ===== */
 $("#formUsuario").on("submit", function (e) {
     e.preventDefault();
-    var id = $("#formUserId").val();
-    var nombre    = $("#formNombre").val().trim();
-    var correo    = $("#formCorreo").val().trim();
-    var matricula = $("#formMatricula").val().trim();
-    var telefono  = $("#formTelefono").val().trim();
-    var generacion= $("#formGeneracion").val().trim();
-    var id_rol    = $("#sel-rol").val();
-    var id_programa = $("#sel-programa").val();
 
-    if (!nombre || !correo || !matricula || !id_rol) {
-        toastr.warning("Completa los campos obligatorios.");
+    var id             = $("#formUserId").val();
+    var nombre         = $("#formNombre").val().trim();
+    var apellidos      = $("#formApellidos").val().trim();
+    var nombreCompleto = nombre + " " + apellidos;
+    var correo         = $("#formCorreo").val().trim();
+    var matricula      = $("#formMatricula").val().trim();
+    var telefono       = $("#formTelefono").val().trim();
+    var generacion     = $("#formGeneracion").val().trim();
+    var id_rol         = $("#sel-rol").val();
+    var id_programa    = $("#sel-programa").val();
+    var grado          = $("#formGrado").val();
+    var ingreso        = $("#formIngreso").val();
+
+    if (!nombre || !apellidos || !correo || !matricula || !id_rol || !grado || !ingreso) {
+        toastr.warning("Completa todos los campos obligatorios.");
         return;
     }
 
     if (id) {
-        // Update
         $.ajax({
             url: "../../controller/usuarios/controller_usuarios.php",
             type: "POST",
             dataType: "JSON",
-            data: { action: 12, id_usuario: id, nombre: nombre, correo: correo, matricula: matricula,
-                    id_rol: id_rol, id_programa: id_programa, telefono: telefono, generacion: generacion },
+            data: {
+                action: 12,
+                id_usuario: id,
+                nombre: nombreCompleto,
+                correo: correo,
+                matricula: matricula,
+                id_rol: id_rol,
+                id_programa: id_programa,
+                telefono: telefono,
+                generacion: generacion,
+                nivel_academico: grado,
+                fecha_ingreso: ingreso
+            },
             success: function (r) {
                 if (r.status === 200) {
                     toastr.success("Usuario actualizado.");
@@ -145,26 +168,33 @@ $("#formUsuario").on("submit", function (e) {
             }
         });
     } else {
-        // Save new
         var password = $("#formPassword").val().trim();
         if (!password) { toastr.warning("Ingresa una contraseña."); return; }
         if (!validatePasswordRules(password)) {
-            toastr.warning("La contraseña debe tener min. 8 caracteres, 1 mayúscula, 1 minúscula y 1 número.");
+            toastr.warning("La contraseña debe tener mín. 8 caracteres, 1 mayúscula, 1 minúscula y 1 número.");
             return;
         }
         $.ajax({
             url: "../../controller/usuarios/controller_usuarios.php",
             type: "POST",
             dataType: "JSON",
-            data: { action: 10, nombre: nombre, correo: correo, matricula: matricula,
-                    id_rol: id_rol, id_programa: id_programa, telefono: telefono,
-                    generacion: generacion, password: password },
+            data: {
+                action: 10,
+                nombre: nombreCompleto,
+                correo: correo,
+                matricula: matricula,
+                id_rol: id_rol,
+                id_programa: id_programa,
+                telefono: telefono,
+                generacion: generacion,
+                password: password,
+                nivel_academico: grado,
+                fecha_ingreso: ingreso
+            },
             success: function (r) {
                 if (r && r.success) {
                     toastr.success(r.message || "Usuario creado.");
-                    if (r.warning) {
-                        toastr.warning(r.warning);
-                    }
+                    if (r.warning) toastr.warning(r.warning);
                     $("#modalUsuario").modal("hide");
                     listUser();
                 } else {
@@ -218,7 +248,7 @@ function changePasswordAdmin(id) {
         callback: function (pw) {
             if (pw === null) return;
             if (!validatePasswordRules(pw)) {
-                toastr.warning("Min. 8 caracteres, 1 mayúscula, 1 minúscula, 1 número.");
+                toastr.warning("Mín. 8 caracteres, 1 mayúscula, 1 minúscula, 1 número.");
                 return;
             }
             $.ajax({
@@ -238,7 +268,7 @@ function changePasswordAdmin(id) {
     });
 }
 
-/* ===== MI CUENTA: cargar datos ===== */
+/* ===== MI CUENTA ===== */
 function loadMiCuenta(id_usuario) {
     $.ajax({
         url: "../../controller/usuarios/controller_usuarios.php",
@@ -260,7 +290,6 @@ function loadMiCuenta(id_usuario) {
     });
 }
 
-/* ===== MI CUENTA: cambiar contraseña ===== */
 function saveMyPassword(id_usuario) {
     var cur  = $("#currentPassword").val();
     var np   = $("#newPassword").val();
@@ -268,10 +297,9 @@ function saveMyPassword(id_usuario) {
 
     if (np !== conf) { toastr.warning("Las contraseñas nuevas no coinciden."); return; }
     if (!validatePasswordRules(np)) {
-        toastr.warning("Min. 8 caracteres, 1 mayúscula, 1 minúscula, 1 número.");
+        toastr.warning("Mín. 8 caracteres, 1 mayúscula, 1 minúscula, 1 número.");
         return;
     }
-
     $.ajax({
         url: "../../controller/usuarios/controller_usuarios.php",
         type: "POST",
@@ -288,7 +316,66 @@ function saveMyPassword(id_usuario) {
     });
 }
 
-/* ===== Helpers para selects ===== */
+/* ===== REGISTRAR ALUMNO (flujo de registro público) ===== */
+function openRegistroAlumno() {
+    $("#form-registro-alumno-admin")[0].reset();
+    $("#modalRegistroAlumnoAdmin").modal("show");
+}
+
+$("#form-registro-alumno-admin").on("submit", function (e) {
+    e.preventDefault();
+
+    var payload = {
+        action: 3,
+        nombre:        $("#admin-reg-nombre").val().trim(),
+        apellidos:     $("#admin-reg-apellidos").val().trim(),
+        matricula:     $("#admin-reg-matricula").val().trim(),
+        grado_en_curso:$("#admin-reg-grado").val().trim(),
+        programa:      $("#admin-reg-programa").val().trim(),
+        ingreso:       $("#admin-reg-ingreso").val().trim(),
+        correo:        $("#admin-reg-correo").val().trim().toLowerCase(),
+        telefono:      $("#admin-reg-telefono").val().trim(),
+        password:      $("#admin-reg-password").val()
+    };
+
+    if (!payload.nombre || !payload.apellidos || !payload.matricula || !payload.grado_en_curso ||
+        !payload.programa || !payload.ingreso || !payload.correo || !payload.password) {
+        toastr.warning("Completa todos los campos obligatorios.");
+        return;
+    }
+
+    if (!validatePasswordRules(payload.password)) {
+        toastr.warning("La contraseña debe tener mín. 8 caracteres, 1 mayúscula, 1 minúscula y 1 número.");
+        return;
+    }
+
+    var $btn = $("#form-registro-alumno-admin button[type=submit]");
+    $btn.prop("disabled", true).text("Registrando...");
+
+    $.ajax({
+        url: "../../controller/signin/controller_login.php",
+        type: "POST",
+        dataType: "JSON",
+        data: payload,
+        success: function (r) {
+            if (r && r.success) {
+                toastr.success(r.message || "Alumno registrado. Se envió correo de activación.");
+                $("#modalRegistroAlumnoAdmin").modal("hide");
+                listUser();
+            } else {
+                toastr.error((r && r.message) ? r.message : "Error al registrar alumno.");
+            }
+        },
+        error: function () {
+            toastr.error("No se pudo completar el registro.");
+        },
+        complete: function () {
+            $btn.prop("disabled", false).html('<i class="fas fa-user-plus mr-1"></i>Registrar');
+        }
+    });
+});
+
+/* ===== HELPERS SELECTS ===== */
 function loadRoles(sel) {
     $.ajax({
         url: "../../controller/usuarios/controller_usuarios.php",
@@ -312,7 +399,7 @@ function loadProgramas(sel) {
         dataType: "JSON",
         data: { action: 9 },
         success: function (r) {
-            var opts = '<option value="">Sin programa</option>';
+            var opts = '<option value="">Seleccione...</option>';
             $.each(r, function (i, v) {
                 opts += '<option value="' + v.id_programa + '">' + v.nombre_programa + '</option>';
             });
