@@ -1,7 +1,11 @@
 
 
 #Impedir que se puedan ver los directorios
-
-
 Options -Indexes
+
+# Proteger archivos sensibles
+<FilesMatch "^\.env">
+    Order allow,deny
+    Deny from all
+</FilesMatch>
 

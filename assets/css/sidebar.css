@@ -50,7 +50,7 @@ html { height: 100%;}
 
 #page-content-wrapper {
     width: 100%;
-    padding-top: 70px;
+    padding-top: 0;
 }
 
 #wrapper.toggled #page-content-wrapper {
@@ -179,15 +179,15 @@ html { height: 100%;}
 /*-------------------------------*/
 
 .hamburger {
-  position: fixed;
-  top: 20px;  
+  position: relative;
+  flex-shrink: 0;
   z-index: 999;
-  display: block;
+  display: inline-block;
   width: 32px;
   height: 32px;
-  margin-left: 15px;
   background: transparent;
   border: none;
+  cursor: pointer;
 }
 .hamburger:hover,
 .hamburger:focus,
@@ -253,7 +253,7 @@ html { height: 100%;}
 .hamburger.is-open .hamb-top,
 .hamburger.is-open .hamb-middle,
 .hamburger.is-open .hamb-bottom {
-  background-color: #1a1a1a;
+  background-color: #fff;
 }
 .hamburger.is-open .hamb-top,
 .hamburger.is-open .hamb-bottom {

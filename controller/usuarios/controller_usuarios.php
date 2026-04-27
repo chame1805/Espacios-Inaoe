@@ -1,150 +1,128 @@
 <?php
+session_start();
 require_once '../../model/usuarios/model_usuarios.php';
 
 class usuariosController
 {
-	private $usuarios;
+    private $usuarios;
 
-	public function __construct()
-	{
-	}
-	public function listUser()
-	{
-		$this->usuarios = new usuarios();
+    public function __construct() {}
 
-		$data = $this->usuarios->listUser();
-		echo json_encode($data);
-	}
-	public function deleteUser()
-	{
-		$this->usuarios = new usuarios();
-
-		$data = $this->usuarios->deleteUser($_POST['identificador_usuario']);
-		echo json_encode($data);
-	}
-
-// desarrollado por BRYAM el 29/03/2024 esta funcion llama al la funcion getUserInfo y convierte el array en JSON
-public function getUserInfo()
-{
-    if (!isset($_POST["id_user"])) {
-        echo json_encode([
-            "status" => "error",
-            "message" => "Parámetro id_user no recibido."
-        ]);
-        return;
+    public function getMyInfo()
+    {
+        if (!isset($_SESSION['id_usuario'])) {
+            echo json_encode(["error" => "No autenticado"]);
+            return;
+        }
+        $this->usuarios = new usuarios();
+        echo json_encode($this->usuarios->getUserInfo($_SESSION['id_usuario']));
     }
 
-    $this->usuarios = new usuarios();
-    $dataUser = $this->usuarios->getUserInfo($_POST["id_user"]);
-    echo json_encode($dataUser);
-}
+    public function listUser()
+    {
+        $this->usuarios = new usuarios();
+        echo json_encode($this->usuarios->listUser());
+    }
 
+    public function getUserInfo()
+    {
+        if (!isset($_POST["id_usuario"])) {
+            echo json_encode(["status" => "error", "message" => "Parámetro no recibido."]);
+            return;
+        }
+        $this->usuarios = new usuarios();
+        echo json_encode($this->usuarios->getUserInfo($_POST["id_usuario"]));
+    }
 
-	public function getUserInfoById()
-	{
-		$this->usuarios = new usuarios();
-		$data = $this->usuarios->getUserInfoById($_POST['id_usuario']);
-		echo json_encode($data);
-	}
+    public function getUserInfoById()
+    {
+        $this->usuarios = new usuarios();
+        echo json_encode($this->usuarios->getUserInfoById($_POST['id_usuario']));
+    }
 
+    public function updatePassword()
+    {
+        $this->usuarios = new usuarios();
+        $ok = $this->usuarios->updatePassword($_POST["id_usuario"], $_POST["currentPassword"], $_POST["newPassword"]);
+        echo json_encode($ok ? ['success' => true] : ['success' => false, 'msg' => 'Contraseña actual incorrecta.']);
+    }
 
-	public function updatePassword()
-	{
-		$this->usuarios = new usuarios();
-		$updateResult = $this->usuarios->updatePassword($_POST["id_user"], $_POST["currentPassword"], $_POST["newPassword"]);
-		if ($updateResult) {
-			echo json_encode(array('success' => true));
-		} else {
-			echo json_encode(array('error' => 'Error al actualizar la contraseña.'));
-		}
-	}
+    public function updatePasswordWithoutCheck()
+    {
+        $this->usuarios = new usuarios();
+        echo json_encode($this->usuarios->updatePasswordWithoutCheck($_POST['id_usuario'], $_POST['new_password']));
+    }
 
-	public function updatePasswordWithoutCheck()
-	{
-		$this->usuarios = new usuarios();
+    public function deleteUser()
+    {
+        $this->usuarios = new usuarios();
+        echo json_encode($this->usuarios->deleteUser($_POST['id_usuario']));
+    }
 
-		$data = $this->usuarios->updatePasswordWithoutCheck($_POST['id_usuario'], $_POST['new_passsword']);
-		echo json_encode($data);
-	}
+    public function listRoles()
+    {
+        $this->usuarios = new usuarios();
+        echo json_encode($this->usuarios->listRoles());
+    }
 
+    public function listProgramas()
+    {
+        $this->usuarios = new usuarios();
+        $nivel = $_POST['nivel'] ?? null;
+        echo json_encode($this->usuarios->listProgramas($nivel));
+    }
 
+    public function saveUser()
+    {
+        $this->usuarios = new usuarios();
+        $r = $this->usuarios->saveUser(
+            $_POST["nombre"], $_POST["correo"], $_POST["matricula"],
+            $_POST["id_rol"], $_POST["id_programa"] ?? null,
+            $_POST["telefono"] ?? '', $_POST["generacion"] ?? '',
+            $_POST["password"],
+            $_POST["nivel_academico"] ?? null,
+            $_POST["fecha_ingreso"] ?? null,
+            $_POST["semestre_actual"] ?? 1,
+            $_POST["tutor_id"] ?? null
+        );
+        echo json_encode($r);
+    }
 
-
-public function getAreas(){
-    		$this->usuarios= new usuarios();
-
-	      	$data = $this->usuarios->getAreas();
-	      	echo json_encode($data);
-		}
-
-		public function typeUsers(){
-    		$this->usuarios= new usuarios();
-
-	      	$data = $this->usuarios->typeUsers();
-	      	echo json_encode($data);
-		}
-
-		public function saveUser(){
-    		$this->usuarios= new usuarios();
-
-	      	$data = $this->usuarios->saveUser($_POST["name"], $_POST["surname"], $_POST["secondsurname"], $_POST["email"], $_POST["type_user"], $_POST["password"], $_POST["category"]);
-	      	echo ($data);
-		}
-		public function saveUserEdit(){
-    		$this->usuarios= new usuarios();
-			
-	      	$data = $this->usuarios->updateUserEdit($_POST["user_id"],$_POST["area"],$_POST["name"], $_POST["surname"], $_POST["secondsurname"], $_POST["email"], $_POST["type_user"], $_POST["category"]);
-	      	echo json_encode($data);
-		}
-
-		public function userArea(){
-    		$this->usuarios= new usuarios();
-
-	      	$data = $this->usuarios->userArea($_POST["id_user"], $_POST["area"]);
-	      	echo ($data);
-		}
-		public function changePassword(){
-    		$this->usuarios= new usuarios();
-
-	      	$data = $this->usuarios->changePassword($_POST["id_user"], $_POST["new_password"]);
-	      	echo json_encode($data);
-		}
-
-
+    public function updateUser()
+    {
+        $this->usuarios = new usuarios();
+        echo json_encode($this->usuarios->updateUser(
+            $_POST["id_usuario"], $_POST["nombre"], $_POST["correo"], $_POST["matricula"],
+            $_POST["id_rol"], $_POST["id_programa"] ?? null,
+            $_POST["telefono"] ?? '', $_POST["generacion"] ?? '',
+            $_POST["nivel_academico"] ?? null,
+            $_POST["fecha_ingreso"] ?? null,
+            $_POST["semestre_actual"] ?? 1,
+            $_POST["tutor_id"] ?? null
+        ));
+    }
 }
 
 $obj = new usuariosController();
 
-
+if (isset($_GET["action"])) {
+    if (intval($_GET["action"]) === 11) {
+        $obj->getMyInfo();
+        return;
+    }
+}
 
 if (isset($_POST["action"])) {
-	if ($_POST["action"] == 1) {
-		$obj->listUser();
-	}if ($_POST["action"] == 2) {
-    	$obj->getUserInfo();
-    }if ($_POST["action"] == 3) {
-        $obj->updatePassword();
+    switch (intval($_POST["action"])) {
+        case 1:  $obj->listUser();                break;
+        case 2:  $obj->getUserInfo();              break;
+        case 3:  $obj->updatePassword();           break;
+        case 5:  $obj->deleteUser();               break;
+        case 6:  $obj->getUserInfoById();           break;
+        case 7:  $obj->updatePasswordWithoutCheck(); break;
+        case 8:  $obj->listRoles();                break;
+        case 9:  $obj->listProgramas();            break;
+        case 10: $obj->saveUser();                 break;
+        case 12: $obj->updateUser();               break;
     }
-	if ($_POST["action"]==5){
-		$obj->deleteUser();
-   }
-	if ($_POST["action"] == 6) {
-		$obj->getUserInfoById();
-	}
-	if ($_POST["action"] == 7) {
-		$obj->updatePasswordWithoutCheck();
-	}
-	if ($_POST["action"]==8){
-	     	$obj->getAreas();
-	    }if ($_POST["action"]==9) {
-	    	$obj->typeUsers();
-	    }if ($_POST["action"]==10) {
-	    	$obj->saveUser();
-	    }if ($_POST["action"]==11) {
-	    	$obj->userArea();
-	    }if ($_POST["action"]==12) {
-	    	$obj->saveUserEdit();
-	    }if ($_POST["action"]==13) {
-	    	$obj->changePassword();
-	    }
 }

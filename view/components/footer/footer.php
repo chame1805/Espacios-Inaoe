@@ -3,7 +3,7 @@
         <div class="row">
 
             <div class="col-md-3 mb-3">
-                <img src="https://framework-gb.cdn.gob.mx/landing/img/logoheader.svg" alt="Gobierno de México" width="180">
+                <img src="../../../assets/img/logoheader.svg" alt="Gobierno de México" width="180">
             </div>
 
             <div class="col-md-3 mb-3">

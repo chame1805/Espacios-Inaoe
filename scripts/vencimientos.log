@@ -1,0 +1,50 @@
+[2026-04-07 09:48:54] Conexión a BD establecida.
+[2026-04-07 09:48:54] --- PASO 1: Avisos de vencimiento próximo ---
+[2026-04-07 09:48:58] Aviso enviado → angelchame6@gmail.com (asignación #3, vence en 0 días)
+[2026-04-07 09:48:58] --- PASO 2: Cerrar asignaciones vencidas ---
+[2026-04-07 09:48:58] --- RESUMEN ---
+[2026-04-07 09:48:58] Asignaciones cerradas : 0
+[2026-04-07 09:48:58] Avisos enviados       : 1
+[2026-04-07 09:48:58] Errores               : 0
+[2026-04-07 09:48:58] Proceso finalizado.
+[2026-04-11 07:00:01] Conexión a BD establecida.
+[2026-04-11 07:00:01] --- PASO 1: Avisos de vencimiento próximo ---
+[2026-04-11 07:00:01] --- PASO 2: Cerrar asignaciones vencidas ---
+[2026-04-11 07:00:01] --- RESUMEN ---
+[2026-04-11 07:00:01] Asignaciones cerradas : 0
+[2026-04-11 07:00:01] Avisos enviados       : 0
+[2026-04-11 07:00:01] Errores               : 0
+[2026-04-11 07:00:01] Proceso finalizado.
+[2026-04-14 07:01:13] Conexión a BD establecida.
+[2026-04-14 07:01:13] --- PASO 1: Avisos de vencimiento próximo ---
+[2026-04-14 07:01:13] --- PASO 2: Cerrar asignaciones vencidas ---
+[2026-04-14 07:01:13] --- RESUMEN ---
+[2026-04-14 07:01:13] Asignaciones cerradas : 0
+[2026-04-14 07:01:13] Avisos enviados       : 0
+[2026-04-14 07:01:13] Errores               : 0
+[2026-04-14 07:01:13] Proceso finalizado.
+[2026-04-17 07:00:41] Conexión a BD establecida.
+[2026-04-17 07:00:41] --- PASO 1: Avisos de vencimiento próximo ---
+[2026-04-17 07:00:41] ERROR PHPMailer: SMTP Error: Could not connect to SMTP host. Failed to connect to server
+[2026-04-17 07:00:41] ERROR al enviar aviso → devclaude7@gmail.com (asignación #9)
+[2026-04-17 07:00:41] ERROR PHPMailer: SMTP Error: Could not connect to SMTP host. Failed to connect to server
+[2026-04-17 07:00:41] ERROR al enviar aviso → angelchame18@gmail.com (asignación #11)
+[2026-04-17 07:00:41] --- PASO 2: Cerrar asignaciones vencidas ---
+[2026-04-17 07:00:41] --- RESUMEN ---
+[2026-04-17 07:00:41] Asignaciones cerradas : 0
+[2026-04-17 07:00:41] Avisos enviados       : 0
+[2026-04-17 07:00:41] Errores               : 2
+[2026-04-17 07:00:41] Proceso finalizado.
+PHP Warning:  pg_connect(): Unable to connect to PostgreSQL server: connection to server at "localhost" (::1), port 5432 failed: FATAL:  role "postgres" does not exist in /Users/angeldejesuschamevera/Documents/inaoe/Inaoe_establecimientos/model/db_connection.php on line 50
+
+Warning: pg_connect(): Unable to connect to PostgreSQL server: connection to server at "localhost" (::1), port 5432 failed: FATAL:  role "postgres" does not exist in /Users/angeldejesuschamevera/Documents/inaoe/Inaoe_establecimientos/model/db_connection.php on line 50
+No se pudo conectar a la base de datos PostgreSQL.PHP Warning:  pg_connect(): Unable to connect to PostgreSQL server: connection to server at "localhost" (::1), port 5432 failed: FATAL:  role "postgres" does not exist in /Users/angeldejesuschamevera/Documents/inaoe/Inaoe_establecimientos/model/db_connection.php on line 50
+
+Warning: pg_connect(): Unable to connect to PostgreSQL server: connection to server at "localhost" (::1), port 5432 failed: FATAL:  role "postgres" does not exist in /Users/angeldejesuschamevera/Documents/inaoe/Inaoe_establecimientos/model/db_connection.php on line 50
+No se pudo conectar a la base de datos PostgreSQL.PHP Warning:  pg_connect(): Unable to connect to PostgreSQL server: connection to server at "localhost" (::1), port 5432 failed: FATAL:  role "postgres" does not exist in /Users/angeldejesuschamevera/Documents/inaoe/Inaoe_establecimientos/model/db_connection.php on line 50
+
+Warning: pg_connect(): Unable to connect to PostgreSQL server: connection to server at "localhost" (::1), port 5432 failed: FATAL:  role "postgres" does not exist in /Users/angeldejesuschamevera/Documents/inaoe/Inaoe_establecimientos/model/db_connection.php on line 50
+No se pudo conectar a la base de datos PostgreSQL.PHP Warning:  pg_connect(): Unable to connect to PostgreSQL server: connection to server at "localhost" (::1), port 5432 failed: FATAL:  role "postgres" does not exist in /Users/angeldejesuschamevera/Documents/inaoe/Inaoe_establecimientos/model/db_connection.php on line 50
+
+Warning: pg_connect(): Unable to connect to PostgreSQL server: connection to server at "localhost" (::1), port 5432 failed: FATAL:  role "postgres" does not exist in /Users/angeldejesuschamevera/Documents/inaoe/Inaoe_establecimientos/model/db_connection.php on line 50
+No se pudo conectar a la base de datos PostgreSQL.
