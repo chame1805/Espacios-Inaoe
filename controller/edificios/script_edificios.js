@@ -99,6 +99,11 @@ function renderJerarquia() {
                 "onclick='openModalOficina(" + edificio.id_edificio + ")'>" +
                 "<i class='fas fa-plus mr-1'></i>Oficina</button>";
         html += "    <button class='btn btn-sm' " +
+                "style='background:rgba(255,255,255,.15);color:#fff;" +
+                "border:1px solid rgba(255,255,255,.4);font-size:11px;' " +
+                "onclick='editEdificio(" + edificio.id_edificio + ")'>" +
+                "<i class='fas fa-edit'></i></button>";
+        html += "    <button class='btn btn-sm' " +
                 "style='background:rgba(255,255,255,.2);color:#fff;border:none;' " +
                 "onclick='deleteEdificio(" + edificio.id_edificio + ",\"" +
                 String(edificio.nombre_edificio || '').replace(/"/g, '&quot;').replace(/'/g, "\\'") +
@@ -154,6 +159,9 @@ function renderJerarquia() {
             html += "  <a class='btn btn-sm' style='background:#1a1a2e;color:#fff;padding:3px 8px;' " +
                     "href='../espacios/espacios.php?id_oficina=" + ofi.id_oficina + "'>" +
                     "<i class='fas fa-door-open mr-1'></i>Espacios</a>";
+            html += "  <button class='btn btn-sm ml-1' style='background:#17a2b8;color:#fff;padding:3px 8px;' " +
+                    "onclick='editOficina(" + ofi.id_oficina + ")' title='Editar oficina'>" +
+                    "<i class='fas fa-edit'></i></button>";
             html += "  <button class='btn btn-sm ml-1' style='background:#691C32;color:#fff;padding:3px 8px;' " +
                     "onclick='deleteOficina(" + ofi.id_oficina + ",\"" +
                     String(ofi.codigo_oficina || '').replace(/"/g, '&quot;').replace(/'/g, "\\'") +
@@ -178,35 +186,58 @@ function renderJerarquia() {
 
 function openModalEdificio() {
     $("#form-edificio")[0].reset();
+    $("#ed-id-edit").val("");
+    $("#modalEdificioLabel").text("Nuevo Edificio");
+    $("#ed-pisos").val(1);
     $("#modalEdificio").modal("show");
 }
 
+function editEdificio(idEdificio) {
+    $.ajax({
+        url: _CTRL_EDI, type: "POST", dataType: "JSON",
+        data: { action: 2, id_edificio: idEdificio },
+        success: function (r) {
+            if (!r || !r.id_edificio) { toastr.error("No se encontró el edificio."); return; }
+            $("#ed-id-edit").val(r.id_edificio);
+            $("#ed-nombre").val(r.nombre_edificio || "");
+            $("#modalEdificioLabel").text("Editar Edificio");
+            $("#modalEdificio").modal("show");
+        },
+        error: function () { toastr.error("Error al cargar el edificio."); }
+    });
+}
+
 function saveEdificioSimple() {
+    var idEdit = $("#ed-id-edit").val();
     var nombre = $("#ed-nombre").val().trim();
     if (!nombre) { toastr.warning("Ingresa el nombre del edificio"); return; }
 
     var clave = "ED" + Date.now().toString().slice(-6);
 
+    var action = idEdit ? 4 : 3;
+    var payload = {
+        action:               action,
+        nombre_edificio:      nombre,
+        clave_edificio:       clave,
+        num_pisos:            1,
+        descripcion:          "",
+        ubicacion_referencia: ""
+    };
+    if (idEdit) payload.id_edificio = idEdit;
+
     $.ajax({
         url: _CTRL_EDI, type: "POST", dataType: "JSON",
-        data: {
-            action: 3,
-            nombre_edificio: nombre,
-            clave_edificio: clave,
-            num_pisos: 1,
-            descripcion: "",
-            ubicacion_referencia: ""
-        },
+        data: payload,
         success: function (res) {
             if (res.success) {
-                toastr.success(res.message || "Edificio creado correctamente");
+                toastr.success(res.message || (idEdit ? "Edificio actualizado" : "Edificio creado correctamente"));
                 $("#modalEdificio").modal("hide");
                 loadJerarquia();
             } else {
-                toastr.error(res.message || "No se pudo crear el edificio");
+                toastr.error(res.message || "No se pudo guardar el edificio");
             }
         },
-        error: function () { toastr.error("Error de conexión al crear edificio"); }
+        error: function () { toastr.error("Error de conexión al guardar edificio"); }
     });
 }
 
@@ -214,11 +245,39 @@ function saveEdificioSimple() {
 
 function openModalOficina(idEdificio) {
     $("#form-oficina")[0].reset();
+    $("#of-id-edit").val("");
     $("#of-id-edificio").val(idEdificio);
+    $("#of-piso").val(1);
+    $("#of-capacidad").val(1);
+    $("#of-proyector, #of-internet, #of-ac").prop("checked", false);
+    $("#modalOficinaLabel").text("Nueva Oficina");
     $("#modalOficina").modal("show");
 }
 
+function editOficina(idOficina) {
+    $.ajax({
+        url: _CTRL_OFI, type: "POST", dataType: "JSON",
+        data: { action: 2, id_oficina: idOficina },
+        success: function (r) {
+            if (!r || !r.id_oficina) { toastr.error("No se encontró la oficina."); return; }
+            $("#of-id-edit").val(r.id_oficina);
+            $("#of-id-edificio").val(r.id_edificio);
+            $("#of-numero").val(r.codigo_oficina || "");
+            $("#of-piso").val(r.piso             || 1);
+            $("#of-capacidad").val(r.capacidad   || 1);
+            $("#of-proyector").prop("checked", r.tiene_proyector === "t" || r.tiene_proyector === true);
+            $("#of-internet").prop("checked",  r.tiene_internet  === "t" || r.tiene_internet  === true);
+            $("#of-ac").prop("checked",        r.tiene_ac        === "t" || r.tiene_ac        === true);
+            $("#of-otros").val(r.equipamiento_otro || "");
+            $("#modalOficinaLabel").text("Editar Oficina — " + (r.codigo_oficina || ""));
+            $("#modalOficina").modal("show");
+        },
+        error: function () { toastr.error("Error al cargar la oficina."); }
+    });
+}
+
 function saveOficinaSimple() {
+    var idEdit     = $("#of-id-edit").val();
     var idEdificio = $("#of-id-edificio").val();
     var numero     = $("#of-numero").val().trim();
     var piso       = $("#of-piso").val();
@@ -229,33 +288,37 @@ function saveOficinaSimple() {
         return;
     }
 
+    var action  = idEdit ? 4 : 3;
+    var payload = {
+        action:            action,
+        id_edificio:       idEdificio,
+        codigo_oficina:    numero,
+        nombre_oficina:    "OFICINA " + numero,
+        piso:              piso,
+        capacidad:         capacidad,
+        descripcion:       "",
+        responsable:       "",
+        telefono_oficina:  "",
+        tiene_proyector:   $("#of-proyector").is(":checked"),
+        tiene_internet:    $("#of-internet").is(":checked"),
+        tiene_ac:          $("#of-ac").is(":checked"),
+        equipamiento_otro: $("#of-otros").val().trim()
+    };
+    if (idEdit) payload.id_oficina = idEdit;
+
     $.ajax({
         url: _CTRL_OFI, type: "POST", dataType: "JSON",
-        data: {
-            action: 3,
-            id_edificio:       idEdificio,
-            codigo_oficina:    numero,
-            nombre_oficina:    "OFICINA " + numero,
-            piso:              piso,
-            capacidad:         capacidad,
-            descripcion:       "",
-            responsable:       "",
-            telefono_oficina:  "",
-            tiene_proyector:   $("#of-proyector").is(":checked"),
-            tiene_internet:    $("#of-internet").is(":checked"),
-            tiene_ac:          $("#of-ac").is(":checked"),
-            equipamiento_otro: $("#of-otros").val().trim()
-        },
+        data: payload,
         success: function (res) {
             if (res.success) {
-                toastr.success("Oficina creada correctamente");
+                toastr.success(idEdit ? "Oficina actualizada" : "Oficina creada correctamente");
                 $("#modalOficina").modal("hide");
                 loadJerarquia();
             } else {
-                toastr.error(res.message || "No se pudo crear la oficina");
+                toastr.error(res.message || "No se pudo guardar la oficina");
             }
         },
-        error: function () { toastr.error("Error de conexión al crear oficina"); }
+        error: function () { toastr.error("Error de conexión al guardar oficina"); }
     });
 }
 
@@ -276,7 +339,7 @@ function deleteEdificio(idEdificio, nombreEdificio) {
                 data: { action: 5, id_edificio: idEdificio },
                 success: function (res) {
                     if (res.success) { toastr.success("Edificio eliminado"); loadJerarquia(); }
-                    else             { toastr.error("No se pudo eliminar el edificio"); }
+                    else             { toastr.error(res.message || "No se pudo eliminar el edificio"); }
                 },
                 error: function () { toastr.error("Error de conexión al eliminar edificio"); }
             });
@@ -299,13 +362,214 @@ function deleteOficina(idOficina, numero) {
                 data: { action: 5, id_oficina: idOficina },
                 success: function (res) {
                     if (res.success) { toastr.success("Oficina eliminada"); loadJerarquia(); }
-                    else             { toastr.error("No se pudo eliminar la oficina"); }
+                    else             { toastr.error(res.message || "No se pudo eliminar la oficina"); }
                 },
                 error: function () { toastr.error("Error de conexión al eliminar oficina"); }
             });
         }
     });
 }
+
+// ─── Tabs ─────────────────────────────────────────────────────────────────────
+
+function switchTab(tabId, btn) {
+    $('.tab-panel').removeClass('active');
+    $('.tab-btn').removeClass('active');
+    $('#' + tabId).addClass('active');
+    $(btn).addClass('active');
+    if (tabId === 'tab-reporte' && _datosReporte.length === 0) {
+        cargarReporteAlumnos();
+    }
+}
+
+// ─── Reporte de Alumnos ───────────────────────────────────────────────────────
+
+var _CTRL_REP_ALU = '../../controller/espacios/controller_espacios.php';
+var _datosReporte = [];
+
+function cargarReporteAlumnos() {
+    $('#tbody-reporte-alumnos').html(
+        '<tr><td colspan="14" class="text-center py-3"><i class="fas fa-spinner fa-spin mr-2"></i>Cargando...</td></tr>'
+    );
+    $.ajax({
+        url: _CTRL_REP_ALU, type: 'POST', dataType: 'JSON',
+        data: { action: 13 },
+        success: function (data) {
+            _datosReporte = data || [];
+            renderReporteAlumnos(_datosReporte);
+        },
+        error: function () { toastr.error('Error al cargar el reporte de alumnos.'); }
+    });
+}
+
+$('#rf-estatus, #rf-grado, #rf-estatus-est').on('change', function () {
+    renderReporteAlumnos(_datosReporte);
+});
+$('#rf-buscar').on('keyup', function () {
+    renderReporteAlumnos(_datosReporte);
+});
+
+function renderReporteAlumnos(data) {
+    var filtEst    = $('#rf-estatus').val();
+    var filtGrado  = $('#rf-grado').val().toLowerCase();
+    var filtEstEst = $('#rf-estatus-est').val();
+    var filtBuscar = $('#rf-buscar').val().toLowerCase().trim();
+
+    var filtrados = data.filter(function (r) {
+        if (filtEst    && r.estatus_asignacion !== filtEst) return false;
+        if (filtEstEst && r.estatus_estudiante !== filtEstEst) return false;
+        if (filtGrado) {
+            var g = (r.grado || '').toLowerCase();
+            if (filtGrado === 'maestria'  && g.indexOf('maestr') === -1) return false;
+            if (filtGrado === 'doctorado' && g.indexOf('doctor') === -1) return false;
+        }
+        if (filtBuscar) {
+            var h = ((r.nombre_completo || '') + ' ' + (r.matricula || '')).toLowerCase();
+            if (h.indexOf(filtBuscar) === -1) return false;
+        }
+        return true;
+    });
+
+    $('#rep-cnt').text(filtrados.length);
+
+    if (!filtrados.length) {
+        $('#tbody-reporte-alumnos').html(
+            '<tr><td colspan="14" class="text-center text-muted py-4">Sin registros</td></tr>'
+        );
+        return;
+    }
+
+    var html = '';
+    $.each(filtrados, function (i, r) {
+        var rowBg = i % 2 === 0 ? '#fff' : '#fafafa';
+
+        var estadoBadge = r.estatus_asignacion === 'Asignado'
+            ? '<span class="badge-asignado">Asignado</span>'
+            : '<span class="badge-noasignado">No asignado</span>';
+
+        var diasHtml = '—';
+        if (r.dias_restantes !== null && r.dias_restantes !== '') {
+            var d = parseInt(r.dias_restantes);
+            var cls = d < 0 ? 'dias-rojo' : d <= 30 ? 'dias-naranja' : 'dias-verde';
+            diasHtml = '<span class="' + cls + '">' + d + '</span>';
+        }
+
+        var p1 = r.periodo_ene_jul_2026 === 'Sí'
+            ? '<span class="periodo-si">Sí</span>' : '<span class="periodo-no">No</span>';
+        var p2 = r.periodo_ago_dic_2026 === 'Sí'
+            ? '<span class="periodo-si">Sí</span>' : '<span class="periodo-no">No</span>';
+
+        var gradoBadge = '';
+        if (r.grado) {
+            var g = r.grado.toLowerCase();
+            if (g.indexOf('maestr') !== -1)
+                gradoBadge = '<span class="badge" style="background:#003876;color:#fff;">Maestría</span>';
+            else if (g.indexOf('doctor') !== -1)
+                gradoBadge = '<span class="badge" style="background:#1a1a2e;color:#fff;">Doctorado</span>';
+            else gradoBadge = r.grado;
+        }
+
+        html += '<tr style="background:' + rowBg + ';border-bottom:1px solid #ececec;">'
+            + rTd(r.nombre_completo)
+            + rTd(estadoBadge)
+            + rTd(r.espacio_codigo || '—')
+            + rTd(r.matricula || '—')
+            + rTd(r.programa  || '—')
+            + rTd(gradoBadge  || '—')
+            + rTd(r.fecha_ingreso || '—')
+            + rTd(r.fecha_limite_prestamo    || '—')
+            + rTd(r.fecha_asignacion_espacio || '—')
+            + rTd(r.fecha_entrega_llave      || '—')
+            + rTd(diasHtml)
+            + rTd(p1)
+            + rTd(p2)
+            + rTd('<span class="editable-cell" title="Clic para editar" onclick="abrirEditAlumnoRep('
+                + r.id_usuario + ',\''
+                + escJs(r.nombre_completo) + '\',\''
+                + escJs(r.estatus_estudiante) + '\','
+                + (r.periodo_ene_jul_2026 === 'Sí' ? 1 : 0) + ','
+                + (r.periodo_ago_dic_2026 === 'Sí' ? 1 : 0) + ',\''
+                + escJs(r.fecha_entrega_llave || '') + '\','
+                + (r.id_asignacion || 0)
+                + ')">' + escHtml(r.estatus_estudiante || 'Activo') + ' <i class="fas fa-pencil-alt" style="font-size:10px;color:#aaa;"></i></span>')
+            + '</tr>';
+    });
+
+    $('#tbody-reporte-alumnos').html(html);
+}
+
+function rTd(content) {
+    return '<td style="padding:6px 10px;vertical-align:middle;">' + (content !== null && content !== undefined ? content : '—') + '</td>';
+}
+function escJs(s) { return String(s || '').replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/"/g,'\\"'); }
+function escHtml(s) {
+    return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function abrirEditAlumnoRep(idUsuario, nombre, estatusEst, p1, p2, fechaLlave, idAsig) {
+    $('#rep-edit-id-usuario').val(idUsuario);
+    $('#rep-edit-id-asignacion').val(idAsig);
+    $('#rep-edit-nombre-label').text(nombre);
+    $('#rep-edit-estatus-est').val(estatusEst || 'Activo');
+    $('#rep-edit-p1').prop('checked', p1 == 1);
+    $('#rep-edit-p2').prop('checked', p2 == 1);
+    $('#rep-edit-fecha-llave').val(fechaLlave || '');
+    $('#rep-edit-llave-group').toggle(idAsig > 0);
+    $('#modalEditAlumnoRep').modal('show');
+}
+
+$('#form-edit-alumno-rep').on('submit', function (e) {
+    e.preventDefault();
+    var idUsuario = $('#rep-edit-id-usuario').val();
+    var idAsig    = $('#rep-edit-id-asignacion').val();
+    var payload1  = {
+        action:              14,
+        id_usuario:          idUsuario,
+        estatus_estudiante:  $('#rep-edit-estatus-est').val(),
+        periodo_ene_jul_2026: $('#rep-edit-p1').is(':checked') ? 1 : 0,
+        periodo_ago_dic_2026: $('#rep-edit-p2').is(':checked') ? 1 : 0
+    };
+
+    var requests = [$.ajax({ url: _CTRL_REP_ALU, type: 'POST', dataType: 'JSON', data: payload1 })];
+
+    if (idAsig > 0) {
+        requests.push($.ajax({
+            url: _CTRL_REP_ALU, type: 'POST', dataType: 'JSON',
+            data: { action: 15, id_asignacion: idAsig, fecha_entrega_llave: $('#rep-edit-fecha-llave').val() }
+        }));
+    }
+
+    $.when.apply($, requests).done(function () {
+        toastr.success('Datos actualizados.');
+        $('#modalEditAlumnoRep').modal('hide');
+        _datosReporte = [];
+        cargarReporteAlumnos();
+    }).fail(function () {
+        toastr.error('Error al guardar.');
+    });
+});
+
+function exportarReporteCSV() {
+    var headers = ['Nombre','Estatus asignación','Espacio','Matrícula','Programa','Grado',
+        'Ingreso','F. Límite préstamo','F. Asignación','F. Entrega llave',
+        'Días restantes','Periodo Ene-Jul 2026','Periodo Ago-Dic 2026','Estatus estudiante'];
+    var rows = [headers.join(',')];
+    $.each(_datosReporte, function (_, r) {
+        rows.push([
+            repCsv(r.nombre_completo), repCsv(r.estatus_asignacion), repCsv(r.espacio_codigo),
+            repCsv(r.matricula), repCsv(r.programa), repCsv(r.grado), repCsv(r.fecha_ingreso),
+            repCsv(r.fecha_limite_prestamo), repCsv(r.fecha_asignacion_espacio),
+            repCsv(r.fecha_entrega_llave), repCsv(r.dias_restantes),
+            repCsv(r.periodo_ene_jul_2026), repCsv(r.periodo_ago_dic_2026), repCsv(r.estatus_estudiante)
+        ].join(','));
+    });
+    var blob = new Blob(['\uFEFF' + rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'reporte_alumnos_' + new Date().toISOString().slice(0,10) + '.csv';
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+}
+function repCsv(v) { return '"' + String(v === null || v === undefined ? '' : v).replace(/"/g,'""') + '"'; }
 
 // ─── logout ───────────────────────────────────────────────────────────────────
 

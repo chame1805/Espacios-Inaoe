@@ -115,12 +115,50 @@ $rol    = $_SESSION['rol']  ?? '';
                     <input type="hidden" id="id_edificio_fixed">
                     <input type="hidden" id="id_oficina_fixed">
                     <input type="hidden" id="esp-codigo">
-                    <input type="hidden" id="esp-estado-actual" value="disponible">
-                    <input type="hidden" id="esp-tipo" value="cubiculo">
 
                     <div class="form-group">
                         <label>Nombre del espacio <span class="text-danger">*</span></label>
                         <input type="text" class="form-control" id="esp-nombre" maxlength="100" required>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6 form-group">
+                            <label>Tipo <span class="text-danger">*</span></label>
+                            <select class="form-control" id="esp-tipo-sel">
+                                <option value="cubiculo">Cubículo</option>
+                                <option value="aula">Aula</option>
+                                <option value="laboratorio">Laboratorio</option>
+                                <option value="auditorio">Auditorio</option>
+                                <option value="sala_reuniones">Sala de Reuniones</option>
+                                <option value="biblioteca">Biblioteca</option>
+                                <option value="otro">Otro</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6 form-group">
+                            <label>Estado</label>
+                            <select class="form-control" id="esp-estado-sel">
+                                <option value="disponible">Disponible</option>
+                                <option value="ocupado">Ocupado</option>
+                                <option value="reservado">Reservado</option>
+                                <option value="mantenimiento">Mantenimiento</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6 form-group">
+                            <label>Piso</label>
+                            <input type="number" class="form-control" id="esp-piso-inp" min="1" value="1">
+                        </div>
+                        <div class="col-md-6 form-group">
+                            <label>Capacidad</label>
+                            <input type="number" class="form-control" id="esp-capacidad-inp" min="1" value="1">
+                        </div>
+                    </div>
+
+                    <div class="form-group mb-0">
+                        <label>Descripción</label>
+                        <textarea class="form-control" id="esp-descripcion-inp" rows="2" maxlength="300"></textarea>
                     </div>
                 </div>
                 <div class="modal-footer">
@@ -157,14 +195,15 @@ window.ID_ADMIN         = "<?= isset($_SESSION['id_usuario']) ? intval($_SESSION
                             <option value="">Seleccionar alumno...</option>
                         </select>
                     </div>
+                    <div id="asig-info-formula" class="alert alert-info py-2 px-3 mb-3" style="font-size:13px;display:none;"></div>
                     <div class="row">
                         <div class="col-md-6 form-group">
-                            <label>Fecha inicio <span class="text-danger">*</span></label>
-                            <input type="date" class="form-control" id="asig-fecha-inicio" required>
+                            <label>Fecha de ingreso</label>
+                            <input type="date" class="form-control" id="asig-fecha-inicio" readonly>
                         </div>
                         <div class="col-md-6 form-group">
-                            <label>Fecha fin <span class="text-danger">*</span></label>
-                            <input type="date" class="form-control" id="asig-fecha-fin" required>
+                            <label>Fecha límite del préstamo</label>
+                            <input type="date" class="form-control" id="asig-fecha-fin" readonly>
                         </div>
                     </div>
                     <div class="form-group">

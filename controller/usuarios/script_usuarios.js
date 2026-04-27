@@ -60,7 +60,6 @@ function capitalise(s) {
 /* ===== NUEVO USUARIO ===== */
 function newUser() {
     loadRoles("#sel-rol");
-    loadProgramas("#sel-programa");
 
     setTimeout(function () {
         $("#formUserId").val("");
@@ -71,6 +70,7 @@ function newUser() {
         $("#formTelefono").val("");
         $("#formGeneracion").val("");
         $("#formGrado").val("");
+        $("#sel-programa").html('<option value="">Primero seleccione el grado</option>');
         $("#formIngreso").val("");
         $("#formPassword").val("");
         $("#passwordGroup").show();
@@ -82,7 +82,6 @@ function newUser() {
 /* ===== EDITAR USUARIO ===== */
 function editUser(id) {
     loadRoles("#sel-rol");
-    loadProgramas("#sel-programa");
 
     $.ajax({
         url: "../../controller/usuarios/controller_usuarios.php",
@@ -105,9 +104,10 @@ function editUser(id) {
                 $("#formGeneracion").val(d.generacion);
                 $("#formGrado").val(d.nivel_academico || "");
                 $("#formIngreso").val(d.fecha_ingreso || "");
+                // Cargar programas filtrados por nivel y preseleccionar el actual
+                loadProgramas("#sel-programa", d.nivel_academico || null, d.id_programa || "");
                 setTimeout(function () {
                     $("#sel-rol").val(d.id_rol);
-                    $("#sel-programa").val(d.id_programa || "");
                 }, 400);
                 $("#passwordGroup").hide();
                 $("#modalUsuarioLabel").text("Editar Usuario");
@@ -375,6 +375,27 @@ $("#form-registro-alumno-admin").on("submit", function (e) {
     });
 });
 
+/* ===== FILTRO PROGRAMAS POR GRADO ===== */
+// Modal "Nuevo / Editar Usuario"
+$(document).on('change', '#formGrado', function () {
+    var nivel = $(this).val();
+    if (nivel) {
+        loadProgramas("#sel-programa", nivel);
+    } else {
+        $("#sel-programa").html('<option value="">Primero seleccione el grado</option>');
+    }
+});
+
+// Modal "Registrar Alumno" (flujo admin) — value = nombre_programa para compatibilidad con backend
+$(document).on('change', '#admin-reg-grado', function () {
+    var nivel = $(this).val();
+    if (nivel) {
+        loadProgramas("#admin-reg-programa", nivel, null, true);
+    } else {
+        $("#admin-reg-programa").html('<option value="">Primero seleccione el grado</option>');
+    }
+});
+
 /* ===== HELPERS SELECTS ===== */
 function loadRoles(sel) {
     $.ajax({
@@ -392,18 +413,24 @@ function loadRoles(sel) {
     });
 }
 
-function loadProgramas(sel) {
+// useNameAsValue=true: el value del option será el nombre_programa (para el flujo registerAlumno)
+// useNameAsValue=false (default): el value será id_programa
+function loadProgramas(sel, nivel, selectedVal, useNameAsValue) {
+    var postData = { action: 9 };
+    if (nivel) postData.nivel = nivel;
     $.ajax({
         url: "../../controller/usuarios/controller_usuarios.php",
         type: "POST",
         dataType: "JSON",
-        data: { action: 9 },
+        data: postData,
         success: function (r) {
             var opts = '<option value="">Seleccione...</option>';
             $.each(r, function (i, v) {
-                opts += '<option value="' + v.id_programa + '">' + v.nombre_programa + '</option>';
+                var val = useNameAsValue ? v.nombre_programa : v.id_programa;
+                opts += '<option value="' + val + '">' + v.nombre_programa + '</option>';
             });
             $(sel).html(opts);
+            if (selectedVal) $(sel).val(selectedVal);
         }
     });
 }

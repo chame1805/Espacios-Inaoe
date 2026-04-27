@@ -145,8 +145,15 @@ function openModalEspacio() {
     $("#id_edificio_fixed").val(oficina.id_edificio);
     $("#id_oficina_fixed").val(oficina.id_oficina);
     $("#esp-codigo").val("ESP-" + Date.now().toString().slice(-6));
-    $("#esp-estado-actual").val("disponible");
-    $("#esp-tipo").val("cubiculo");
+
+    var oficina = oficinasCache.find(function (o) {
+        return String(o.id_oficina) === String(idOficinaParam);
+    });
+    $("#esp-tipo-sel").val("cubiculo");
+    $("#esp-estado-sel").val("disponible");
+    $("#esp-piso-inp").val(oficina ? (oficina.piso || 1) : 1);
+    $("#esp-capacidad-inp").val(1);
+    $("#esp-descripcion-inp").val("");
 
     $("#modalEspacioLabel").text("Nuevo Espacio");
     $("#modalEspacio").modal("show");
@@ -167,10 +174,13 @@ function editEspacio(idEspacio) {
             $("#id_espacio_edit").val(r.id_espacio);
             $("#id_edificio_fixed").val(r.id_edificio);
             $("#id_oficina_fixed").val(r.id_oficina);
-            $("#esp-codigo").val(r.codigo_espacio  || "");
-            $("#esp-estado-actual").val(r.estado_actual || "disponible");
-            $("#esp-tipo").val(r.tipo_espacio      || "cubiculo");
-            $("#esp-nombre").val(r.nombre_espacio  || "");
+            $("#esp-codigo").val(r.codigo_espacio || "");
+            $("#esp-nombre").val(r.nombre_espacio || "");
+            $("#esp-tipo-sel").val(r.tipo_espacio      || "cubiculo");
+            $("#esp-estado-sel").val(r.estado_actual   || "disponible");
+            $("#esp-piso-inp").val(r.piso               || 1);
+            $("#esp-capacidad-inp").val(r.capacidad     || 1);
+            $("#esp-descripcion-inp").val(r.descripcion || "");
 
             $("#modalEspacioLabel").text("Editar Espacio");
             $("#modalEspacio").modal("show");
@@ -196,8 +206,6 @@ function saveEspacio() {
     });
 
     var numeroOficina = oficina ? (oficina.codigo_oficina || "") : "";
-    var piso          = oficina ? (oficina.piso      || 1) : 1;
-    var capacidad     = oficina ? (oficina.capacidad || 1) : 1;
 
     var payload = {
         action:         idEspacio ? 4 : 3,
@@ -206,11 +214,11 @@ function saveEspacio() {
         id_oficina:     idOficina,
         codigo_espacio: $("#esp-codigo").val() || ("ESP-" + Date.now().toString().slice(-6)),
         nombre_espacio: $("#esp-nombre").val().trim(),
-        piso:           piso,
-        capacidad:      capacidad,
-        tipo_espacio:   $("#esp-tipo").val()         || "cubiculo",
-        estado_actual:  $("#esp-estado-actual").val() || "disponible",
-        descripcion:    "",
+        piso:           parseInt($("#esp-piso-inp").val())      || 1,
+        capacidad:      parseInt($("#esp-capacidad-inp").val()) || 1,
+        tipo_espacio:   $("#esp-tipo-sel").val()   || "cubiculo",
+        estado_actual:  $("#esp-estado-sel").val() || "disponible",
+        descripcion:    $("#esp-descripcion-inp").val().trim(),
         numero_oficina: numeroOficina,
         tiene_proyector: 0,
         tiene_ac:        0,
@@ -278,9 +286,10 @@ function abrirAsignarAlumno(idEspacio, nombreEspacio) {
     $("#asig-id-espacio").val(idEspacio);
     $("#asig-nombre-espacio").val(nombreEspacio);
     $("#asig-id-alumno").html('<option value="">Cargando...</option>');
-    $("#asig-fecha-inicio").val(new Date().toISOString().split("T")[0]);
+    $("#asig-fecha-inicio").val("");
     $("#asig-fecha-fin").val("");
     $("#asig-observaciones").val("");
+    $("#asig-info-formula").hide().html("");
 
     $.ajax({
         url: _CTRL_ASIG, type: "POST", dataType: "JSON",
@@ -288,7 +297,11 @@ function abrirAsignarAlumno(idEspacio, nombreEspacio) {
         success: function (data) {
             var opts = '<option value="">Seleccionar alumno...</option>';
             $.each(data, function (i, v) {
-                opts += '<option value="' + v.id_usuario + '">' + v.nombre_completo + ' (' + v.matricula + ')</option>';
+                opts += '<option value="' + v.id_usuario + '"'
+                     + ' data-nivel="' + (v.nivel_academico || '') + '"'
+                     + ' data-ingreso="' + (v.fecha_ingreso || '') + '">'
+                     + v.nombre_completo + ' (' + (v.matricula || v.correo_institucional || '') + ')'
+                     + '</option>';
             });
             $("#asig-id-alumno").html(opts);
         },
@@ -300,6 +313,36 @@ function abrirAsignarAlumno(idEspacio, nombreEspacio) {
     $("#modalAsignarAlumno").modal("show");
 }
 
+$(document).on("change", "#asig-id-alumno", function () {
+    var $opt    = $(this).find("option:selected");
+    var nivel   = String($opt.data("nivel")   || "").toLowerCase();
+    var ingreso = String($opt.data("ingreso")  || "");
+
+    if (!ingreso) {
+        $("#asig-fecha-inicio").val("");
+        $("#asig-fecha-fin").val("");
+        $("#asig-info-formula").hide().html("");
+        return;
+    }
+
+    var years = (nivel === "maestria" || nivel === "maestría") ? 3 : 5;
+    var fechaFin = new Date(ingreso + "T00:00:00");
+    fechaFin.setFullYear(fechaFin.getFullYear() + years);
+    var yyyy = fechaFin.getFullYear();
+    var mm   = String(fechaFin.getMonth() + 1).padStart(2, "0");
+    var dd   = String(fechaFin.getDate()).padStart(2, "0");
+    var fechaFinStr = yyyy + "-" + mm + "-" + dd;
+
+    $("#asig-fecha-inicio").val(ingreso);
+    $("#asig-fecha-fin").val(fechaFinStr);
+    $("#asig-info-formula")
+        .show()
+        .html('<i class="fas fa-info-circle mr-1"></i>'
+            + '<strong>' + (years === 3 ? 'Maestría (3 años)' : 'Doctorado (5 años)') + '</strong>'
+            + ' &nbsp;·&nbsp; Ingreso: <strong>' + ingreso + '</strong>'
+            + ' &nbsp;·&nbsp; Fecha límite: <strong>' + fechaFinStr + '</strong>');
+});
+
 $("#form-asignar-alumno").on("submit", function (e) {
     e.preventDefault();
     var idEspacio  = $("#asig-id-espacio").val();
@@ -308,8 +351,12 @@ $("#form-asignar-alumno").on("submit", function (e) {
     var fechaFin    = $("#asig-fecha-fin").val();
     var obs         = $("#asig-observaciones").val();
 
-    if (!idAlumno || !fechaInicio || !fechaFin) {
-        toastr.warning("Completa alumno, fecha inicio y fecha fin.");
+    if (!idAlumno) {
+        toastr.warning("Selecciona un alumno.");
+        return;
+    }
+    if (!fechaInicio || !fechaFin) {
+        toastr.warning("El alumno no tiene fecha de ingreso registrada. No se puede calcular el préstamo.");
         return;
     }
 

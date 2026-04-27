@@ -61,11 +61,11 @@ function badgeEstado(estado, vencida) {
 function nuevaAsignacion() {
     $("#form-asignacion")[0].reset();
     $("#modalAsignacionLabel").text("Nueva Asignación");
+    $("#inp-finicio").val(new Date().toISOString().split("T")[0]);
+    $("#inp-ffin").val('');
+    $("#info-formula").hide().text('');
     loadSelectUsuarios();
     loadSelectEspacios();
-    // Fecha inicio mínima = hoy
-    var hoy = new Date().toISOString().split("T")[0];
-    $("#inp-finicio").attr("min", hoy).val(hoy);
     $("#modalAsignacion").modal("show");
 }
 
@@ -78,30 +78,45 @@ function loadSelectUsuarios() {
         success: function (data) {
             var opts = "<option value=''>Seleccionar usuario...</option>";
             $.each(data, function (i, v) {
-                opts += "<option value='" + v.id_usuario + "' data-nivel='" + (v.nivel_academico || '') + "'>" + v.nombre_completo + " — " + v.correo_institucional + "</option>";
+                opts += "<option value='" + v.id_usuario + "'"
+                     + " data-nivel='" + (v.nivel_academico || '') + "'"
+                     + " data-ingreso='" + (v.fecha_ingreso || '') + "'>"
+                     + v.nombre_completo + " — " + v.correo_institucional
+                     + "</option>";
             });
             $("#sel-usuario").html(opts);
         }
     });
 }
 
-function recalcularFechaLimiteAsignacion() {
-    var inicio = $("#inp-finicio").val();
-    var nivel = String($("#sel-usuario option:selected").data("nivel") || '').toLowerCase();
-    if (!inicio) {
-        $("#inp-ffin").val('');
-        return;
-    }
+function recalcularFechasAsignacion() {
+    var $opt        = $("#sel-usuario option:selected");
+    var nivel       = String($opt.data("nivel")   || '').toLowerCase();
+    var ingreso     = String($opt.data("ingreso")  || '');
+    var hoy         = new Date().toISOString().split("T")[0];
+
+    // fecha_inicio = hoy (solo lectura)
+    $("#inp-finicio").val(hoy);
+
+    // fecha_fin = fecha_ingreso + años según nivel
+    if (!ingreso) { $("#inp-ffin").val(''); $("#info-formula").hide().text(''); return; }
+
     var years = (nivel === 'maestria' || nivel === 'maestría') ? 3 : 5;
-    var fecha = new Date(inicio + 'T00:00:00');
+    var fecha = new Date(ingreso + 'T00:00:00');
     fecha.setFullYear(fecha.getFullYear() + years);
     var yyyy = fecha.getFullYear();
-    var mm = String(fecha.getMonth() + 1).padStart(2, '0');
-    var dd = String(fecha.getDate()).padStart(2, '0');
+    var mm   = String(fecha.getMonth() + 1).padStart(2, '0');
+    var dd   = String(fecha.getDate()).padStart(2, '0');
     $("#inp-ffin").val(yyyy + '-' + mm + '-' + dd);
+    $("#info-formula")
+        .show()
+        .html('<i class="fas fa-info-circle mr-1"></i>'
+            + '<strong>' + (nivel === 'maestria' || nivel === 'maestría' ? 'Maestría (3 años)' : 'Doctorado (5 años)') + '</strong>'
+            + ' &nbsp;·&nbsp; Ingreso: <strong>' + ingreso + '</strong>'
+            + ' &nbsp;·&nbsp; Fecha límite: <strong>' + yyyy + '-' + mm + '-' + dd + '</strong>');
 }
 
-$(document).on('change', '#inp-finicio, #sel-usuario', recalcularFechaLimiteAsignacion);
+$(document).on('change', '#sel-usuario', recalcularFechasAsignacion);
 
 function loadSelectEspacios() {
     $.ajax({

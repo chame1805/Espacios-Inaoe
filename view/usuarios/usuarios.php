@@ -230,11 +230,7 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
                         <div class="col-md-6 form-group">
                             <label>Programa *</label>
                             <select class="form-control" id="admin-reg-programa" required>
-                                <option value="">Seleccione...</option>
-                                <option value="Maestría en Ciencias en la Especialidad de Astrofísica">Maestría en Ciencias en la Especialidad de Astrofísica</option>
-                                <option value="Doctorado en Ciencias en la Especialidad de Astrofísica">Doctorado en Ciencias en la Especialidad de Astrofísica</option>
-                                <option value="Maestría en Ciencias en la Especialidad de Electrónica">Maestría en Ciencias en la Especialidad de Electrónica</option>
-                                <option value="Doctorado en Ciencias en la Especialidad de Electrónica">Doctorado en Ciencias en la Especialidad de Electrónica</option>
+                                <option value="">Primero seleccione el grado</option>
                             </select>
                         </div>
                         <div class="col-md-6 form-group">

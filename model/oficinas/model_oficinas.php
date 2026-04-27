@@ -49,7 +49,22 @@ class oficinas {
         $con->openDB();
         $res = $con->queryParams(
             "INSERT INTO oficinas (id_edificio, codigo_oficina, nombre_oficina, piso, capacidad, descripcion, responsable, telefono_oficina, tiene_proyector, tiene_internet, tiene_ac, equipamiento_otro)
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id_oficina",
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+             ON CONFLICT (codigo_oficina) DO UPDATE SET
+                id_edificio       = EXCLUDED.id_edificio,
+                nombre_oficina    = EXCLUDED.nombre_oficina,
+                piso              = EXCLUDED.piso,
+                capacidad         = EXCLUDED.capacidad,
+                descripcion       = EXCLUDED.descripcion,
+                responsable       = EXCLUDED.responsable,
+                telefono_oficina  = EXCLUDED.telefono_oficina,
+                tiene_proyector   = EXCLUDED.tiene_proyector,
+                tiene_internet    = EXCLUDED.tiene_internet,
+                tiene_ac          = EXCLUDED.tiene_ac,
+                equipamiento_otro = EXCLUDED.equipamiento_otro,
+                activo            = true,
+                updated_at        = CURRENT_TIMESTAMP
+             RETURNING id_oficina",
             [
                 intval($id_edificio),
                 trim($codigo),
@@ -119,6 +134,15 @@ class oficinas {
     public function deleteOficina($id) {
         $con = new DBconnection();
         $con->openDB();
+        $check = $con->queryParams(
+            "SELECT COUNT(*) AS total FROM espacios WHERE id_oficina = $1 AND activo = true",
+            [intval($id)]
+        );
+        $row = pg_fetch_assoc($check);
+        if ($row && intval($row['total']) > 0) {
+            $con->closeDB();
+            return ['success' => false, 'message' => 'No se puede eliminar la oficina porque tiene espacios activos. Elimina primero los espacios.'];
+        }
         $res = $con->queryParams(
             "UPDATE oficinas SET activo = false WHERE id_oficina = $1",
             [intval($id)]

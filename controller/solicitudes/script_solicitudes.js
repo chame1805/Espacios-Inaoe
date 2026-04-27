@@ -12,6 +12,8 @@ $(function () {
     cargarNivelAcademico();
 });
 
+var _FECHA_FIN_CALCULADA = '';
+
 function cargarNivelAcademico() {
     $.ajax({
         url: _CTRL,
@@ -19,7 +21,19 @@ function cargarNivelAcademico() {
         dataType: 'JSON',
         data: { action: 6 },
         success: function (res) {
-            _NIVEL_USUARIO = String((res && res.nivel) ? res.nivel : '').toLowerCase();
+            _NIVEL_USUARIO       = String((res && res.nivel)               ? res.nivel               : '').toLowerCase();
+            _FECHA_FIN_CALCULADA = String((res && res.fecha_fin_calculada) ? res.fecha_fin_calculada : '');
+
+            // Aplicar automáticamente en todos los formularios de fecha
+            var fechaIngreso = String((res && res.fecha_ingreso) ? res.fecha_ingreso : '');
+            if (fechaIngreso) {
+                $('#nuevo-fecha-inicio').val(fechaIngreso);
+                $('#renov-fecha-inicio').val(fechaIngreso);
+            }
+            if (_FECHA_FIN_CALCULADA) {
+                $('#nuevo-fecha-fin').val(_FECHA_FIN_CALCULADA);
+                $('#renov-fecha-fin').val(_FECHA_FIN_CALCULADA);
+            }
         }
     });
 }
@@ -91,7 +105,6 @@ function renderSolicitudes(data) {
             + '<td ' + tdBase + '>' + esp + '</td>'
             + '<td ' + tdCtr + '>' + (s.fecha_inicio_solicitada ? s.fecha_inicio_solicitada.substring(0,10) : '—') + '</td>'
             + '<td ' + tdCtr + '>' + (s.fecha_fin_solicitada ? s.fecha_fin_solicitada.substring(0,10) : '—') + '</td>'
-            + '<td ' + tdCtr + '>' + (s.horario || '—') + '</td>'
             + '<td ' + tdBase + '><span style="background:' + ec.bg + ';color:' + ec.text + ';border:1px solid ' + ec.border + ';'
             + 'padding:3px 9px;border-radius:4px;font-size:11px;font-weight:600;">' + ec.label + '</span></td>'
             + '<td ' + tdCtr + '>' + fechaS + '</td>'
@@ -171,28 +184,6 @@ $(document).on('change', '.sel-edificio-nuevo', function () {
     $('.sel-espacio-nuevo').html(opts);
 });
 
-function autoCalcularFechaFin(selectorInicio, selectorFin) {
-    var inicio = $(selectorInicio).val();
-    if (!inicio) {
-        $(selectorFin).val('');
-        return;
-    }
-    var fecha = new Date(inicio + 'T00:00:00');
-    var years = (_NIVEL_USUARIO === 'maestria' || _NIVEL_USUARIO === 'maestría') ? 3 : 5;
-    fecha.setFullYear(fecha.getFullYear() + years);
-    var yyyy = fecha.getFullYear();
-    var mm = String(fecha.getMonth() + 1).padStart(2, '0');
-    var dd = String(fecha.getDate()).padStart(2, '0');
-    $(selectorFin).val(yyyy + '-' + mm + '-' + dd);
-}
-
-$(document).on('change', '#nuevo-fecha-inicio', function () {
-    autoCalcularFechaFin('#nuevo-fecha-inicio', '#nuevo-fecha-fin');
-});
-
-$(document).on('change', '#renov-fecha-inicio', function () {
-    autoCalcularFechaFin('#renov-fecha-inicio', '#renov-fecha-fin');
-});
 
 function cargarAsignaciones() {
     $.ajax({
@@ -217,9 +208,9 @@ function enviarSolicitud(tipo) {
         data.id_espacio_solicitado = $('#nuevo-id-espacio').val();
         data.fecha_inicio  = $('#nuevo-fecha-inicio').val();
         data.fecha_fin     = $('#nuevo-fecha-fin').val();
-        data.hora_inicio   = $('#nuevo-hora-inicio').val();
-        data.hora_fin      = $('#nuevo-hora-fin').val();
-        data.motivo        = $('#nuevo-motivo').val();
+        data.hora_inicio   = null;
+        data.hora_fin      = null;
+        data.motivo        = '';
         if (!$('#nuevo-acepta').is(':checked')) { toastr.warning('Debe aceptar los términos.'); return; }
     } else if (tipo === 'renovacion') {
         var sel = $('#renov-asignacion');

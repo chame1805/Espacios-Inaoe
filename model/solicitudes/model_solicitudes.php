@@ -8,28 +8,28 @@ class solicitudes {
 		$con = new DBconnection();
 		$con->openDB();
 		$res = $con->queryParams(
-			"SELECT nivel_academico::text AS nivel FROM usuarios WHERE id_usuario = $1 LIMIT 1",
+			"SELECT nivel_academico::text AS nivel, fecha_ingreso FROM usuarios WHERE id_usuario = $1 LIMIT 1",
 			[intval($id_usuario)]
 		);
 		$row = $res ? pg_fetch_assoc($res) : null;
 		$con->closeDB();
-		return ['nivel' => strtolower(trim($row['nivel'] ?? ''))];
+        $nivel = strtolower(trim($row['nivel'] ?? ''));
+        $fechaIngreso = $row['fecha_ingreso'] ?? null;
+        $years = ($nivel === 'maestria' || $nivel === 'maestría') ? 3 : 5;
+        $fechaFin = $fechaIngreso ? date('Y-m-d', strtotime($fechaIngreso . ' +' . $years . ' years')) : null;
+		return ['nivel' => $nivel, 'fecha_ingreso' => $fechaIngreso, 'fecha_fin_calculada' => $fechaFin];
 	}
 
-    private function calcularFechaFinPorNivel($con, $id_usuario, $fecha_inicio) {
-        if (!$fecha_inicio) {
-            return null;
-        }
-
+    private function calcularFechaFinPorNivel($con, $id_usuario) {
         $res = $con->queryParams(
-            "SELECT nivel_academico::text AS nivel FROM usuarios WHERE id_usuario = $1 LIMIT 1",
+            "SELECT nivel_academico::text AS nivel, fecha_ingreso FROM usuarios WHERE id_usuario = $1 LIMIT 1",
             [intval($id_usuario)]
         );
         $row = $res ? pg_fetch_assoc($res) : null;
+        if (!$row || !$row['fecha_ingreso']) return null;
         $nivel = strtolower(trim($row['nivel'] ?? ''));
         $years = ($nivel === 'maestria' || $nivel === 'maestría') ? 3 : 5;
-        $ts = strtotime($fecha_inicio . ' +' . $years . ' years');
-        return date('Y-m-d', $ts);
+        return date('Y-m-d', strtotime($row['fecha_ingreso'] . ' +' . $years . ' years'));
     }
 
     public function listSolicitudes($id_usuario = 0, $rol = '') {
@@ -117,7 +117,7 @@ class solicitudes {
         }
 
 		if ($tipo === 'nueva_asignacion' || $tipo === 'renovacion') {
-			$fecha_fin = $this->calcularFechaFinPorNivel($con, $id_usuario, $fecha_inicio);
+			$fecha_fin = $this->calcularFechaFinPorNivel($con, $id_usuario);
 		}
         $res = $con->queryParams(
             "INSERT INTO solicitudes_espacios
@@ -261,6 +261,46 @@ class solicitudes {
                     );
                 }
                 // cancelacion rechazada/cancelada: el espacio sigue ocupado, no cambia
+            }
+        }
+
+        // Notificar al alumno por correo si la solicitud fue aprobada o rechazada
+        if ($ok && $sol && in_array($estado, ['aprobado', 'rechazado'], true)) {
+            $notifRes = $con->queryParams(
+                "SELECT u.correo_institucional, u.nombre_completo,
+                        e.nombre_espacio, e.codigo_espacio
+                 FROM   usuarios u
+                 LEFT JOIN espacios e ON e.id_espacio = $2
+                 WHERE  u.id_usuario = $1",
+                [intval($sol['id_usuario']), intval($sol['id_espacio_solicitado'])]
+            );
+            $notifRow = pg_fetch_assoc($notifRes);
+            if ($notifRow) {
+                require_once __DIR__ . '/../../services/auth_mailer.php';
+                $nombre  = htmlspecialchars($notifRow['nombre_completo'], ENT_QUOTES, 'UTF-8');
+                $espacio = $notifRow['nombre_espacio']
+                    ? htmlspecialchars($notifRow['nombre_espacio'] . ' (' . $notifRow['codigo_espacio'] . ')', ENT_QUOTES, 'UTF-8')
+                    : '—';
+                if ($estado === 'aprobado') {
+                    $subject = 'Solicitud aprobada - Sistema INAOE';
+                    $html = "<p>Hola $nombre,</p>"
+                          . "<p>Tu solicitud de espacio ha sido <strong>aprobada</strong>.</p>"
+                          . "<table style='border-collapse:collapse'>"
+                          . "<tr><td style='padding:4px 12px 4px 0'><strong>Espacio:</strong></td><td>$espacio</td></tr>"
+                          . "<tr><td style='padding:4px 12px 4px 0'><strong>Fecha inicio:</strong></td><td>" . htmlspecialchars($sol['fecha_inicio_solicitada'] ?? '', ENT_QUOTES, 'UTF-8') . "</td></tr>"
+                          . "<tr><td style='padding:4px 12px 4px 0'><strong>Fecha fin:</strong></td><td>" . htmlspecialchars($sol['fecha_fin_solicitada'] ?? '', ENT_QUOTES, 'UTF-8') . "</td></tr>"
+                          . "</table>"
+                          . ($comentarios ? "<p><strong>Comentarios:</strong> " . htmlspecialchars($comentarios, ENT_QUOTES, 'UTF-8') . "</p>" : '')
+                          . "<p>Puedes iniciar sesión para consultar los detalles de tu asignación.</p>";
+                } else {
+                    $subject = 'Solicitud rechazada - Sistema INAOE';
+                    $html = "<p>Hola $nombre,</p>"
+                          . "<p>Lamentamos informarte que tu solicitud de espacio ha sido <strong>rechazada</strong>.</p>"
+                          . ($espacio !== '—' ? "<p><strong>Espacio solicitado:</strong> $espacio</p>" : '')
+                          . ($comentarios ? "<p><strong>Motivo:</strong> " . htmlspecialchars($comentarios, ENT_QUOTES, 'UTF-8') . "</p>" : '')
+                          . "<p>Si tienes dudas, comunícate con la administración.</p>";
+                }
+                auth_send_email($notifRow['correo_institucional'], $subject, $html);
             }
         }
 

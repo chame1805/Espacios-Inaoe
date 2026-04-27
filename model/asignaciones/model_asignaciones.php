@@ -4,19 +4,16 @@ require_once '../../model/db_connection.php';
 
 class asignaciones {
 
-    private function calcularFechaFinPorNivel($con, $id_usuario, $fecha_inicio) {
-        if (!$fecha_inicio) {
-            return null;
-        }
+    private function calcularFechaFinPorNivel($con, $id_usuario) {
         $res = $con->queryParams(
-            "SELECT nivel_academico::text AS nivel FROM usuarios WHERE id_usuario = $1 LIMIT 1",
+            "SELECT nivel_academico::text AS nivel, fecha_ingreso FROM usuarios WHERE id_usuario = $1 LIMIT 1",
             [intval($id_usuario)]
         );
         $row = $res ? pg_fetch_assoc($res) : null;
+        if (!$row || !$row['fecha_ingreso']) return null;
         $nivel = strtolower(trim($row['nivel'] ?? ''));
         $years = ($nivel === 'maestria' || $nivel === 'maestría') ? 3 : 5;
-        $ts = strtotime($fecha_inicio . ' +' . $years . ' years');
-        return date('Y-m-d', $ts);
+        return date('Y-m-d', strtotime($row['fecha_ingreso'] . ' +' . $years . ' years'));
     }
 
     public function listAsignaciones() {
@@ -90,7 +87,7 @@ class asignaciones {
             return ['success' => false, 'message' => 'El alumno ya tiene un espacio asignado activo.'];
         }
 
-        $fecha_fin = $this->calcularFechaFinPorNivel($con, $id_usuario, $fecha_inicio);
+        $fecha_fin = $this->calcularFechaFinPorNivel($con, $id_usuario);
 
         // Crear solicitud ya aprobada (asignación directa por admin)
         $solRes = $con->queryParams(
@@ -122,9 +119,9 @@ class asignaciones {
         $con->queryParams(
             "INSERT INTO asignaciones_espacios
                 (id_usuario, id_espacio, id_aprobado_por,
-                 fecha_inicio, fecha_fin,
+                 fecha_inicio, fecha_fin, fecha_entrega_llave,
                  hora_inicio, hora_fin, terminos_aceptados, estado_asignacion)
-             VALUES ($1,$2,$3,$4,$5,$6,$7,true,'aprobado')",
+             VALUES ($1,$2,$3,$4,$5,$4,$6,$7,true,'aprobado')",
             [
                 intval($id_usuario), intval($id_espacio), intval($id_aprobado_por),
                 $fecha_inicio, $fecha_fin,
@@ -140,7 +137,33 @@ class asignaciones {
         );
 
         $row = pg_fetch_assoc($solRes);
+
+        // Enviar correo de notificación al alumno
+        $userRes = $con->queryParams(
+            "SELECT u.correo_institucional, u.nombre_completo, e.nombre_espacio, e.codigo_espacio
+             FROM   usuarios u, espacios e
+             WHERE  u.id_usuario = $1 AND e.id_espacio = $2",
+            [intval($id_usuario), intval($id_espacio)]
+        );
+        $userRow = pg_fetch_assoc($userRes);
         $con->closeDB();
+
+        if ($userRow) {
+            require_once __DIR__ . '/../../services/auth_mailer.php';
+            $nombre  = htmlspecialchars($userRow['nombre_completo'], ENT_QUOTES, 'UTF-8');
+            $espacio = htmlspecialchars($userRow['nombre_espacio'] . ' (' . $userRow['codigo_espacio'] . ')', ENT_QUOTES, 'UTF-8');
+            $fechaFin = htmlspecialchars($fecha_fin ?? '', ENT_QUOTES, 'UTF-8');
+            $html = "<p>Hola $nombre,</p>"
+                  . "<p>Se te ha asignado un espacio de trabajo en el sistema INAOE.</p>"
+                  . "<table style='border-collapse:collapse'>"
+                  . "<tr><td style='padding:4px 12px 4px 0'><strong>Espacio:</strong></td><td>$espacio</td></tr>"
+                  . "<tr><td style='padding:4px 12px 4px 0'><strong>Fecha inicio:</strong></td><td>" . htmlspecialchars($fecha_inicio, ENT_QUOTES, 'UTF-8') . "</td></tr>"
+                  . "<tr><td style='padding:4px 12px 4px 0'><strong>Fecha fin:</strong></td><td>$fechaFin</td></tr>"
+                  . "</table>"
+                  . "<p>Si tienes alguna duda, comunícate con la administración.</p>";
+            auth_send_email($userRow['correo_institucional'], 'Espacio asignado - Sistema INAOE', $html);
+        }
+
         return ['success' => true, 'id' => $row['id_solicitud']];
     }
 
@@ -160,7 +183,8 @@ class asignaciones {
         $con = new DBconnection();
         $con->openDB();
         $res = $con->query(
-              "SELECT u.id_usuario, u.nombre_completo, u.correo_institucional, u.nivel_academico::text AS nivel_academico
+            "SELECT u.id_usuario, u.nombre_completo, u.correo_institucional,
+                    u.nivel_academico::text AS nivel_academico, u.fecha_ingreso
              FROM   usuarios u
              WHERE  u.activo = true
              ORDER BY u.nombre_completo"

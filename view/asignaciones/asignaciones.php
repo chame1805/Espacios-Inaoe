@@ -118,27 +118,33 @@ $corto      = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
             <form id="form-asignacion">
                 <div class="modal-body">
                     <div class="row">
-                        <div class="col-md-3 form-group">
-                            <label>Fecha límite (automática)</label>
-                            <input type="date" class="form-control" id="inp-ffin" readonly>
-                        </div>
+                        <div class="col-md-6 form-group">
+                            <label>Alumno <span class="text-danger">*</span></label>
+                            <select class="form-control" id="sel-usuario" required>
+                                <option value="">Seleccionar alumno...</option>
                             </select>
                         </div>
                         <div class="col-md-6 form-group">
-                            <label>Espacio *</label>
+                            <label>Espacio <span class="text-danger">*</span></label>
                             <select class="form-control" id="sel-espacio" required>
                                 <option value="">Seleccionar espacio...</option>
                             </select>
                         </div>
                     </div>
+
+                    <!-- Info de la fórmula calculada -->
+                    <div id="info-formula" class="alert alert-info py-2 px-3 mb-3" style="font-size:13px;display:none;"></div>
+
                     <div class="row">
                         <div class="col-md-4 form-group">
-                            <label>Fecha inicio *</label>
-                            <input type="date" class="form-control" id="inp-finicio" required>
+                            <label>Fecha inicio</label>
+                            <input type="date" class="form-control" id="inp-finicio" readonly>
+                            <small class="text-muted">Se asigna la fecha de hoy</small>
                         </div>
                         <div class="col-md-4 form-group">
-                            <label>Fecha fin *</label>
-                            <input type="date" class="form-control" id="inp-ffin" required>
+                            <label>Fecha límite <small class="text-muted">(automática)</small></label>
+                            <input type="date" class="form-control" id="inp-ffin" readonly>
+                            <small class="text-muted">Calculada según fecha de ingreso + nivel</small>
                         </div>
                         <div class="col-md-4 form-group">
                             <label>Días de horario</label>

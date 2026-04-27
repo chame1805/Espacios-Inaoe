@@ -113,6 +113,15 @@ class edificios {
     public function deleteEdificio($id) {
         $con = new DBconnection();
         $con->openDB();
+        $check = $con->queryParams(
+            "SELECT COUNT(*) AS total FROM oficinas WHERE id_edificio = $1 AND activo = true",
+            [intval($id)]
+        );
+        $row = pg_fetch_assoc($check);
+        if ($row && intval($row['total']) > 0) {
+            $con->closeDB();
+            return ['success' => false, 'message' => 'No se puede eliminar el edificio porque tiene oficinas activas. Elimina primero las oficinas.'];
+        }
         $res = $con->queryParams(
             "UPDATE edificios SET activo = false WHERE id_edificio = $1",
             [intval($id)]

@@ -131,15 +131,14 @@
 				return ['success' => false, 'message' => 'Grado inválido.'];
 			}
 
-			$programasPermitidos = [
-				'Maestría en Ciencias en la Especialidad de Astrofísica',
-				'Doctorado en Ciencias en la Especialidad de Astrofísica',
-				'Maestría en Ciencias en la Especialidad de Electrónica',
-				'Doctorado en Ciencias en la Especialidad de Electrónica'
-			];
-			if (!in_array($programa, $programasPermitidos, true)) {
+			// Validar que el programa exista en BD y corresponda al grado seleccionado
+			$progValidRes = $con->queryParams(
+				"SELECT id_programa FROM programas_academicos WHERE nombre_programa = \$1 AND nivel = \$2::nivel_academico AND activo = true LIMIT 1",
+				[$programa, $grado]
+			);
+			if (!$progValidRes || !pg_fetch_assoc($progValidRes)) {
 				$con->closeDB();
-				return ['success' => false, 'message' => 'Programa inválido.'];
+				return ['success' => false, 'message' => 'El programa seleccionado no corresponde al grado indicado.'];
 			}
 
 			// Eliminar usuarios inactivos con el mismo correo o matrícula (restos de soft-delete)

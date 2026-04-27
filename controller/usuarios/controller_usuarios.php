@@ -68,7 +68,8 @@ class usuariosController
     public function listProgramas()
     {
         $this->usuarios = new usuarios();
-        echo json_encode($this->usuarios->listProgramas());
+        $nivel = $_POST['nivel'] ?? null;
+        echo json_encode($this->usuarios->listProgramas($nivel));
     }
 
     public function saveUser()

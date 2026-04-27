@@ -206,12 +206,18 @@ class usuarios
         return $data;
     }
 
-    /* ---- Listar programas ---- */
-    public function listProgramas()
+    /* ---- Listar programas (opcionalmente filtrados por nivel) ---- */
+    public function listProgramas($nivel = null)
     {
         $con = new DBconnection();
         $con->openDB();
-        $res = $con->query("SELECT id_programa, nombre_programa FROM programas_academicos WHERE activo = true ORDER BY nombre_programa");
+        $sql = "SELECT id_programa, nombre_programa FROM programas_academicos WHERE activo = true";
+        if ($nivel) {
+            $nivel_safe = $con->escape(strtolower(trim($nivel)));
+            $sql .= " AND nivel = '$nivel_safe'";
+        }
+        $sql .= " ORDER BY nombre_programa";
+        $res = $con->query($sql);
         $data = [];
         while ($row = pg_fetch_assoc($res)) { $data[] = $row; }
         $con->closeDB();

@@ -20,7 +20,7 @@ function loadOficinasAgrupadas() {
         url: "../../controller/oficinas/controller_oficinas.php",
         type: "POST",
         dataType: "JSON",
-        data: { action: 7 },
+        data: { action: 1 },
         success: function (data) {
             datosOficinas = data;
             renderOficinas(data);
@@ -233,7 +233,7 @@ function confirmDeleteOficina(id, nombre) {
                     toastr.success("Oficina eliminada");
                     loadOficinasAgrupadas();
                 } else {
-                    toastr.error("Error al eliminar");
+                    toastr.error(res.message || "Error al eliminar");
                 }
             }
         });

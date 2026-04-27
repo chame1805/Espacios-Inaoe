@@ -164,7 +164,10 @@ CREATE TABLE usuarios (
     activation_token             VARCHAR(128),
     activation_token_expires_at  TIMESTAMP,
     reset_token                  VARCHAR(128),
-    reset_token_expires_at       TIMESTAMP
+    reset_token_expires_at       TIMESTAMP,
+    estatus_estudiante           VARCHAR(100) DEFAULT 'Activo',
+    periodo_ene_jul_2026         BOOLEAN DEFAULT FALSE,
+    periodo_ago_dic_2026         BOOLEAN DEFAULT FALSE
 );
 
 CREATE INDEX idx_usuarios_correo           ON usuarios(correo_institucional);
@@ -226,11 +229,13 @@ CREATE TABLE asignaciones_espacios (
     hora_inicio        TIME,
     hora_fin           TIME,
     estado_asignacion  estado_tramite DEFAULT 'aprobado',
-    terminos_aceptados BOOLEAN DEFAULT FALSE,
-    codigo_acceso      VARCHAR(20),
-    observaciones      TEXT,
-    created_at         TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at         TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    terminos_aceptados           BOOLEAN DEFAULT FALSE,
+    codigo_acceso                VARCHAR(20),
+    observaciones                TEXT,
+    fecha_entrega_llave          DATE,
+    aviso_vencimiento_enviado    BOOLEAN DEFAULT FALSE,
+    created_at                   TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at                   TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT chk_fechas_asignacion CHECK (fecha_fin >= fecha_inicio)
 );

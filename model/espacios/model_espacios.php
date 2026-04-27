@@ -307,6 +307,99 @@ class espacios {
         ];
     }
 
+    public function listReporteAlumnos() {
+        $con = new DBconnection();
+        $con->openDB();
+        $res = $con->query(
+            "SELECT
+                u.id_usuario,
+                u.nombre_completo,
+                CASE WHEN a.id_asignacion IS NOT NULL THEN 'Asignado' ELSE 'No asignado' END AS estatus_asignacion,
+                COALESCE(e.codigo_espacio, '')  AS espacio_codigo,
+                u.matricula,
+                COALESCE(p.nombre_programa, '') AS programa,
+                u.nivel_academico::text         AS grado,
+                u.fecha_ingreso,
+                CASE
+                    WHEN u.fecha_ingreso IS NOT NULL AND u.nivel_academico::text ILIKE '%maestr%'
+                        THEN (u.fecha_ingreso + INTERVAL '3 years')::date
+                    WHEN u.fecha_ingreso IS NOT NULL
+                        THEN (u.fecha_ingreso + INTERVAL '5 years')::date
+                    ELSE NULL
+                END AS fecha_limite_prestamo,
+                a.fecha_inicio AS fecha_asignacion_espacio,
+                a.fecha_entrega_llave,
+                CASE
+                    WHEN u.fecha_ingreso IS NOT NULL AND u.nivel_academico::text ILIKE '%maestr%'
+                        THEN ((u.fecha_ingreso + INTERVAL '3 years')::date - CURRENT_DATE)
+                    WHEN u.fecha_ingreso IS NOT NULL
+                        THEN ((u.fecha_ingreso + INTERVAL '5 years')::date - CURRENT_DATE)
+                    ELSE NULL
+                END AS dias_restantes,
+                CASE WHEN COALESCE(u.periodo_ene_jul_2026, false) THEN 'Sí' ELSE 'No' END AS periodo_ene_jul_2026,
+                CASE WHEN COALESCE(u.periodo_ago_dic_2026, false) THEN 'Sí' ELSE 'No' END AS periodo_ago_dic_2026,
+                COALESCE(u.estatus_estudiante, 'Activo') AS estatus_estudiante
+             FROM  usuarios u
+             INNER JOIN roles r ON u.id_rol = r.id_rol AND r.nombre = 'alumno'
+             LEFT  JOIN programas_academicos p ON p.id_programa = u.id_programa
+             LEFT  JOIN LATERAL (
+                 SELECT ae.id_asignacion, ae.fecha_inicio, ae.fecha_entrega_llave, ae.id_espacio
+                 FROM   asignaciones_espacios ae
+                 WHERE  ae.id_usuario = u.id_usuario
+                   AND  ae.estado_asignacion = 'aprobado'
+                   AND  ae.fecha_fin >= CURRENT_DATE
+                 ORDER  BY ae.created_at DESC
+                 LIMIT  1
+             ) a ON true
+             LEFT  JOIN espacios e ON e.id_espacio = a.id_espacio
+             WHERE u.activo = true
+             ORDER BY u.nombre_completo"
+        );
+        $data = [];
+        while ($row = pg_fetch_assoc($res)) {
+            $data[] = $row;
+        }
+        $con->closeDB();
+        return $data;
+    }
+
+    public function updateReporteAlumno($id_usuario, $estatus_estudiante,
+                                        $periodo_ene_jul, $periodo_ago_dic) {
+        $con = new DBconnection();
+        $con->openDB();
+        $res = $con->queryParams(
+            "UPDATE usuarios SET
+                estatus_estudiante  = $2,
+                periodo_ene_jul_2026 = $3,
+                periodo_ago_dic_2026 = $4
+             WHERE id_usuario = $1",
+            [
+                intval($id_usuario),
+                trim($estatus_estudiante),
+                $periodo_ene_jul ? 'true' : 'false',
+                $periodo_ago_dic ? 'true' : 'false'
+            ]
+        );
+        $ok = ($res !== false && pg_affected_rows($res) >= 0);
+        $con->closeDB();
+        return ['success' => $ok];
+    }
+
+    public function updateFechaEntregaLlave($id_asignacion, $fecha_entrega_llave) {
+        $con = new DBconnection();
+        $con->openDB();
+        $res = $con->queryParams(
+            "UPDATE asignaciones_espacios SET fecha_entrega_llave = $2 WHERE id_asignacion = $1",
+            [
+                intval($id_asignacion),
+                !empty($fecha_entrega_llave) ? $fecha_entrega_llave : null
+            ]
+        );
+        $ok = ($res !== false && pg_affected_rows($res) >= 0);
+        $con->closeDB();
+        return ['success' => $ok];
+    }
+
     public function reservacionesRecientes() {
         $con = new DBconnection();
         $con->openDB();

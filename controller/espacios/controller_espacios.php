@@ -81,6 +81,26 @@ class espaciosController {
     public function reservacionesRecientes() {
         echo json_encode($this->model->reservacionesRecientes());
     }
+
+    public function listReporteAlumnos() {
+        echo json_encode($this->model->listReporteAlumnos());
+    }
+
+    public function updateReporteAlumno() {
+        echo json_encode($this->model->updateReporteAlumno(
+            $_POST['id_usuario'],
+            $_POST['estatus_estudiante'] ?? 'Activo',
+            !empty($_POST['periodo_ene_jul_2026']),
+            !empty($_POST['periodo_ago_dic_2026'])
+        ));
+    }
+
+    public function updateFechaEntregaLlave() {
+        echo json_encode($this->model->updateFechaEntregaLlave(
+            $_POST['id_asignacion'],
+            $_POST['fecha_entrega_llave'] ?? null
+        ));
+    }
 }
 
 $obj = new espaciosController();
@@ -98,6 +118,9 @@ if (isset($_POST['action'])) {
         case 9: $obj->reservacionesRecientes();    break;
         case 10: $obj->listOficinas();             break;
         case 11: $obj->listOficinasPorEdificio();  break;
+        case 13: $obj->listReporteAlumnos();       break;
+        case 14: $obj->updateReporteAlumno();      break;
+        case 15: $obj->updateFechaEntregaLlave();  break;
     }
 }
 ?>

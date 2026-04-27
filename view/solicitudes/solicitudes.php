@@ -137,9 +137,8 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
                                 <th style="padding:12px 16px;color:#fff;font-weight:600;white-space:nowrap;">Tipo</th>
                                 <th style="padding:12px 16px;color:#fff;font-weight:600;white-space:nowrap;">Solicitante</th>
                                 <th style="padding:12px 16px;color:#fff;font-weight:600;white-space:nowrap;">Espacio</th>
-                                <th style="padding:12px 16px;color:#fff;font-weight:600;text-align:center;white-space:nowrap;">Fecha inicio</th>
-                                <th style="padding:12px 16px;color:#fff;font-weight:600;text-align:center;white-space:nowrap;">Fecha fin</th>
-                                <th style="padding:12px 16px;color:#fff;font-weight:600;text-align:center;white-space:nowrap;">Horario</th>
+                                <th style="padding:12px 16px;color:#fff;font-weight:600;text-align:center;white-space:nowrap;">Fecha asignación de espacio</th>
+                                <th style="padding:12px 16px;color:#fff;font-weight:600;text-align:center;white-space:nowrap;">Fecha límite del préstamo de oficina</th>
                                 <th style="padding:12px 16px;color:#fff;font-weight:600;white-space:nowrap;">Estado</th>
                                 <th style="padding:12px 16px;color:#fff;font-weight:600;text-align:center;white-space:nowrap;">Fecha solicitud</th>
                                 <th style="padding:12px 16px;color:#fff;font-weight:600;text-align:center;white-space:nowrap;">Acciones</th>
@@ -180,8 +179,8 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
                             </select>
                         </div>
                         <div class="col-md-3 form-group">
-                            <label class="form-label-gov">Fecha de inicio <span class="text-danger">*</span></label>
-                            <input type="date" class="form-control form-control-sm" id="renov-fecha-inicio" required>
+                            <label class="form-label-gov">Fecha de ingreso</label>
+                            <input type="date" class="form-control form-control-sm" id="renov-fecha-inicio" readonly>
                         </div>
                         <div class="col-md-3 form-group">
                             <label class="form-label-gov">Fecha límite (automática)</label>
@@ -254,25 +253,12 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
                             </select>
                         </div>
                         <div class="col-md-3 form-group">
-                            <label class="form-label-gov">Fecha de inicio <span class="text-danger">*</span></label>
-                            <input type="date" class="form-control form-control-sm" id="nuevo-fecha-inicio" required>
+                            <label class="form-label-gov">Fecha de ingreso</label>
+                            <input type="date" class="form-control form-control-sm" id="nuevo-fecha-inicio" readonly>
                         </div>
                         <div class="col-md-3 form-group">
                             <label class="form-label-gov">Fecha límite (automática)</label>
                             <input type="date" class="form-control form-control-sm" id="nuevo-fecha-fin" readonly>
-                        </div>
-                        <div class="col-md-3 form-group">
-                            <label class="form-label-gov">Hora inicio</label>
-                            <input type="time" class="form-control form-control-sm" id="nuevo-hora-inicio">
-                        </div>
-                        <div class="col-md-3 form-group">
-                            <label class="form-label-gov">Hora fin</label>
-                            <input type="time" class="form-control form-control-sm" id="nuevo-hora-fin">
-                        </div>
-                        <div class="col-md-6 form-group">
-                            <label class="form-label-gov">Motivo</label>
-                            <textarea class="form-control form-control-sm" id="nuevo-motivo" rows="3"
-                                      placeholder="¿Para qué necesitas este espacio?"></textarea>
                         </div>
                     </div>
                     <?php include 'terminos.php'; ?>
