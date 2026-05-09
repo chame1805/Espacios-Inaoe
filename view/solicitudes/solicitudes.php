@@ -167,6 +167,19 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
                         </div>
                     </div>
                     <div style="padding:24px;">
+                    <!-- Info periodo activo -->
+                    <div id="renov-periodo-info" class="alert alert-light border py-2 px-3 mb-3" style="font-size:13px;display:none;">
+                        <i class="fas fa-calendar-check mr-1 text-success"></i>
+                        <strong id="renov-periodo-label">—</strong>
+                    </div>
+                    <div id="renov-sin-periodo" class="alert alert-warning py-2 px-3 mb-3" style="font-size:13px;display:none;">
+                        <i class="fas fa-exclamation-triangle mr-1"></i>
+                        No hay un periodo activo. Contacta al administrador.
+                    </div>
+                    <div id="renov-limite-aviso" class="alert alert-danger py-2 px-3 mb-3" style="font-size:13px;display:none;">
+                        <i class="fas fa-ban mr-1"></i>
+                        <span id="renov-limite-texto"></span>
+                    </div>
                     <div class="row">
                         <div class="col-md-6 form-group">
                             <label class="form-label-gov">Quien lo solicita</label>
@@ -178,23 +191,15 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
                                 <option value="">— Seleccionar —</option>
                             </select>
                         </div>
-                        <div class="col-md-3 form-group">
-                            <label class="form-label-gov">Fecha de ingreso</label>
-                            <input type="date" class="form-control form-control-sm" id="renov-fecha-inicio" readonly>
-                        </div>
-                        <div class="col-md-3 form-group">
-                            <label class="form-label-gov">Fecha límite (automática)</label>
-                            <input type="date" class="form-control form-control-sm" id="renov-fecha-fin" readonly>
-                        </div>
-                        <div class="col-md-3 form-group">
-                            <label class="form-label-gov">Hora inicio</label>
-                            <input type="time" class="form-control form-control-sm" id="renov-hora-inicio">
-                        </div>
-                        <div class="col-md-3 form-group">
-                            <label class="form-label-gov">Hora fin</label>
-                            <input type="time" class="form-control form-control-sm" id="renov-hora-fin">
+                        <div class="col-md-6 form-group">
+                            <label class="form-label-gov">Fecha inicio del periodo <small class="text-muted">(automática)</small></label>
+                            <input type="date" class="form-control form-control-sm" id="renov-fecha-inicio" readonly style="background:#f5f5f5;">
                         </div>
                         <div class="col-md-6 form-group">
+                            <label class="form-label-gov">Fecha fin del periodo <small class="text-muted">(automática)</small></label>
+                            <input type="date" class="form-control form-control-sm" id="renov-fecha-fin" readonly style="background:#f5f5f5;">
+                        </div>
+                        <div class="col-md-12 form-group">
                             <label class="form-label-gov">Motivo</label>
                             <textarea class="form-control form-control-sm" id="renov-motivo" rows="3"
                                       placeholder="Motivo de la renovación"></textarea>
@@ -235,6 +240,19 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
                         </div>
                     </div>
                     <div style="padding:24px;">
+                    <!-- Info periodo activo -->
+                    <div id="nuevo-periodo-info" class="alert alert-light border py-2 px-3 mb-3" style="font-size:13px;display:none;">
+                        <i class="fas fa-calendar-check mr-1 text-success"></i>
+                        <strong id="nuevo-periodo-label">—</strong>
+                    </div>
+                    <div id="nuevo-sin-periodo" class="alert alert-warning py-2 px-3 mb-3" style="font-size:13px;display:none;">
+                        <i class="fas fa-exclamation-triangle mr-1"></i>
+                        No hay un periodo activo. Contacta al administrador.
+                    </div>
+                    <div id="nuevo-limite-aviso" class="alert alert-danger py-2 px-3 mb-3" style="font-size:13px;display:none;">
+                        <i class="fas fa-ban mr-1"></i>
+                        <span id="nuevo-limite-texto"></span>
+                    </div>
                     <div class="row">
                         <div class="col-md-6 form-group">
                             <label class="form-label-gov">Quien lo solicita</label>
@@ -252,13 +270,13 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
                                 <option value="">— Seleccionar —</option>
                             </select>
                         </div>
-                        <div class="col-md-3 form-group">
-                            <label class="form-label-gov">Fecha de ingreso</label>
-                            <input type="date" class="form-control form-control-sm" id="nuevo-fecha-inicio" readonly>
+                        <div class="col-md-6 form-group">
+                            <label class="form-label-gov">Fecha inicio del periodo <small class="text-muted">(automática)</small></label>
+                            <input type="date" class="form-control form-control-sm" id="nuevo-fecha-inicio" readonly style="background:#f5f5f5;">
                         </div>
-                        <div class="col-md-3 form-group">
-                            <label class="form-label-gov">Fecha límite (automática)</label>
-                            <input type="date" class="form-control form-control-sm" id="nuevo-fecha-fin" readonly>
+                        <div class="col-md-6 form-group">
+                            <label class="form-label-gov">Fecha fin del periodo <small class="text-muted">(automática)</small></label>
+                            <input type="date" class="form-control form-control-sm" id="nuevo-fecha-fin" readonly style="background:#f5f5f5;">
                         </div>
                     </div>
                     <?php include 'terminos.php'; ?>

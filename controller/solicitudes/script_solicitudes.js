@@ -16,7 +16,10 @@ $(function () {
     }, 30000);
 });
 
-var _FECHA_FIN_CALCULADA = '';
+var _FECHA_FIN_PERIODO  = '';
+var _FECHA_INI_PERIODO  = '';
+var _PERIODO_ACTIVO_STR = '';
+var _LIMITE_VENCIDO     = false;
 
 function cargarNivelAcademico() {
     $.ajax({
@@ -25,18 +28,52 @@ function cargarNivelAcademico() {
         dataType: 'JSON',
         data: { action: 6 },
         success: function (res) {
-            _NIVEL_USUARIO       = String((res && res.nivel)               ? res.nivel               : '').toLowerCase();
-            _FECHA_FIN_CALCULADA = String((res && res.fecha_fin_calculada) ? res.fecha_fin_calculada : '');
+            _NIVEL_USUARIO      = String((res && res.nivel) ? res.nivel : '').toLowerCase();
+            _PERIODO_ACTIVO_STR = String((res && res.periodo_activo)      ? res.periodo_activo      : '');
+            _FECHA_INI_PERIODO  = String((res && res.fecha_inicio_periodo) ? res.fecha_inicio_periodo : '');
+            _FECHA_FIN_PERIODO  = String((res && res.fecha_fin_periodo)    ? res.fecha_fin_periodo    : '');
 
-            // Aplicar automáticamente en todos los formularios de fecha
-            var fechaIngreso = String((res && res.fecha_ingreso) ? res.fecha_ingreso : '');
-            if (fechaIngreso) {
-                $('#nuevo-fecha-inicio').val(fechaIngreso);
-                $('#renov-fecha-inicio').val(fechaIngreso);
+            var fechaLimite = String((res && res.fecha_limite) ? res.fecha_limite : '');
+            var hoy = new Date().toISOString().slice(0,10);
+            _LIMITE_VENCIDO = fechaLimite && fechaLimite < hoy;
+
+            // Aplicar fechas del periodo en ambos formularios
+            if (_FECHA_INI_PERIODO) {
+                $('#nuevo-fecha-inicio').val(_FECHA_INI_PERIODO);
+                $('#renov-fecha-inicio').val(_FECHA_INI_PERIODO);
             }
-            if (_FECHA_FIN_CALCULADA) {
-                $('#nuevo-fecha-fin').val(_FECHA_FIN_CALCULADA);
-                $('#renov-fecha-fin').val(_FECHA_FIN_CALCULADA);
+            if (_FECHA_FIN_PERIODO) {
+                $('#nuevo-fecha-fin').val(_FECHA_FIN_PERIODO);
+                $('#renov-fecha-fin').val(_FECHA_FIN_PERIODO);
+            }
+
+            // Mostrar info del periodo en formularios
+            var esProximo = res && res.periodo_es_proximo;
+            if (_PERIODO_ACTIVO_STR) {
+                var labelNuevo = (esProximo ? 'Próximo periodo: ' : 'Periodo activo: ') + _PERIODO_ACTIVO_STR;
+                var labelRenov = (esProximo ? 'Renovando para el próximo periodo: ' : 'Renovando para el periodo: ') + _PERIODO_ACTIVO_STR;
+                $('#nuevo-periodo-label').text(labelNuevo);
+                $('#nuevo-periodo-info').show();
+                $('#nuevo-sin-periodo').hide();
+
+                $('#renov-periodo-label').text(labelRenov);
+                $('#renov-periodo-info').show();
+                $('#renov-sin-periodo').hide();
+            } else {
+                $('#nuevo-periodo-info').hide();
+                $('#nuevo-sin-periodo').show();
+                $('#renov-periodo-info').hide();
+                $('#renov-sin-periodo').show();
+            }
+
+            // Mostrar aviso si el límite académico ya venció
+            if (_LIMITE_VENCIDO) {
+                var nivelLabel = (_NIVEL_USUARIO.indexOf('maestr') !== -1) ? 'Maestría (3 años)' : 'Doctorado (5 años)';
+                var txt = 'Tu tiempo límite de ' + nivelLabel + ' venció el ' + fechaLimite + '. Ya no puedes solicitar ni renovar espacios.';
+                $('#nuevo-limite-texto').text(txt);
+                $('#nuevo-limite-aviso').show();
+                $('#renov-limite-texto').text(txt);
+                $('#renov-limite-aviso').show();
             }
         }
     });
@@ -217,22 +254,28 @@ function enviarSolicitud(tipo) {
     var data = { action: 1, tipo_solicitud: tipo };
 
     if (tipo === 'nueva_asignacion') {
+        if (_LIMITE_VENCIDO) { toastr.error('Tu tiempo límite académico ha vencido. No puedes solicitar espacios.'); return; }
+        if (!_PERIODO_ACTIVO_STR) { toastr.error('No hay un periodo activo. Contacta al administrador.'); return; }
         data.id_espacio_solicitado = $('#nuevo-id-espacio').val();
-        data.fecha_inicio  = $('#nuevo-fecha-inicio').val();
-        data.fecha_fin     = $('#nuevo-fecha-fin').val();
+        data.fecha_inicio  = _FECHA_INI_PERIODO;
+        data.fecha_fin     = _FECHA_FIN_PERIODO;
         data.hora_inicio   = null;
         data.hora_fin      = null;
         data.motivo        = '';
+        if (!data.id_espacio_solicitado) { toastr.warning('Selecciona un espacio.'); return; }
         if (!$('#nuevo-acepta').is(':checked')) { toastr.warning('Debe aceptar los términos.'); return; }
     } else if (tipo === 'renovacion') {
+        if (_LIMITE_VENCIDO) { toastr.error('Tu tiempo límite académico ha vencido. No puedes renovar espacios.'); return; }
+        if (!_PERIODO_ACTIVO_STR) { toastr.error('No hay un periodo activo. Contacta al administrador.'); return; }
         var sel = $('#renov-asignacion');
-        data.id_asignacion_origen = sel.val();
-        data.id_espacio_solicitado    = sel.find(':selected').data('espacio');
-        data.fecha_inicio  = $('#renov-fecha-inicio').val();
-        data.fecha_fin     = $('#renov-fecha-fin').val();
-        data.hora_inicio   = $('#renov-hora-inicio').val();
-        data.hora_fin      = $('#renov-hora-fin').val();
+        data.id_asignacion_origen      = sel.val();
+        data.id_espacio_solicitado     = sel.find(':selected').data('espacio');
+        data.fecha_inicio  = _FECHA_INI_PERIODO;
+        data.fecha_fin     = _FECHA_FIN_PERIODO;
+        data.hora_inicio   = null;
+        data.hora_fin      = null;
         data.motivo        = $('#renov-motivo').val();
+        if (!data.id_asignacion_origen) { toastr.warning('Selecciona la asignación a renovar.'); return; }
         if (!$('#renov-acepta').is(':checked')) { toastr.warning('Debe aceptar los términos.'); return; }
     } else if (tipo === 'cancelacion') {
         var selC = $('#cancel-asignacion');

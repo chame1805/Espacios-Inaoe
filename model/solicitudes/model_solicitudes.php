@@ -16,6 +16,44 @@ class solicitudes {
         );
     }
 
+    private function getPeriodoActivoInfo($con) {
+        // Si hay un periodo próximo, úsalo para renovaciones (el alumno renueva para el siguiente)
+        // Si no, usa el activo actual
+        $res = $con->query(
+            "SELECT id, nombre_periodo, anio, fecha_inicio, fecha_fin, proximo
+             FROM periodos
+             WHERE activo = true OR proximo = true
+             ORDER BY proximo DESC
+             LIMIT 1"
+        );
+        $row = $res ? pg_fetch_assoc($res) : null;
+        if (!$row) return null;
+        return [
+            'id'             => intval($row['id']),
+            'nombre_periodo' => $row['nombre_periodo'],
+            'anio'           => intval($row['anio']),
+            'fecha_inicio'   => $row['fecha_inicio'],
+            'fecha_fin'      => $row['fecha_fin'],
+            'es_proximo'     => $row['proximo'] === 't',
+        ];
+    }
+
+    private function calcularFechaLimiteAcademico($fechaIngreso, $nivel) {
+        if (!$fechaIngreso) return null;
+        $isMaestria = strpos(strtolower($nivel), 'maestr') !== false;
+        $month = (int) date('m', strtotime($fechaIngreso));
+        $year  = (int) date('Y', strtotime($fechaIngreso));
+        if ($isMaestria) {
+            // 6 periodos: si empieza Ene-Jul, el 6° termina Dic 31 del año+2
+            // si empieza Ago-Dic, el 6° termina Jul 31 del año+3
+            return $month <= 7 ? ($year + 2) . '-12-31' : ($year + 3) . '-07-31';
+        } else {
+            // 10 periodos: si empieza Ene-Jul, el 10° termina Dic 31 del año+4
+            // si empieza Ago-Dic, el 10° termina Jul 31 del año+5
+            return $month <= 7 ? ($year + 4) . '-12-31' : ($year + 5) . '-07-31';
+        }
+    }
+
 	public function getNivelAcademicoUsuario($id_usuario) {
 		$con = new DBconnection();
 		$con->openDB();
@@ -24,15 +62,32 @@ class solicitudes {
 			[intval($id_usuario)]
 		);
 		$row = $res ? pg_fetch_assoc($res) : null;
-		$con->closeDB();
-        $nivel = strtolower(trim($row['nivel'] ?? ''));
+        $nivel        = strtolower(trim($row['nivel'] ?? ''));
         $fechaIngreso = $row['fecha_ingreso'] ?? null;
-        $years = ($nivel === 'maestria' || $nivel === 'maestría') ? 3 : 5;
-        $fechaFin = $fechaIngreso ? date('Y-m-d', strtotime($fechaIngreso . ' +' . $years . ' years')) : null;
-		return ['nivel' => $nivel, 'fecha_ingreso' => $fechaIngreso, 'fecha_fin_calculada' => $fechaFin];
+        $maxPeriodos  = (strpos($nivel, 'maestr') !== false) ? 6 : 10;
+        $fechaLimite  = $this->calcularFechaLimiteAcademico($fechaIngreso, $nivel);
+
+        $periodo = $this->getPeriodoActivoInfo($con);
+		$con->closeDB();
+
+		return [
+            'nivel'              => $nivel,
+            'fecha_ingreso'      => $fechaIngreso,
+            'fecha_limite'       => $fechaLimite,
+            'max_periodos'       => $maxPeriodos,
+            'periodo_activo'     => $periodo ? ($periodo['nombre_periodo'] . ' ' . $periodo['anio']) : null,
+            'fecha_inicio_periodo' => $periodo ? $periodo['fecha_inicio'] : null,
+            'fecha_fin_periodo'    => $periodo ? $periodo['fecha_fin']    : null,
+            'periodo_es_proximo'   => $periodo ? ($periodo['es_proximo'] ?? false) : false,
+        ];
 	}
 
     private function calcularFechaFinPorNivel($con, $id_usuario) {
+        $periodo = $this->getPeriodoActivoInfo($con);
+        if ($periodo) {
+            return $periodo['fecha_fin'];
+        }
+        // Sin periodo activo: fallback al límite académico
         $res = $con->queryParams(
             "SELECT nivel_academico::text AS nivel, fecha_ingreso FROM usuarios WHERE id_usuario = $1 LIMIT 1",
             [intval($id_usuario)]
@@ -93,6 +148,32 @@ class solicitudes {
                                    $hora_inicio, $hora_fin, $motivo, $notas) {
         $con = new DBconnection();
         $con->openDB();
+
+        // Verificar que exista un periodo activo o próximo
+        $periodo = $this->getPeriodoActivoInfo($con);
+        if (!$periodo && in_array($tipo, ['nueva_asignacion', 'renovacion'])) {
+            $con->closeDB();
+            return ['success' => false, 'message' => 'No hay un periodo activo ni próximo registrado. El administrador debe registrar un periodo antes de poder solicitar espacios.'];
+        }
+
+        // Validar límite académico por periodos (Maestría=6, Doctorado=10)
+        if (in_array($tipo, ['nueva_asignacion', 'renovacion'])) {
+            $userRes = $con->queryParams(
+                "SELECT nivel_academico::text AS nivel, fecha_ingreso FROM usuarios WHERE id_usuario = \$1 LIMIT 1",
+                [intval($id_usuario)]
+            );
+            $userRow = $userRes ? pg_fetch_assoc($userRes) : null;
+            if ($userRow && $userRow['fecha_ingreso']) {
+                $nivel       = strtolower(trim($userRow['nivel'] ?? ''));
+                $maxPeriodos = (strpos($nivel, 'maestr') !== false) ? 6 : 10;
+                $fechaLimite = $this->calcularFechaLimiteAcademico($userRow['fecha_ingreso'], $nivel);
+                $nivelLabel  = $maxPeriodos === 6 ? 'Maestría (6 periodos)' : 'Doctorado (10 periodos)';
+                if ($fechaLimite && $fechaLimite < date('Y-m-d')) {
+                    $con->closeDB();
+                    return ['success' => false, 'message' => "Tu límite académico de $nivelLabel venció el $fechaLimite. Ya no puedes solicitar ni renovar espacios."];
+                }
+            }
+        }
 
         // Bloquear nueva solicitud si el alumno ya tiene espacio asignado activo
         if ($tipo === 'nueva_asignacion') {

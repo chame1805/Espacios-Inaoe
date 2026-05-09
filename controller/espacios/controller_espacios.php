@@ -108,7 +108,7 @@ class espaciosController {
             intval($_POST['id_periodo'] ?? 0),
             $_POST['nombre_periodo'] ?? '',
             $_POST['anio']          ?? date('Y'),
-            intval($_POST['activo'] ?? 1) === 1
+            $_POST['activo']        ?? 'activo'
         ));
     }
 

@@ -205,11 +205,12 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
                                         <th>Programa</th>
                                         <th>Grado en curso</th>
                                         <th>Ingreso</th>
-                                        <th>F. Límite préstamo</th>
+                                        <th>Límite académico</th>
                                         <th>F. Asignación espacio</th>
                                         <th>F. Entrega de llave</th>
-                                        <th>Días restantes</th>
+                                        <th>Días rest. periodo</th>
                                         <th id="th-periodo">Periodo</th>
+                                        <th class="text-center">Renovaciones</th>
                                         <th>Estatus del estudiante</th>
                                         <th class="text-center">Historial</th>
                                     </tr>
@@ -390,8 +391,9 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
                         <div class="col-md-6 form-group">
                             <label>Status</label>
                             <select class="form-control" id="per-activo">
-                                <option value="1">Activo</option>
-                                <option value="0">Inactivo</option>
+                                <option value="activo">Activo</option>
+                                <option value="proximo">Próximo (alumnos renuevan para este)</option>
+                                <option value="inactivo">Inactivo</option>
                             </select>
                         </div>
                     </div>

@@ -335,31 +335,44 @@ class espacios {
                 u.nivel_academico::text         AS grado,
                 u.fecha_ingreso,
                 CASE
-                    WHEN u.fecha_ingreso IS NOT NULL AND u.nivel_academico::text ILIKE '%maestr%'
-                        THEN (u.fecha_ingreso + INTERVAL '3 years')::date
-                    WHEN u.fecha_ingreso IS NOT NULL
-                        THEN (u.fecha_ingreso + INTERVAL '5 years')::date
-                    ELSE NULL
-                END AS fecha_limite_prestamo,
+                    WHEN u.fecha_ingreso IS NULL THEN NULL
+                    -- Maestría = 6 periodos
+                    WHEN u.nivel_academico::text ILIKE '%maestr%' THEN
+                        CASE
+                            WHEN EXTRACT(MONTH FROM u.fecha_ingreso) <= 7
+                                THEN MAKE_DATE(EXTRACT(YEAR FROM u.fecha_ingreso)::int + 2, 12, 31)
+                            ELSE
+                                MAKE_DATE(EXTRACT(YEAR FROM u.fecha_ingreso)::int + 3, 7, 31)
+                        END
+                    -- Doctorado = 10 periodos
+                    ELSE
+                        CASE
+                            WHEN EXTRACT(MONTH FROM u.fecha_ingreso) <= 7
+                                THEN MAKE_DATE(EXTRACT(YEAR FROM u.fecha_ingreso)::int + 4, 12, 31)
+                            ELSE
+                                MAKE_DATE(EXTRACT(YEAR FROM u.fecha_ingreso)::int + 5, 7, 31)
+                        END
+                END AS fecha_limite_academico,
+                a.id_asignacion,
                 a.fecha_inicio AS fecha_asignacion_espacio,
                 a.fecha_entrega_llave,
-                CASE
-                    WHEN u.fecha_ingreso IS NOT NULL AND u.nivel_academico::text ILIKE '%maestr%'
-                        THEN ((u.fecha_ingreso + INTERVAL '3 years')::date - CURRENT_DATE)
-                    WHEN u.fecha_ingreso IS NOT NULL
-                        THEN ((u.fecha_ingreso + INTERVAL '5 years')::date - CURRENT_DATE)
-                    ELSE NULL
-                END AS dias_restantes,
                 per.id              AS id_periodo,
                 per.nombre_periodo,
                 per.anio            AS periodo_anio,
+                per.fecha_fin       AS fecha_fin_periodo,
+                (per.fecha_fin - CURRENT_DATE) AS dias_restantes_periodo,
                 CASE WHEN COALESCE(ap.asistio, false) THEN '1' ELSE '0' END AS periodo_asistio,
+                COALESCE(rv.total, 0)::int AS total_renovaciones,
+                CASE
+                    WHEN u.nivel_academico::text ILIKE '%maestr%' THEN 6
+                    ELSE 10
+                END AS max_renovaciones,
                 COALESCE(u.estatus_estudiante, 'Activo') AS estatus_estudiante
              FROM  usuarios u
              INNER JOIN roles r ON u.id_rol = r.id_rol AND r.nombre = 'alumno'
              LEFT  JOIN programas_academicos p ON p.id_programa = u.id_programa
              LEFT  JOIN LATERAL (
-                 SELECT ae.id_asignacion, ae.fecha_inicio, ae.fecha_entrega_llave, ae.id_espacio
+                 SELECT ae.id_asignacion, ae.fecha_inicio, ae.fecha_entrega_llave, ae.id_espacio, ae.fecha_fin
                  FROM   asignaciones_espacios ae
                  WHERE  ae.id_usuario = u.id_usuario
                    AND  ae.estado_asignacion = 'aprobado'
@@ -370,6 +383,11 @@ class espacios {
              LEFT  JOIN espacios e ON e.id_espacio = a.id_espacio
              LEFT  JOIN periodos per ON per.activo = true
              LEFT  JOIN alumno_periodos ap ON ap.id_usuario = u.id_usuario AND ap.id_periodo = per.id
+             LEFT  JOIN LATERAL (
+                 SELECT COUNT(*)::int AS total
+                 FROM   alumno_periodos rv2
+                 WHERE  rv2.id_usuario = u.id_usuario AND rv2.asistio = true
+             ) rv ON true
              WHERE u.activo = true
              ORDER BY u.nombre_completo"
         );
@@ -384,7 +402,7 @@ class espacios {
     public function listPeriodos() {
         $con = new DBconnection();
         $con->openDB();
-        $res = $con->query("SELECT id, nombre_periodo, anio, activo FROM periodos ORDER BY activo DESC, id DESC");
+        $res = $con->query("SELECT id, nombre_periodo, anio, activo, proximo FROM periodos ORDER BY activo DESC, proximo DESC, id DESC");
         $data = [];
         while ($row = pg_fetch_assoc($res)) {
             $data[] = $row;
@@ -409,19 +427,32 @@ class espacios {
         $nombre = trim($nombre);
         $anio   = intval($anio);
 
-        // Validar que el nombre sea uno de los dos periodos permitidos
         $permitidos = ['Enero-Julio', 'Agosto-Diciembre'];
         if (!in_array($nombre, $permitidos)) {
             $con->closeDB();
             return ['success' => false, 'error' => 'Nombre de periodo no válido.'];
         }
 
-        // Si se activa este periodo, desactivar todos los demás primero
-        if ($activo) {
-            $con->query("UPDATE periodos SET activo = false, updated_at = NOW()");
+        // $activo puede ser: 'activo', 'proximo', 'inactivo' (o true/false legacy)
+        if ($activo === true  || $activo === 'activo')   $estado = 'activo';
+        elseif ($activo === 'proximo')                    $estado = 'proximo';
+        else                                              $estado = 'inactivo';
+
+        // Si se activa → desactivar/quitar próximo a todos los demás
+        if ($estado === 'activo') {
+            $con->query("UPDATE periodos SET activo = false, proximo = false, updated_at = NOW()");
+        }
+        // Si se marca como próximo → solo quitar próximo a los demás (sin tocar el activo)
+        if ($estado === 'proximo') {
+            $con->query("UPDATE periodos SET proximo = false, updated_at = NOW()");
         }
 
-        // Buscar si ya existe un periodo con este nombre y año
+        $esActivo  = $estado === 'activo'  ? 'true' : 'false';
+        $esProximo = $estado === 'proximo' ? 'true' : 'false';
+
+        $fechaInicio = $nombre === 'Enero-Julio' ? "$anio-01-01" : "$anio-08-01";
+        $fechaFin    = $nombre === 'Enero-Julio' ? "$anio-07-31" : "$anio-12-31";
+
         $existing = pg_fetch_assoc($con->queryParams(
             "SELECT id FROM periodos WHERE nombre_periodo = \$1 AND anio = \$2 LIMIT 1",
             [$nombre, $anio]
@@ -429,14 +460,14 @@ class espacios {
 
         if ($existing) {
             $res = $con->queryParams(
-                "UPDATE periodos SET activo = \$1, updated_at = NOW() WHERE id = \$2",
-                [$activo ? 'true' : 'false', intval($existing['id'])]
+                "UPDATE periodos SET activo = \$1, proximo = \$2, fecha_inicio = \$3, fecha_fin = \$4, updated_at = NOW() WHERE id = \$5",
+                [$esActivo, $esProximo, $fechaInicio, $fechaFin, intval($existing['id'])]
             );
             $ok = $res !== false;
         } else {
             $res = $con->queryParams(
-                "INSERT INTO periodos (nombre_periodo, anio, activo) VALUES (\$1, \$2, \$3)",
-                [$nombre, $anio, $activo ? 'true' : 'false']
+                "INSERT INTO periodos (nombre_periodo, anio, activo, proximo, fecha_inicio, fecha_fin) VALUES (\$1, \$2, \$3, \$4, \$5, \$6)",
+                [$nombre, $anio, $esActivo, $esProximo, $fechaInicio, $fechaFin]
             );
             $ok = $res !== false;
         }
@@ -449,7 +480,7 @@ class espacios {
         $con = new DBconnection();
         $con->openDB();
         $res = $con->queryParams(
-            "SELECT p.id, p.nombre_periodo, p.anio, p.activo,
+            "SELECT p.id, p.nombre_periodo, p.anio, p.activo, p.proximo,
                     COALESCE(ap.asistio, false) AS asistio
              FROM periodos p
              LEFT JOIN alumno_periodos ap ON ap.id_periodo = p.id AND ap.id_usuario = \$1

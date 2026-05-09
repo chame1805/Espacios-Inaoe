@@ -396,7 +396,7 @@ function abrirModalPeriodo() {
     // Reset del formulario
     $('#per-nombre').val('Enero-Julio');
     $('#per-anio').val(new Date().getFullYear());
-    $('#per-activo').val('1');
+    $('#per-activo').val('activo');
     $('#per-lista-actual').hide();
     $('#per-lista-hr').hide();
 
@@ -407,10 +407,13 @@ function abrirModalPeriodo() {
         success: function (periodos) {
             if (periodos && periodos.length > 0) {
                 var items = periodos.map(function (p) {
-                    var esActivo = (p.activo === 't' || p.activo === true);
+                    var esActivo  = (p.activo === 't'  || p.activo  === true);
+                    var esProximo = (p.proximo === 't' || p.proximo === true);
                     var badge = esActivo
                         ? '<span class="badge badge-success ml-2">Activo</span>'
-                        : '<span class="badge badge-secondary ml-2">Inactivo</span>';
+                        : esProximo
+                            ? '<span class="badge ml-2" style="background:#fd7e14;color:#fff;">Próximo</span>'
+                            : '<span class="badge badge-secondary ml-2">Inactivo</span>';
                     return '<div class="d-flex align-items-center py-1" style="font-size:13px;">'
                         + '<i class="fas fa-calendar-check mr-2" style="color:#691C32;"></i>'
                         + '<strong>' + escHtml(p.nombre_periodo) + ' ' + p.anio + '</strong>'
@@ -431,7 +434,7 @@ function abrirModalPeriodo() {
 
 function cargarReporteAlumnos() {
     $('#tbody-reporte-alumnos').html(
-        '<tr><td colspan="14" class="text-center py-3"><i class="fas fa-spinner fa-spin mr-2"></i>Cargando...</td></tr>'
+        '<tr><td colspan="15" class="text-center py-3"><i class="fas fa-spinner fa-spin mr-2"></i>Cargando...</td></tr>'
     );
     $.ajax({
         url: _CTRL_REP_ALU, type: 'POST', dataType: 'JSON',
@@ -509,7 +512,7 @@ function renderReporteAlumnos(data) {
 
     if (!filtrados.length) {
         $('#tbody-reporte-alumnos').html(
-            '<tr><td colspan="14" class="text-center text-muted py-4">Sin registros</td></tr>'
+            '<tr><td colspan="15" class="text-center text-muted py-4">Sin registros</td></tr>'
         );
         return;
     }
@@ -523,10 +526,10 @@ function renderReporteAlumnos(data) {
             : '<span class="badge-noasignado">No asignado</span>';
 
         var diasHtml = '—';
-        if (r.dias_restantes !== null && r.dias_restantes !== '') {
-            var d = parseInt(r.dias_restantes);
+        if (r.dias_restantes_periodo !== null && r.dias_restantes_periodo !== '') {
+            var d = parseInt(r.dias_restantes_periodo);
             var cls = d < 0 ? 'dias-rojo' : d <= 30 ? 'dias-naranja' : 'dias-verde';
-            diasHtml = '<span class="' + cls + '">' + d + '</span>';
+            diasHtml = '<span class="' + cls + '">' + d + ' días</span>';
         }
 
         // verde = periodo activo | rojo = sin periodo activo
@@ -544,6 +547,11 @@ function renderReporteAlumnos(data) {
             else gradoBadge = r.grado;
         }
 
+        var total = parseInt(r.total_renovaciones) || 0;
+        var max   = parseInt(r.max_renovaciones)   || 0;
+        var renovColor = total >= max ? '#dc3545' : total >= max * 0.8 ? '#fd7e14' : '#28a745';
+        var renovHtml  = '<span style="font-weight:600;color:' + renovColor + ';">' + total + '/' + max + '</span>';
+
         var btnHistorial = '<button class="btn btn-sm" style="background:#691C32;color:#fff;padding:2px 8px;font-size:11px;" '
             + 'onclick="abrirHistorialPeriodos(' + r.id_usuario + ',\'' + escJs(r.nombre_completo) + '\')">'
             + '<i class="fas fa-history mr-1"></i>Periodos</button>';
@@ -556,11 +564,12 @@ function renderReporteAlumnos(data) {
             + rTd(r.programa  || '—')
             + rTd(gradoBadge  || '—')
             + rTd(r.fecha_ingreso || '—')
-            + rTd(r.fecha_limite_prestamo    || '—')
+            + rTd(r.fecha_limite_academico   || '—')
             + rTd(r.fecha_asignacion_espacio || '—')
             + rTd(r.fecha_entrega_llave      || '—')
             + rTd(diasHtml)
             + rTd(periodoHtml)
+            + rTd(renovHtml)
             + rTd('<span class="editable-cell" title="Clic para editar" onclick="abrirEditAlumnoRep('
                 + r.id_usuario + ',\''
                 + escJs(r.nombre_completo) + '\',\''
@@ -641,16 +650,19 @@ $('#form-edit-alumno-rep').on('submit', function (e) {
 
 function exportarReporteCSV() {
     var headers = ['Nombre','Estatus asignación','Espacio','Matrícula','Programa','Grado',
-        'Ingreso','F. Límite préstamo','F. Asignación','F. Entrega llave',
-        'Días restantes','Periodo','Estatus estudiante'];
+        'Ingreso','Límite académico','F. Asignación','F. Entrega llave',
+        'Días rest. periodo','Periodo','Renovaciones','Estatus estudiante'];
     var rows = [headers.join(',')];
     $.each(_datosReporte, function (_, r) {
+        var total = parseInt(r.total_renovaciones) || 0;
+        var max   = parseInt(r.max_renovaciones)   || 0;
         rows.push([
             repCsv(r.nombre_completo), repCsv(r.estatus_asignacion), repCsv(r.espacio_codigo),
             repCsv(r.matricula), repCsv(r.programa), repCsv(r.grado), repCsv(r.fecha_ingreso),
-            repCsv(r.fecha_limite_prestamo), repCsv(r.fecha_asignacion_espacio),
-            repCsv(r.fecha_entrega_llave), repCsv(r.dias_restantes),
-            repCsv(r.periodo_asistio === '1' ? 'Activo' : 'Inactivo'), repCsv(r.estatus_estudiante)
+            repCsv(r.fecha_limite_academico), repCsv(r.fecha_asignacion_espacio),
+            repCsv(r.fecha_entrega_llave), repCsv(r.dias_restantes_periodo),
+            repCsv(r.nombre_periodo ? (r.nombre_periodo + ' ' + r.periodo_anio) : 'Sin periodo activo'),
+            repCsv(total + '/' + max), repCsv(r.estatus_estudiante)
         ].join(','));
     });
     var blob = new Blob(['\uFEFF' + rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
@@ -686,13 +698,16 @@ function abrirHistorialPeriodos(idUsuario, nombreAlumno) {
             var totalRenovaciones = 0;
             var html = '';
             $.each(periodos, function (_, p) {
-                var esActivo = (p.activo === 't' || p.activo === true);
-                var renovo   = (p.asistio === 't' || p.asistio === true);
+                var esActivo  = (p.activo  === 't' || p.activo  === true);
+                var esProximo = (p.proximo === 't' || p.proximo === true);
+                var renovo    = (p.asistio === 't' || p.asistio === true);
                 if (renovo) totalRenovaciones++;
 
                 var estadoPeriodoBadge = esActivo
                     ? '<span class="badge badge-success">Activo</span>'
-                    : '<span class="badge badge-secondary">Inactivo</span>';
+                    : esProximo
+                        ? '<span class="badge" style="background:#fd7e14;color:#fff;">Próximo</span>'
+                        : '<span class="badge badge-secondary">Inactivo</span>';
 
                 var renovoBadge = renovo
                     ? '<span style="background:#d4edda;color:#155724;padding:2px 10px;border-radius:4px;font-size:12px;font-weight:600;">Sí renovó</span>'

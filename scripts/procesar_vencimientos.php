@@ -260,6 +260,86 @@ while ($row = pg_fetch_assoc($resVencidas)) {
     $procesados++;
 }
 
+// ─────────────────────────────────────────────────────────────
+// PASO 3 — Aviso de renovación de periodo (1 día antes o el mismo día)
+// ─────────────────────────────────────────────────────────────
+
+log_msg("--- PASO 3: Aviso de renovación de periodo ---");
+
+$resPeriodo = $con->query(
+    "SELECT id, nombre_periodo, anio, fecha_fin AS fecha_fin_periodo
+     FROM   periodos
+     WHERE  activo = true
+     LIMIT  1"
+);
+
+$periodo = $resPeriodo ? pg_fetch_assoc($resPeriodo) : null;
+
+if ($periodo && $periodo['fecha_fin_periodo']) {
+    $fechaFinPeriodo = $periodo['fecha_fin_periodo'];
+    $diasAlFin       = (int) (strtotime($fechaFinPeriodo) - strtotime(date('Y-m-d'))) / 86400;
+
+    // Enviar el día antes (1) o el mismo día (0)
+    if ($diasAlFin === 1 || $diasAlFin === 0) {
+        $cuandoLabel = $diasAlFin === 1 ? 'mañana' : 'hoy';
+        log_msg("Periodo '{$periodo['nombre_periodo']} {$periodo['anio']}' termina $cuandoLabel ($fechaFinPeriodo). Enviando avisos...");
+
+        $resAlumnos = $con->query(
+            "SELECT u.nombre_completo, u.correo_institucional, e.codigo_espacio
+             FROM   asignaciones_espacios a
+             INNER JOIN usuarios u ON a.id_usuario = u.id_usuario
+             INNER JOIN espacios e ON a.id_espacio  = e.id_espacio
+             WHERE  a.estado_asignacion = 'aprobado'
+               AND  a.fecha_fin >= CURRENT_DATE"
+        );
+
+        $nombrePeriodo = $periodo['nombre_periodo'] . ' ' . $periodo['anio'];
+
+        while ($alumno = pg_fetch_assoc($resAlumnos)) {
+            $nombre  = $alumno['nombre_completo'];
+            $correo  = $alumno['correo_institucional'];
+            $espacio = $alumno['codigo_espacio'];
+
+            $asunto = $diasAlFin === 1
+                ? "Recuerda renovar tu espacio — el periodo $nombrePeriodo termina mañana"
+                : "Último día para renovar — el periodo $nombrePeriodo termina hoy";
+
+            $baseUrl = getenv('APP_BASE_URL') ?: 'http://localhost:8000';
+            $cuerpo  = "
+            <div style='font-family:Arial,sans-serif;max-width:600px;margin:0 auto;'>
+              <div style='background:#691C32;padding:20px 24px;border-radius:8px 8px 0 0;'>
+                <h2 style='color:#fff;margin:0;font-size:18px;'>Renovación de espacio – $nombrePeriodo</h2>
+                <p style='color:rgba(255,255,255,.8);margin:4px 0 0;font-size:13px;'>Sistema de Espacios – INAOE</p>
+              </div>
+              <div style='background:#fff;padding:24px;border:1px solid #e0e0e0;border-top:none;border-radius:0 0 8px 8px;'>
+                <p>Estimado(a) <strong>$nombre</strong>,</p>
+                <p>El periodo <strong>$nombrePeriodo</strong> termina el <strong style='color:#c0392b;'>$fechaFinPeriodo</strong>.</p>
+                <p>Tienes asignado el espacio <strong>$espacio</strong>. Si deseas conservarlo para el siguiente periodo, ingresa al sistema y envía tu solicitud de <strong>renovación</strong>.</p>
+                <div style='margin:24px 0;'>
+                  <a href='$baseUrl' style='background:#691C32;color:#fff;padding:10px 22px;border-radius:5px;
+                     text-decoration:none;font-weight:bold;'>Solicitar renovación</a>
+                </div>
+                <p style='font-size:12px;color:#888;'>Si ya enviaste tu solicitud puedes ignorar este mensaje.</p>
+                <hr style='border:none;border-top:1px solid #eee;margin:20px 0;'>
+                <p style='font-size:12px;color:#aaa;'>Dirección de Formación Académica – INAOE</p>
+              </div>
+            </div>";
+
+            if (enviar_correo($correo, $asunto, $cuerpo)) {
+                log_msg("Aviso renovación → $correo (espacio $espacio)");
+                $notificados++;
+            } else {
+                log_msg("ERROR aviso renovación → $correo");
+                $errores++;
+            }
+        }
+    } else {
+        log_msg("Periodo activo termina en $diasAlFin días. No aplica aviso hoy.");
+    }
+} else {
+    log_msg("No hay periodo activo. Sin avisos de renovación.");
+}
+
 $con->closeDB();
 
 log_msg("--- RESUMEN ---");
