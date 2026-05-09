@@ -7,6 +7,10 @@ var oficinasData  = [];
 $(function () {
     loadJerarquia();
 
+    setInterval(function () {
+        if ($('.modal.show').length === 0) loadJerarquia();
+    }, 30000);
+
     $("#form-edificio").on("submit", function (e) {
         e.preventDefault();
         saveEdificioSimple();
@@ -384,8 +388,46 @@ function switchTab(tabId, btn) {
 
 // ─── Reporte de Alumnos ───────────────────────────────────────────────────────
 
-var _CTRL_REP_ALU = '../../controller/espacios/controller_espacios.php';
-var _datosReporte = [];
+var _CTRL_REP_ALU  = '../../controller/espacios/controller_espacios.php';
+var _datosReporte  = [];
+var _periodoActivo = { id: null, nombre_periodo: '', anio: '' };
+
+function abrirModalPeriodo() {
+    // Reset del formulario
+    $('#per-nombre').val('Enero-Julio');
+    $('#per-anio').val(new Date().getFullYear());
+    $('#per-activo').val('1');
+    $('#per-lista-actual').hide();
+    $('#per-lista-hr').hide();
+
+    // Cargar periodos existentes para mostrarlos como referencia
+    $.ajax({
+        url: _CTRL_REP_ALU, type: 'POST', dataType: 'JSON',
+        data: { action: 18 },
+        success: function (periodos) {
+            if (periodos && periodos.length > 0) {
+                var items = periodos.map(function (p) {
+                    var esActivo = (p.activo === 't' || p.activo === true);
+                    var badge = esActivo
+                        ? '<span class="badge badge-success ml-2">Activo</span>'
+                        : '<span class="badge badge-secondary ml-2">Inactivo</span>';
+                    return '<div class="d-flex align-items-center py-1" style="font-size:13px;">'
+                        + '<i class="fas fa-calendar-check mr-2" style="color:#691C32;"></i>'
+                        + '<strong>' + escHtml(p.nombre_periodo) + ' ' + p.anio + '</strong>'
+                        + badge
+                        + '</div>';
+                }).join('');
+                $('#per-lista-items').html(items);
+                $('#per-lista-actual').show();
+                $('#per-lista-hr').show();
+            }
+            $('#modalPeriodo').modal('show');
+        },
+        error: function () {
+            $('#modalPeriodo').modal('show');
+        }
+    });
+}
 
 function cargarReporteAlumnos() {
     $('#tbody-reporte-alumnos').html(
@@ -396,11 +438,44 @@ function cargarReporteAlumnos() {
         data: { action: 13 },
         success: function (data) {
             _datosReporte = data || [];
+            if (_datosReporte.length && _datosReporte[0].nombre_periodo) {
+                _periodoActivo.nombre_periodo = _datosReporte[0].nombre_periodo;
+                _periodoActivo.anio           = _datosReporte[0].periodo_anio;
+                _periodoActivo.id             = _datosReporte[0].id_periodo;
+                var label = _periodoActivo.nombre_periodo + ' ' + _periodoActivo.anio;
+                $('#periodo-nombre-label').text(label);
+                $('#periodo-info-bar').show();
+            }
             renderReporteAlumnos(_datosReporte);
         },
         error: function () { toastr.error('Error al cargar el reporte de alumnos.'); }
     });
 }
+
+$('#form-periodo').on('submit', function (e) {
+    e.preventDefault();
+    var nombre = $('#per-nombre').val();
+    var anio   = $('#per-anio').val();
+    var activo = $('#per-activo').val();
+    if (!nombre || !anio) { toastr.warning('Completa el periodo y el año.'); return; }
+    var $btn = $(this).find('button[type=submit]').prop('disabled', true);
+    $.ajax({
+        url: _CTRL_REP_ALU, type: 'POST', dataType: 'JSON',
+        data: { action: 17, id_periodo: 0, nombre_periodo: nombre, anio: anio, activo: activo },
+        success: function (r) {
+            if (r && r.success) {
+                toastr.success('Periodo registrado correctamente.');
+                $('#modalPeriodo').modal('hide');
+                _datosReporte = [];
+                cargarReporteAlumnos();
+            } else {
+                toastr.error(r && r.error ? r.error : 'No se pudo registrar el periodo.');
+            }
+        },
+        error: function () { toastr.error('Error al registrar periodo.'); },
+        complete: function () { $btn.prop('disabled', false); }
+    });
+});
 
 $('#rf-estatus, #rf-grado, #rf-estatus-est').on('change', function () {
     renderReporteAlumnos(_datosReporte);
@@ -454,10 +529,10 @@ function renderReporteAlumnos(data) {
             diasHtml = '<span class="' + cls + '">' + d + '</span>';
         }
 
-        var p1 = r.periodo_ene_jul_2026 === 'Sí'
-            ? '<span class="periodo-si">Sí</span>' : '<span class="periodo-no">No</span>';
-        var p2 = r.periodo_ago_dic_2026 === 'Sí'
-            ? '<span class="periodo-si">Sí</span>' : '<span class="periodo-no">No</span>';
+        // verde = periodo activo | rojo = sin periodo activo
+        var periodoHtml = r.nombre_periodo
+            ? '<span class="periodo-si">' + escHtml(r.nombre_periodo) + ' ' + (r.periodo_anio || '') + '</span>'
+            : '<span class="periodo-no">Sin periodo activo</span>';
 
         var gradoBadge = '';
         if (r.grado) {
@@ -468,6 +543,10 @@ function renderReporteAlumnos(data) {
                 gradoBadge = '<span class="badge" style="background:#1a1a2e;color:#fff;">Doctorado</span>';
             else gradoBadge = r.grado;
         }
+
+        var btnHistorial = '<button class="btn btn-sm" style="background:#691C32;color:#fff;padding:2px 8px;font-size:11px;" '
+            + 'onclick="abrirHistorialPeriodos(' + r.id_usuario + ',\'' + escJs(r.nombre_completo) + '\')">'
+            + '<i class="fas fa-history mr-1"></i>Periodos</button>';
 
         html += '<tr style="background:' + rowBg + ';border-bottom:1px solid #ececec;">'
             + rTd(r.nombre_completo)
@@ -481,17 +560,16 @@ function renderReporteAlumnos(data) {
             + rTd(r.fecha_asignacion_espacio || '—')
             + rTd(r.fecha_entrega_llave      || '—')
             + rTd(diasHtml)
-            + rTd(p1)
-            + rTd(p2)
+            + rTd(periodoHtml)
             + rTd('<span class="editable-cell" title="Clic para editar" onclick="abrirEditAlumnoRep('
                 + r.id_usuario + ',\''
                 + escJs(r.nombre_completo) + '\',\''
                 + escJs(r.estatus_estudiante) + '\','
-                + (r.periodo_ene_jul_2026 === 'Sí' ? 1 : 0) + ','
-                + (r.periodo_ago_dic_2026 === 'Sí' ? 1 : 0) + ',\''
+                + (r.periodo_asistio === '1' ? 1 : 0) + ',\''
                 + escJs(r.fecha_entrega_llave || '') + '\','
                 + (r.id_asignacion || 0)
                 + ')">' + escHtml(r.estatus_estudiante || 'Activo') + ' <i class="fas fa-pencil-alt" style="font-size:10px;color:#aaa;"></i></span>')
+            + rTd(btnHistorial)
             + '</tr>';
     });
 
@@ -506,13 +584,16 @@ function escHtml(s) {
     return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
 
-function abrirEditAlumnoRep(idUsuario, nombre, estatusEst, p1, p2, fechaLlave, idAsig) {
+function abrirEditAlumnoRep(idUsuario, nombre, estatusEst, periodoAsistio, fechaLlave, idAsig) {
     $('#rep-edit-id-usuario').val(idUsuario);
     $('#rep-edit-id-asignacion').val(idAsig);
     $('#rep-edit-nombre-label').text(nombre);
     $('#rep-edit-estatus-est').val(estatusEst || 'Activo');
-    $('#rep-edit-p1').prop('checked', p1 == 1);
-    $('#rep-edit-p2').prop('checked', p2 == 1);
+    $('#rep-edit-periodo').prop('checked', periodoAsistio == 1);
+    var periodoLabel = _periodoActivo.nombre_periodo
+        ? 'Periodo ' + _periodoActivo.nombre_periodo + ' ' + _periodoActivo.anio
+        : 'Periodo actual';
+    $('#rep-edit-periodo-label').text(periodoLabel);
     $('#rep-edit-fecha-llave').val(fechaLlave || '');
     $('#rep-edit-llave-group').toggle(idAsig > 0);
     $('#modalEditAlumnoRep').modal('show');
@@ -520,39 +601,48 @@ function abrirEditAlumnoRep(idUsuario, nombre, estatusEst, p1, p2, fechaLlave, i
 
 $('#form-edit-alumno-rep').on('submit', function (e) {
     e.preventDefault();
-    var idUsuario = $('#rep-edit-id-usuario').val();
-    var idAsig    = $('#rep-edit-id-asignacion').val();
-    var payload1  = {
-        action:              14,
-        id_usuario:          idUsuario,
-        estatus_estudiante:  $('#rep-edit-estatus-est').val(),
-        periodo_ene_jul_2026: $('#rep-edit-p1').is(':checked') ? 1 : 0,
-        periodo_ago_dic_2026: $('#rep-edit-p2').is(':checked') ? 1 : 0
-    };
-
-    var requests = [$.ajax({ url: _CTRL_REP_ALU, type: 'POST', dataType: 'JSON', data: payload1 })];
+    var idUsuario  = $('#rep-edit-id-usuario').val();
+    var idAsig     = parseInt($('#rep-edit-id-asignacion').val()) || 0;
+    var nuevoEst   = $('#rep-edit-estatus-est').val();
+    var nuevoPer   = $('#rep-edit-periodo').is(':checked') ? '1' : '0';
+    var $btn       = $(this).find('button[type=submit]').prop('disabled', true);
 
     if (idAsig > 0) {
-        requests.push($.ajax({
-            url: _CTRL_REP_ALU, type: 'POST', dataType: 'JSON',
-            data: { action: 15, id_asignacion: idAsig, fecha_entrega_llave: $('#rep-edit-fecha-llave').val() }
-        }));
+        $.post(_CTRL_REP_ALU, { action: 15, id_asignacion: idAsig, fecha_entrega_llave: $('#rep-edit-fecha-llave').val() });
     }
 
-    $.when.apply($, requests).done(function () {
-        toastr.success('Datos actualizados.');
-        $('#modalEditAlumnoRep').modal('hide');
-        _datosReporte = [];
-        cargarReporteAlumnos();
-    }).fail(function () {
-        toastr.error('Error al guardar.');
+    $.ajax({
+        url:      _CTRL_REP_ALU,
+        type:     'POST',
+        dataType: 'json',
+        data: {
+            action:             14,
+            id_usuario:         idUsuario,
+            estatus_estudiante: nuevoEst,
+            periodo_asistio:    nuevoPer
+        },
+        success: function (r) {
+            if (r && r.success === false) {
+                toastr.error(r.error || 'Error al guardar.');
+            } else {
+                toastr.success('Datos actualizados.');
+                $('#modalEditAlumnoRep').modal('hide');
+            }
+        },
+        error: function () {
+            toastr.error('Error de conexión al guardar.');
+        },
+        complete: function () {
+            $btn.prop('disabled', false);
+            cargarReporteAlumnos();
+        }
     });
 });
 
 function exportarReporteCSV() {
     var headers = ['Nombre','Estatus asignación','Espacio','Matrícula','Programa','Grado',
         'Ingreso','F. Límite préstamo','F. Asignación','F. Entrega llave',
-        'Días restantes','Periodo Ene-Jul 2026','Periodo Ago-Dic 2026','Estatus estudiante'];
+        'Días restantes','Periodo','Estatus estudiante'];
     var rows = [headers.join(',')];
     $.each(_datosReporte, function (_, r) {
         rows.push([
@@ -560,7 +650,7 @@ function exportarReporteCSV() {
             repCsv(r.matricula), repCsv(r.programa), repCsv(r.grado), repCsv(r.fecha_ingreso),
             repCsv(r.fecha_limite_prestamo), repCsv(r.fecha_asignacion_espacio),
             repCsv(r.fecha_entrega_llave), repCsv(r.dias_restantes),
-            repCsv(r.periodo_ene_jul_2026), repCsv(r.periodo_ago_dic_2026), repCsv(r.estatus_estudiante)
+            repCsv(r.periodo_asistio === '1' ? 'Activo' : 'Inactivo'), repCsv(r.estatus_estudiante)
         ].join(','));
     });
     var blob = new Blob(['\uFEFF' + rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
@@ -570,6 +660,71 @@ function exportarReporteCSV() {
     document.body.appendChild(a); a.click(); document.body.removeChild(a);
 }
 function repCsv(v) { return '"' + String(v === null || v === undefined ? '' : v).replace(/"/g,'""') + '"'; }
+
+// ─── Historial de periodos por alumno ─────────────────────────────────────────
+
+function abrirHistorialPeriodos(idUsuario, nombreAlumno) {
+    $('#hist-nombre-alumno').text(nombreAlumno);
+    $('#tbody-historial-periodos').html(
+        '<tr><td colspan="4" class="text-center py-3"><i class="fas fa-spinner fa-spin mr-2"></i>Cargando...</td></tr>'
+    );
+    $('#hist-resumen').text('');
+    $('#modalHistorialPeriodos').modal('show');
+
+    $.ajax({
+        url: _CTRL_REP_ALU, type: 'POST', dataType: 'JSON',
+        data: { action: 19, id_usuario: idUsuario },
+        success: function (periodos) {
+            if (!periodos || !periodos.length) {
+                $('#tbody-historial-periodos').html(
+                    '<tr><td colspan="4" class="text-center text-muted py-3">Sin periodos registrados en el sistema.</td></tr>'
+                );
+                $('#hist-resumen').text('No hay periodos registrados en el sistema.');
+                return;
+            }
+
+            var totalRenovaciones = 0;
+            var html = '';
+            $.each(periodos, function (_, p) {
+                var esActivo = (p.activo === 't' || p.activo === true);
+                var renovo   = (p.asistio === 't' || p.asistio === true);
+                if (renovo) totalRenovaciones++;
+
+                var estadoPeriodoBadge = esActivo
+                    ? '<span class="badge badge-success">Activo</span>'
+                    : '<span class="badge badge-secondary">Inactivo</span>';
+
+                var renovoBadge = renovo
+                    ? '<span style="background:#d4edda;color:#155724;padding:2px 10px;border-radius:4px;font-size:12px;font-weight:600;">Sí renovó</span>'
+                    : '<span style="background:#f8d7da;color:#721c24;padding:2px 10px;border-radius:4px;font-size:12px;font-weight:600;">No renovó</span>';
+
+                html += '<tr>'
+                    + '<td><strong>' + escHtml(p.nombre_periodo) + '</strong></td>'
+                    + '<td class="text-center">' + p.anio + '</td>'
+                    + '<td class="text-center">' + estadoPeriodoBadge + '</td>'
+                    + '<td class="text-center">' + renovoBadge + '</td>'
+                    + '</tr>';
+            });
+
+            $('#tbody-historial-periodos').html(html);
+
+            var total = periodos.length;
+            var noRenovo = total - totalRenovaciones;
+            var resumen = 'Renovó ' + totalRenovaciones + ' de ' + total + ' periodo(s).';
+            if (noRenovo > 0) {
+                resumen += ' No renovó en ' + noRenovo + ' periodo(s).';
+            }
+            $('#hist-resumen').html(
+                '<i class="fas fa-chart-bar mr-2"></i>' + resumen
+            );
+        },
+        error: function () {
+            $('#tbody-historial-periodos').html(
+                '<tr><td colspan="4" class="text-center text-danger py-3">Error al cargar historial.</td></tr>'
+            );
+        }
+    });
+}
 
 // ─── logout ───────────────────────────────────────────────────────────────────
 

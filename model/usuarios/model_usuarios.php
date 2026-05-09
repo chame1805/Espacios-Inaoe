@@ -33,7 +33,7 @@ class usuarios
         return auth_send_email($correo, $subject, $html);
     }
 
-    /* ---- Listar todos los usuarios activos ---- */
+    /* ---- Listar todos los alumnos (activos e inactivos) ---- */
     public function listUser()
     {
         $con = new DBconnection();
@@ -45,18 +45,39 @@ class usuarios
                                    COALESCE(p.nombre_programa, 'N/A') AS programa,
                                    u.nivel_academico, u.fecha_ingreso, u.semestre_actual,
                                    DATE(u.fecha_registro) AS fecha_registro,
-                                   u.activo
+                                   u.activo,
+                                   u.email_verificado_at
                             FROM usuarios u
                             INNER JOIN roles r ON u.id_rol = r.id_rol
                             LEFT JOIN programas_academicos p ON u.id_programa = p.id_programa
-                            WHERE u.activo = true AND r.nombre = 'alumno'
-                            ORDER BY u.id_usuario");
+                            WHERE r.nombre = 'alumno'
+                            ORDER BY u.activo DESC, u.id_usuario");
         $data = [];
         while ($row = pg_fetch_assoc($res)) {
             $data[] = $row;
         }
         $con->closeDB();
         return $data;
+    }
+
+    /* ---- Activar cuenta manualmente (sin correo) ---- */
+    public function activateUserByAdmin($id_usuario)
+    {
+        $con = new DBconnection();
+        $con->openDB();
+        $res = $con->queryParams(
+            "UPDATE usuarios
+             SET activo                      = true,
+                 email_verificado_at         = NOW(),
+                 activation_token            = NULL,
+                 activation_token_expires_at = NULL,
+                 updated_at                  = NOW()
+             WHERE id_usuario = $1",
+            [intval($id_usuario)]
+        );
+        $ok = $res && pg_affected_rows($res) > 0;
+        $con->closeDB();
+        return ['success' => $ok];
     }
 
     /* ---- Info de un usuario (para cuenta) ---- */
@@ -131,6 +152,138 @@ class usuarios
         return true;
     }
 
+    /* ---- Actualizar datos propios del usuario ---- */
+    public function updateMisDatos($id_usuario, $nombre, $matricula, $correo, $telefono,
+                                   $nivel_academico, $id_programa, $fecha_ingreso)
+    {
+        require_once __DIR__ . '/../../services/auth_mailer.php';
+
+        $con = new DBconnection();
+        $con->openDB();
+        $id = intval($id_usuario);
+
+        // Obtener correo actual
+        $rowActual = pg_fetch_assoc($con->queryParams(
+            "SELECT correo_institucional, nombre_completo FROM usuarios WHERE id_usuario = \$1", [$id]
+        ));
+        $correoActual = $rowActual['correo_institucional'] ?? '';
+        $nombreUser   = trim($nombre) ?: ($rowActual['nombre_completo'] ?? '');
+        $correoNuevo  = trim($correo);
+        $emailCambia  = $correoNuevo && strtolower($correoNuevo) !== strtolower($correoActual);
+
+        // Actualizar todo excepto el correo (si cambia, queda pendiente)
+        $con->queryParams(
+            "UPDATE usuarios
+             SET nombre_completo = \$1, matricula = \$2, telefono = \$3,
+                 nivel_academico = \$4, id_programa = \$5, fecha_ingreso = \$6,
+                 updated_at = NOW()
+             WHERE id_usuario = \$7",
+            [
+                trim($nombre),
+                trim($matricula),
+                trim($telefono),
+                $nivel_academico ?: null,
+                $id_programa     ?: null,
+                $fecha_ingreso   ?: null,
+                $id
+            ]
+        );
+
+        $result = ['success' => true, 'email_pendiente' => false];
+
+        if ($emailCambia) {
+            $token   = bin2hex(random_bytes(32));
+            $expiry  = date('Y-m-d H:i:s', strtotime('+24 hours'));
+
+            $con->queryParams(
+                "UPDATE usuarios
+                 SET pending_email = \$1, email_change_token = \$2,
+                     email_change_token_expires_at = \$3
+                 WHERE id_usuario = \$4",
+                [$correoNuevo, $token, $expiry, $id]
+            );
+
+            $base = $_ENV['APP_BASE_URL'] ?? getenv('APP_BASE_URL') ?? '';
+            if (!$base) {
+                $envFile = __DIR__ . '/../../.env';
+                if (file_exists($envFile)) {
+                    foreach (file($envFile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) {
+                        if (strpos(trim($line), '#') === 0) continue;
+                        [$k, $v] = array_pad(explode('=', $line, 2), 2, '');
+                        if (trim($k) === 'APP_BASE_URL') { $base = trim($v); break; }
+                    }
+                }
+            }
+            $linkConfirmar = rtrim($base, '/') . '/controller/usuarios/controller_usuarios.php?action=confirm_email&token=' . urlencode($token);
+
+            // Correo al nuevo email: verificación
+            auth_send_email(
+                $correoNuevo,
+                'Confirma tu nuevo correo - Sistema INAOE',
+                '<p>Hola ' . htmlspecialchars($nombreUser, ENT_QUOTES, 'UTF-8') . ',</p>'
+                . '<p>Se solicitó cambiar el correo de tu cuenta en el Sistema INAOE a esta dirección.</p>'
+                . '<p>Para confirmar, haz clic en el siguiente enlace:</p>'
+                . '<p><a href="' . htmlspecialchars($linkConfirmar, ENT_QUOTES, 'UTF-8') . '">Confirmar nuevo correo</a></p>'
+                . '<p>El enlace vence en 24 horas. Si no solicitaste este cambio, ignora este mensaje.</p>'
+            );
+
+            // Correo al email anterior: aviso de seguridad
+            if ($correoActual) {
+                auth_send_email(
+                    $correoActual,
+                    'Aviso de seguridad: cambio de correo solicitado - INAOE',
+                    '<p>Hola ' . htmlspecialchars($nombreUser, ENT_QUOTES, 'UTF-8') . ',</p>'
+                    . '<p>Se solicitó cambiar el correo de tu cuenta a <strong>' . htmlspecialchars($correoNuevo, ENT_QUOTES, 'UTF-8') . '</strong>.</p>'
+                    . '<p>El cambio se aplicará solo si se confirma desde el nuevo correo.</p>'
+                    . '<p>Si no fuiste tú, comunícate con el administrador del sistema de inmediato.</p>'
+                );
+            }
+
+            $result['email_pendiente'] = true;
+            $result['mensaje'] = 'Los demás datos se guardaron. Revisa <strong>' . htmlspecialchars($correoNuevo, ENT_QUOTES, 'UTF-8') . '</strong> para confirmar el cambio de correo.';
+        }
+
+        $con->closeDB();
+        return $result;
+    }
+
+    /* ---- Confirmar cambio de correo por token ---- */
+    public function confirmEmailChange($token)
+    {
+        $con = new DBconnection();
+        $con->openDB();
+
+        $res = $con->queryParams(
+            "SELECT id_usuario, pending_email, email_change_token_expires_at
+             FROM usuarios
+             WHERE email_change_token = \$1 AND pending_email IS NOT NULL",
+            [trim($token)]
+        );
+        $row = pg_fetch_assoc($res);
+
+        if (!$row) {
+            $con->closeDB();
+            return ['success' => false, 'message' => 'Token inválido.'];
+        }
+        if (strtotime($row['email_change_token_expires_at']) < time()) {
+            $con->closeDB();
+            return ['success' => false, 'message' => 'El enlace de verificación ha vencido.'];
+        }
+
+        $con->queryParams(
+            "UPDATE usuarios
+             SET correo_institucional              = pending_email,
+                 pending_email                    = NULL,
+                 email_change_token               = NULL,
+                 email_change_token_expires_at    = NULL,
+                 updated_at                       = NOW()
+             WHERE id_usuario = \$1",
+            [intval($row['id_usuario'])]
+        );
+        $con->closeDB();
+        return ['success' => true];
+    }
+
     /* ---- Cambiar contraseña (sin verificar actual, admin) ---- */
     public function updatePasswordWithoutCheck($id_usuario, $newPassword)
     {
@@ -168,24 +321,28 @@ class usuarios
                 [$id]
             );
 
-            // Desligar al usuario como aprobador/revisor en registros de otros alumnos
-            $con->queryParams(
-                "UPDATE asignaciones_espacios SET id_aprobado_por = NULL WHERE id_aprobado_por = $1",
-                [$id]
-            );
-            $con->queryParams(
-                "UPDATE solicitudes_espacios SET revisado_por = NULL WHERE revisado_por = $1",
-                [$id]
-            );
+            // Desligar referencias FK en otras tablas
+            $con->queryParams("UPDATE asignaciones_espacios SET id_aprobado_por = NULL WHERE id_aprobado_por = $1", [$id]);
+            $con->queryParams("UPDATE solicitudes_espacios SET revisado_por = NULL WHERE revisado_por = $1", [$id]);
+            $con->queryParams("UPDATE historial_tramites SET cambiado_por = NULL WHERE cambiado_por = $1", [$id]);
+            $con->queryParams("UPDATE expedientes_grado SET id_tutor = NULL WHERE id_tutor = $1", [$id]);
+            $con->queryParams("UPDATE documentos_expediente SET revisado_por = NULL WHERE revisado_por = $1", [$id]);
+            $con->queryParams("UPDATE validaciones_expediente SET id_validador = NULL WHERE id_validador = $1", [$id]);
 
-            // Eliminar sus asignaciones y solicitudes
+            // Eliminar registros propios del usuario
+            $con->queryParams("DELETE FROM notificaciones WHERE id_usuario = $1", [$id]);
+            $con->queryParams("DELETE FROM validaciones_expediente WHERE id_validador = $1", [$id]);
+            $con->queryParams("DELETE FROM documentos_expediente WHERE revisado_por = $1", [$id]);
+            $con->queryParams("DELETE FROM expedientes_grado WHERE id_alumno = $1", [$id]);
+            $con->queryParams("DELETE FROM reportes WHERE generado_por = $1", [$id]);
             $con->queryParams("DELETE FROM asignaciones_espacios WHERE id_usuario = $1", [$id]);
             $con->queryParams("DELETE FROM solicitudes_espacios WHERE id_usuario = $1", [$id]);
 
             // Eliminar el usuario completamente
             $r = $con->queryParams("DELETE FROM usuarios WHERE id_usuario = $1", [$id]);
+            $ok = $r && pg_affected_rows($r) > 0;
             $con->closeDB();
-            return (pg_affected_rows($r) > 0)
+            return $ok
                 ? ['status' => 'success', 'message' => 'Usuario eliminado correctamente.']
                 : ['status' => 'error',   'message' => 'Error al eliminar usuario.'];
         } catch (Exception $e) {

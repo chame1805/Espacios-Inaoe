@@ -4,6 +4,10 @@ $(function () {
     $(".loader").fadeOut("slow");
     $("#info").removeClass("d-none");
     listUser();
+
+    setInterval(function () {
+        if ($('.modal.show').length === 0) listUser();
+    }, 30000);
 });
 
 function validatePasswordRules(password) {
@@ -23,7 +27,15 @@ function listUser() {
             var count = 0;
             $.each(result, function (i, v) {
                 count++;
-                table += "<tr>"
+                var activada = v.email_verificado_at && v.email_verificado_at !== "";
+                var estadoBadge = activada
+                    ? "<span class='badge badge-success'>Cuenta activada</span>"
+                    : "<span class='badge badge-secondary'>Cuenta desactivada</span>";
+                var btnActivar = !activada
+                    ? "  <button class='btn btn-success btn-sm mr-1' onclick='activateUser(" + v.id_usuario + ")' title='Activar cuenta'><i class='fas fa-user-check'></i></button>"
+                    : "";
+                var rowStyle = activada ? "" : " style='opacity:.75;'";
+                table += "<tr" + rowStyle + ">"
                     + "<td class='text-center'>" + v.id_usuario + "</td>"
                     + "<td>" + v.nombre_completo + "</td>"
                     + "<td>" + v.correo_institucional + "</td>"
@@ -31,14 +43,16 @@ function listUser() {
                     + "<td class='text-center'><span class='badge " + badgeRol(v.rol) + "'>" + capitalise(v.rol) + "</span></td>"
                     + "<td>" + v.programa + "</td>"
                     + "<td class='text-center'>" + v.fecha_registro + "</td>"
+                    + "<td class='text-center'>" + estadoBadge + "</td>"
                     + "<td class='text-center'>"
+                    + btnActivar
                     + "  <button class='btn btn-warning btn-sm mr-1' onclick='editUser(" + v.id_usuario + ")' title='Editar'><i class='fas fa-edit'></i></button>"
                     + "  <button class='btn btn-info btn-sm mr-1' onclick='changePasswordAdmin(" + v.id_usuario + ")' title='Cambiar contraseña'><i class='fas fa-key'></i></button>"
                     + "  <button class='btn btn-danger btn-sm' onclick='deleteUser(" + v.id_usuario + ")' title='Eliminar'><i class='fas fa-trash'></i></button>"
                     + "</td></tr>";
             });
             $("#pf").text(count);
-            $("#table-users").html(count > 0 ? table : "<tr><td colspan='8' class='text-center text-muted'>No hay usuarios registrados</td></tr>");
+            $("#table-users").html(count > 0 ? table : "<tr><td colspan='9' class='text-center text-muted'>No hay usuarios registrados</td></tr>");
         }
     });
 }
@@ -236,6 +250,39 @@ function deleteUser(id) {
     });
 }
 
+/* ===== ACTIVAR CUENTA (ADMIN) ===== */
+function activateUser(id) {
+    bootbox.confirm({
+        title: "<h5>Activar cuenta</h5>",
+        message: "¿Activar esta cuenta manualmente? El alumno podrá iniciar sesión sin necesidad de confirmar por correo.",
+        buttons: {
+            cancel:  { label: "Cancelar", className: "btnCancel" },
+            confirm: { label: "Activar cuenta", className: "btn-success" }
+        },
+        closeButton: false,
+        callback: function (ok) {
+            if (!ok) return;
+            $.ajax({
+                url: "../../controller/usuarios/controller_usuarios.php",
+                type: "POST",
+                dataType: "JSON",
+                data: { action: 13, id_usuario: id },
+                success: function (r) {
+                    if (r.success) {
+                        toastr.success("Cuenta activada correctamente.");
+                        listUser();
+                    } else {
+                        toastr.error("No se pudo activar la cuenta.");
+                    }
+                },
+                error: function () {
+                    toastr.error("Error al activar la cuenta.");
+                }
+            });
+        }
+    });
+}
+
 /* ===== CAMBIAR CONTRASEÑA (ADMIN) ===== */
 function changePasswordAdmin(id) {
     bootbox.prompt({
@@ -328,7 +375,7 @@ $("#form-registro-alumno-admin").on("submit", function (e) {
     var payload = {
         action: 3,
         nombre:        $("#admin-reg-nombre").val().trim(),
-        apellidos:     $("#admin-reg-apellidos").val().trim(),
+        apellidos:     "",
         matricula:     $("#admin-reg-matricula").val().trim(),
         grado_en_curso:$("#admin-reg-grado").val().trim(),
         programa:      $("#admin-reg-programa").val().trim(),
@@ -338,7 +385,7 @@ $("#form-registro-alumno-admin").on("submit", function (e) {
         password:      $("#admin-reg-password").val()
     };
 
-    if (!payload.nombre || !payload.apellidos || !payload.matricula || !payload.grado_en_curso ||
+    if (!payload.nombre || !payload.matricula || !payload.grado_en_curso ||
         !payload.programa || !payload.ingreso || !payload.correo || !payload.password) {
         toastr.warning("Completa todos los campos obligatorios.");
         return;

@@ -63,9 +63,14 @@ $rol    = $_SESSION['rol']  ?? '';
                 <h5 class="mb-0" style="color:#691C32;font-weight:700;">
                     <i class="fas fa-door-open mr-2"></i>Gestión de Espacios por Oficina
                 </h5>
-                <button class="btn btn-success" id="btnNuevoEspacio">
-                    <i class="fas fa-plus mr-1"></i> Nuevo Espacio
-                </button>
+                <div style="display:flex;gap:8px;">
+                    <button class="btn btn-success" id="btnNuevoEspacio">
+                        <i class="fas fa-plus mr-1"></i> Nuevo Espacio
+                    </button>
+                    <button class="btn btn-danger" id="btnEliminarEspacio">
+                        <i class="fas fa-trash mr-1"></i> Eliminar Espacio
+                    </button>
+                </div>
             </div>
 
             <div class="alert alert-light border mb-3" id="resumen-oficina" style="display:none;"></div>
@@ -102,6 +107,38 @@ $rol    = $_SESSION['rol']  ?? '';
     </div>
 </div>
 
+<!-- MODAL ELIMINAR ESPACIO -->
+<div class="modal fade" id="modalEliminarEspacio" tabindex="-1" role="dialog">
+    <div class="modal-dialog modal-dialog-centered" role="document">
+        <div class="modal-content">
+            <div class="modal-header" style="background:#691C32;color:#fff;">
+                <h5 class="modal-title"><i class="fas fa-trash mr-2"></i>Eliminar Espacio</h5>
+                <button type="button" class="close text-white" data-dismiss="modal"><span>&times;</span></button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label>Selecciona el espacio a eliminar</label>
+                    <select class="form-control" id="del-espacio-sel"></select>
+                </div>
+                <div class="alert alert-danger py-2 px-3" style="font-size:13px;">
+                    <i class="fas fa-exclamation-triangle mr-1"></i>
+                    Esta acción cancela asignaciones y solicitudes activas del espacio.
+                </div>
+                <div class="form-group mb-0">
+                    <label>Para confirmar, escribe el nombre del espacio: <strong id="del-espacio-nombre" style="color:#691C32;"></strong></label>
+                    <input type="text" class="form-control mt-1" id="del-espacio-confirm" placeholder="Escribe el nombre exacto..." autocomplete="off">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-danger" id="btnConfirmarEliminar" disabled>
+                    <i class="fas fa-trash mr-1"></i> Eliminar
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <div class="modal fade" id="modalEspacio" tabindex="-1" role="dialog">
     <div class="modal-dialog" role="document">
         <div class="modal-content">
@@ -123,18 +160,6 @@ $rol    = $_SESSION['rol']  ?? '';
 
                     <div class="row">
                         <div class="col-md-6 form-group">
-                            <label>Tipo <span class="text-danger">*</span></label>
-                            <select class="form-control" id="esp-tipo-sel">
-                                <option value="cubiculo">Cubículo</option>
-                                <option value="aula">Aula</option>
-                                <option value="laboratorio">Laboratorio</option>
-                                <option value="auditorio">Auditorio</option>
-                                <option value="sala_reuniones">Sala de Reuniones</option>
-                                <option value="biblioteca">Biblioteca</option>
-                                <option value="otro">Otro</option>
-                            </select>
-                        </div>
-                        <div class="col-md-6 form-group">
                             <label>Estado</label>
                             <select class="form-control" id="esp-estado-sel">
                                 <option value="disponible">Disponible</option>
@@ -149,10 +174,6 @@ $rol    = $_SESSION['rol']  ?? '';
                         <div class="col-md-6 form-group">
                             <label>Piso</label>
                             <input type="number" class="form-control" id="esp-piso-inp" min="1" value="1">
-                        </div>
-                        <div class="col-md-6 form-group">
-                            <label>Capacidad</label>
-                            <input type="number" class="form-control" id="esp-capacidad-inp" min="1" value="1">
                         </div>
                     </div>
 
@@ -191,9 +212,19 @@ window.ID_ADMIN         = "<?= isset($_SESSION['id_usuario']) ? intval($_SESSION
                     </div>
                     <div class="form-group">
                         <label>Alumno <span class="text-danger">*</span></label>
-                        <select class="form-control" id="asig-id-alumno" required>
-                            <option value="">Seleccionar alumno...</option>
-                        </select>
+                        <div style="position:relative;">
+                            <input type="text" class="form-control" id="asig-buscar-alumno"
+                                   placeholder="Buscar por nombre o matrícula..." autocomplete="off">
+                            <div id="asig-lista-alumnos"
+                                 style="position:absolute;z-index:1055;width:100%;max-height:210px;
+                                        overflow-y:auto;display:none;background:#fff;
+                                        border:1px solid #ced4da;border-top:none;
+                                        border-radius:0 0 4px 4px;
+                                        box-shadow:0 4px 12px rgba(0,0,0,.15);">
+                            </div>
+                        </div>
+                        <input type="hidden" id="asig-id-alumno">
+                        <small id="asig-alumno-seleccionado" class="text-success font-weight-bold" style="display:none;"></small>
                     </div>
                     <div id="asig-info-formula" class="alert alert-info py-2 px-3 mb-3" style="font-size:13px;display:none;"></div>
                     <div class="row">

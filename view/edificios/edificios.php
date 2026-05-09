@@ -141,9 +141,19 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
                     <h5 class="mb-0" style="color:#691C32;font-weight:700;">
                         <i class="fas fa-table mr-2"></i>Reporte de Asignación de Espacios por Alumno
                     </h5>
-                    <button class="btn btn-outline-secondary btn-sm" onclick="exportarReporteCSV()">
-                        <i class="fas fa-file-csv mr-1"></i> Exportar CSV
-                    </button>
+                    <div style="display:flex;gap:8px;">
+                        <button class="btn btn-outline-primary btn-sm" onclick="abrirModalPeriodo()">
+                            <i class="fas fa-calendar-alt mr-1"></i> Registrar Periodo
+                        </button>
+                        <button class="btn btn-outline-secondary btn-sm" onclick="exportarReporteCSV()">
+                            <i class="fas fa-file-csv mr-1"></i> Exportar CSV
+                        </button>
+                    </div>
+                </div>
+                <!-- Info periodo activo -->
+                <div id="periodo-info-bar" class="alert alert-light border py-2 px-3 mb-3" style="font-size:13px;display:none;">
+                    <i class="fas fa-calendar-check mr-1 text-primary"></i>
+                    Periodo activo: <strong id="periodo-nombre-label">—</strong>
                 </div>
 
                 <!-- Filtros -->
@@ -199,9 +209,9 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
                                         <th>F. Asignación espacio</th>
                                         <th>F. Entrega de llave</th>
                                         <th>Días restantes</th>
-                                        <th>Periodo Ene–Jul 2026</th>
-                                        <th>Periodo Ago–Dic 2026</th>
+                                        <th id="th-periodo">Periodo</th>
                                         <th>Estatus del estudiante</th>
+                                        <th class="text-center">Historial</th>
                                     </tr>
                                 </thead>
                                 <tbody id="tbody-reporte-alumnos"></tbody>
@@ -325,27 +335,12 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
                             <option value="Egresado">Egresado</option>
                         </select>
                     </div>
-                    <div class="row">
-                        <div class="col-6">
-                            <div class="form-group">
-                                <label>Periodo Ene–Jul 2026</label>
-                                <div class="d-flex align-items-center" style="gap:10px;margin-top:6px;">
-                                    <div class="custom-control custom-switch">
-                                        <input type="checkbox" class="custom-control-input" id="rep-edit-p1">
-                                        <label class="custom-control-label" for="rep-edit-p1">Sí</label>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="col-6">
-                            <div class="form-group">
-                                <label>Periodo Ago–Dic 2026</label>
-                                <div class="d-flex align-items-center" style="gap:10px;margin-top:6px;">
-                                    <div class="custom-control custom-switch">
-                                        <input type="checkbox" class="custom-control-input" id="rep-edit-p2">
-                                        <label class="custom-control-label" for="rep-edit-p2">Sí</label>
-                                    </div>
-                                </div>
+                    <div class="form-group">
+                        <label id="rep-edit-periodo-label">Periodo</label>
+                        <div class="d-flex align-items-center" style="gap:10px;margin-top:6px;">
+                            <div class="custom-control custom-switch">
+                                <input type="checkbox" class="custom-control-input" id="rep-edit-periodo">
+                                <label class="custom-control-label" for="rep-edit-periodo">Asistió este periodo</label>
                             </div>
                         </div>
                     </div>
@@ -359,6 +354,90 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
                     <button type="submit" class="btn btn-success"><i class="fas fa-save mr-1"></i> Guardar</button>
                 </div>
             </form>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL REGISTRAR PERIODO -->
+<div class="modal fade" id="modalPeriodo" tabindex="-1" role="dialog">
+    <div class="modal-dialog modal-dialog-centered" role="document">
+        <div class="modal-content">
+            <div class="modal-header" style="background:#691C32;color:#fff;">
+                <h5 class="modal-title"><i class="fas fa-calendar-alt mr-2"></i>Registrar Periodo</h5>
+                <button type="button" class="close text-white" data-dismiss="modal"><span>&times;</span></button>
+            </div>
+            <form id="form-periodo">
+                <div class="modal-body">
+                    <!-- Periodos actualmente registrados -->
+                    <div id="per-lista-actual" class="mb-3" style="display:none;">
+                        <label style="font-size:12px;font-weight:600;color:#555;">Periodos registrados:</label>
+                        <div id="per-lista-items"></div>
+                    </div>
+                    <hr id="per-lista-hr" style="display:none;">
+                    <div class="form-group">
+                        <label>Periodo <span class="text-danger">*</span></label>
+                        <select class="form-control" id="per-nombre" required>
+                            <option value="Enero-Julio">Enero - Julio</option>
+                            <option value="Agosto-Diciembre">Agosto - Diciembre</option>
+                        </select>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 form-group">
+                            <label>Año <span class="text-danger">*</span></label>
+                            <input type="number" class="form-control" id="per-anio"
+                                   min="2020" max="2099" required>
+                        </div>
+                        <div class="col-md-6 form-group">
+                            <label>Status</label>
+                            <select class="form-control" id="per-activo">
+                                <option value="1">Activo</option>
+                                <option value="0">Inactivo</option>
+                            </select>
+                        </div>
+                    </div>
+                    <small class="text-muted">
+                        <i class="fas fa-info-circle mr-1"></i>
+                        Solo puede haber un periodo activo a la vez. Al activar uno, el otro se desactivará automáticamente.
+                    </small>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btnCancel" data-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-success"><i class="fas fa-save mr-1"></i> Guardar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL HISTORIAL DE PERIODOS POR ALUMNO -->
+<div class="modal fade" id="modalHistorialPeriodos" tabindex="-1" role="dialog">
+    <div class="modal-dialog modal-dialog-centered modal-lg" role="document">
+        <div class="modal-content">
+            <div class="modal-header" style="background:#1a1a2e;color:#fff;">
+                <h5 class="modal-title"><i class="fas fa-history mr-2"></i>Historial de Periodos — <span id="hist-nombre-alumno"></span></h5>
+                <button type="button" class="close text-white" data-dismiss="modal"><span>&times;</span></button>
+            </div>
+            <div class="modal-body">
+                <div id="hist-resumen" class="alert alert-secondary py-2 px-3 mb-3" style="font-size:13px;"></div>
+                <div class="table-responsive">
+                    <table class="table table-bordered table-sm mb-0">
+                        <thead style="background:#691C32;color:#fff;">
+                            <tr>
+                                <th>Periodo</th>
+                                <th class="text-center">Año</th>
+                                <th class="text-center">Estado periodo</th>
+                                <th class="text-center">Renovó</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tbody-historial-periodos">
+                            <tr><td colspan="4" class="text-center text-muted">Cargando...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btnCancel" data-dismiss="modal">Cerrar</button>
+            </div>
         </div>
     </div>
 </div>

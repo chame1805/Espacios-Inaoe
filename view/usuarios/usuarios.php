@@ -91,6 +91,7 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
                                     <th class="text-center">Rol</th>
                                     <th>Programa</th>
                                     <th class="text-center">Registro</th>
+                                    <th class="text-center">Estado cuenta</th>
                                     <th class="text-center">Acciones</th>
                                 </tr>
                             </thead>
@@ -202,15 +203,9 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
             </div>
             <form id="form-registro-alumno-admin">
                 <div class="modal-body">
-                    <div class="row">
-                        <div class="col-md-6 form-group">
-                            <label>Nombre *</label>
-                            <input type="text" class="form-control" id="admin-reg-nombre" required>
-                        </div>
-                        <div class="col-md-6 form-group">
-                            <label>Apellidos *</label>
-                            <input type="text" class="form-control" id="admin-reg-apellidos" required>
-                        </div>
+                    <div class="form-group">
+                        <label>Nombre completo *</label>
+                        <input type="text" class="form-control" id="admin-reg-nombre" placeholder="Nombre completo" required>
                     </div>
                     <div class="row">
                         <div class="col-md-6 form-group">

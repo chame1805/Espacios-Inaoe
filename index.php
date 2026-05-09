@@ -104,15 +104,9 @@ if(isset($_SESSION['username']) && !isset($_GET['activation']))
 			</div>
 			<form id="form-registro-alumno">
 				<div class="modal-body">
-					<div class="row">
-						<div class="col-md-6 form-group">
-							<label>Nombre *</label>
-							<input type="text" class="form-control" id="reg-nombre" required>
-						</div>
-						<div class="col-md-6 form-group">
-							<label>Apellidos *</label>
-							<input type="text" class="form-control" id="reg-apellidos" required>
-						</div>
+					<div class="form-group">
+						<label>Nombre completo *</label>
+						<input type="text" class="form-control" id="reg-nombre" placeholder="Nombre completo" required>
 					</div>
 					<div class="row">
 						<div class="col-md-6 form-group">
@@ -131,12 +125,23 @@ if(isset($_SESSION['username']) && !isset($_GET['activation']))
 					<div class="row">
 						<div class="col-md-6 form-group">
 							<label>Programa *</label>
-							<select class="form-control" id="reg-programa" required>
-								<option value="">Seleccione...</option>
-								<option value="Maestría en Ciencias en la Especialidad de Astrofísica">Maestría en Ciencias en la Especialidad de Astrofísica</option>
-								<option value="Doctorado en Ciencias en la Especialidad de Astrofísica">Doctorado en Ciencias en la Especialidad de Astrofísica</option>
-								<option value="Maestría en Ciencias en la Especialidad de Electrónica">Maestría en Ciencias en la Especialidad de Electrónica</option>
-								<option value="Doctorado en Ciencias en la Especialidad de Electrónica">Doctorado en Ciencias en la Especialidad de Electrónica</option>
+							<select class="form-control" id="reg-programa" required disabled>
+								<option value="">Seleccione primero el grado...</option>
+								<option value="Maestría en Ciencias en la Especialidad de Astrofísica" data-nivel="maestria">Maestría en Ciencias en la Especialidad de Astrofísica</option>
+								<option value="Doctorado en Ciencias en la Especialidad de Astrofísica" data-nivel="doctorado">Doctorado en Ciencias en la Especialidad de Astrofísica</option>
+								<option value="Maestría en Ciencias en la Especialidad de Electrónica" data-nivel="maestria">Maestría en Ciencias en la Especialidad de Electrónica</option>
+								<option value="Doctorado en Ciencias en la Especialidad de Electrónica" data-nivel="doctorado">Doctorado en Ciencias en la Especialidad de Electrónica</option>
+								<option value="Especialidad en Tecnologías de Semiconductores" data-nivel="maestria">Especialidad en Tecnologías de Semiconductores</option>
+								<option value="Maestría en Óptica" data-nivel="maestria">Maestría en Óptica</option>
+								<option value="Doctorado en Óptica" data-nivel="doctorado">Doctorado en Óptica</option>
+								<option value="Maestría en Ciencias Computacionales" data-nivel="maestria">Maestría en Ciencias Computacionales</option>
+								<option value="Doctorado en Ciencias Computacionales" data-nivel="doctorado">Doctorado en Ciencias Computacionales</option>
+								<option value="Maestría en Ciencia y Tecnología del Espacio" data-nivel="maestria">Maestría en Ciencia y Tecnología del Espacio</option>
+								<option value="Doctorado en Ciencia y Tecnología del Espacio" data-nivel="doctorado">Doctorado en Ciencia y Tecnología del Espacio</option>
+								<option value="Maestría en Biomédicas" data-nivel="maestria">Maestría en Biomédicas</option>
+								<option value="Doctorado en Biomédicas" data-nivel="doctorado">Doctorado en Biomédicas</option>
+								<option value="Maestría en Seguridad" data-nivel="maestria">Maestría en Seguridad</option>
+								<option value="Maestría en Enseñanza de las Ciencias Exactas" data-nivel="maestria">Maestría en Enseñanza de las Ciencias Exactas</option>
 							</select>
 						</div>
 						<div class="col-md-6 form-group">

@@ -10,6 +10,10 @@ $(function () {
     cargarEspacios();
     cargarAsignaciones();
     cargarNivelAcademico();
+
+    setInterval(function () {
+        if ($('.modal.show').length === 0) loadSolicitudes();
+    }, 30000);
 });
 
 var _FECHA_FIN_CALCULADA = '';
@@ -77,7 +81,11 @@ function renderSolicitudes(data) {
     $.each(filtrados, function (i, s) {
         var tc  = tipoConfig[s.tipo_solicitud]  || { label: s.tipo_solicitud, bg: '#6c757d', text: '#fff' };
         var ec  = estadoConfig[s.estado]        || { label: s.estado, bg: '#6c757d', text: '#fff', border: '#6c757d' };
-        var esp = s.nombre_espacio ? (s.codigo_espacio + ' – ' + String(s.nombre_espacio).toUpperCase()) : '—';
+        var partes = [];
+        if (s.nombre_edificio) partes.push(s.nombre_edificio);
+        if (s.nombre_oficina)  partes.push(s.nombre_oficina);
+        if (s.nombre_espacio)  partes.push(String(s.nombre_espacio).toUpperCase());
+        var esp = partes.length ? partes.join(' / ') : '—';
         var fechaS = s.fecha_solicitud ? s.fecha_solicitud.substring(0, 10) : '—';
         var acciones = '';
         if (_ROL_ACTUAL !== 'alumno' && (s.estado === 'pendiente' || s.estado === 'en_revision')) {
@@ -192,8 +200,12 @@ function cargarAsignaciones() {
         success: function (data) {
             var opts = '<option value="">— Seleccionar asignación —</option>';
             $.each(data, function (i, a) {
+                var partes = [];
+                if (a.nombre_edificio) partes.push(a.nombre_edificio);
+                if (a.nombre_oficina)  partes.push(a.nombre_oficina);
+                if (a.nombre_espacio)  partes.push(a.nombre_espacio);
                 opts += '<option value="' + a.id_asignacion + '" data-espacio="' + a.id_espacio + '">'
-                      + a.codigo_espacio + ' – ' + a.nombre_espacio + '</option>';
+                      + partes.join(' / ') + '</option>';
             });
             $('.sel-asignacion').html(opts);
         }
@@ -236,10 +248,10 @@ function enviarSolicitud(tipo) {
         data: data,
         success: function (res) {
             if (res.success) {
-                toastr.success('Solicitud enviada correctamente.');
                 ocultarFormularios();
                 loadSolicitudes();
                 limpiarForm(tipo);
+                $('#modalSolicitudEnviada').modal('show');
             } else {
                 toastr.error(res.message || 'Error al enviar la solicitud.');
             }

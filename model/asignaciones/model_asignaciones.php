@@ -170,11 +170,37 @@ class asignaciones {
     public function updateEstado($id, $estado) {
         $con = new DBconnection();
         $con->openDB();
+
+        // Obtener espacio y usuario de la asignacion antes de actualizar
+        $espRes = $con->queryParams(
+            "SELECT id_espacio, id_usuario FROM asignaciones_espacios WHERE id_asignacion = $1",
+            [intval($id)]
+        );
+        $espRow = pg_fetch_assoc($espRes);
+
         $res = $con->queryParams(
-            "UPDATE asignaciones_espacios SET estado_asignacion = $2 WHERE id_asignacion = $1",
+            "UPDATE asignaciones_espacios SET estado_asignacion = $2, updated_at = NOW() WHERE id_asignacion = $1",
             [intval($id), $estado]
         );
         $ok = (pg_affected_rows($res) > 0);
+
+        if ($ok && $estado === 'cancelado' && $espRow) {
+            // Liberar el espacio
+            $con->queryParams(
+                "UPDATE espacios SET estado_actual = 'disponible' WHERE id_espacio = $1",
+                [intval($espRow['id_espacio'])]
+            );
+            // Cancelar la solicitud aprobada asociada para que aparezca como cancelada
+            $con->queryParams(
+                "UPDATE solicitudes_espacios
+                 SET estado = 'cancelado', fecha_revision = NOW()
+                 WHERE id_usuario = $1
+                   AND id_espacio_solicitado = $2
+                   AND estado = 'aprobado'",
+                [intval($espRow['id_usuario']), intval($espRow['id_espacio'])]
+            );
+        }
+
         $con->closeDB();
         return ['success' => $ok];
     }

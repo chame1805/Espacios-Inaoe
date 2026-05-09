@@ -261,11 +261,12 @@
 				return ['success' => false, 'message' => 'Token inválido.'];
 			}
 
+			// Buscar por token sin filtrar por activo ni expiración todavía
+			// (Gmail puede pre-escanear el link y activar la cuenta antes que el usuario)
 			$res = $con->queryParams(
-				"SELECT id_usuario
+				"SELECT id_usuario, activo, email_verificado_at, activation_token_expires_at
 				 FROM usuarios
 				 WHERE activation_token = $1
-				   AND activation_token_expires_at >= NOW()
 				 LIMIT 1",
 				[$token]
 			);
@@ -276,12 +277,33 @@
 				return ['success' => false, 'message' => 'El enlace de activación es inválido o expiró.'];
 			}
 
+			// Si ya está activo (Gmail escaneó el link primero), asegurar que email_verificado_at esté seteado
+			// Comparar con '=== true' o con el string 't' porque pg_fetch_assoc devuelve strings
+			$yaActivo = ($row['activo'] === true || $row['activo'] === 't');
+			if ($yaActivo) {
+				if (empty($row['email_verificado_at'])) {
+					$con->queryParams(
+						"UPDATE usuarios SET email_verificado_at = NOW(), updated_at = NOW() WHERE id_usuario = $1",
+						[intval($row['id_usuario'])]
+					);
+				}
+				$con->closeDB();
+				return ['success' => true, 'message' => 'Tu cuenta ya está activa. Puedes iniciar sesión.'];
+			}
+
+			// Verificar que el token no haya expirado
+			if (!$row['activation_token_expires_at'] || strtotime($row['activation_token_expires_at']) < time()) {
+				$con->closeDB();
+				return ['success' => false, 'message' => 'El enlace de activación expiró.'];
+			}
+
+			// Activar la cuenta; mantener el token por 7 días para que clics repetidos
+			// del usuario también devuelvan éxito (activo=true lo maneja el bloque de arriba)
 			$con->queryParams(
 				"UPDATE usuarios
 				 SET activo                       = true,
 				     email_verificado_at          = NOW(),
-				     activation_token             = NULL,
-				     activation_token_expires_at  = NULL,
+				     activation_token_expires_at  = NOW() + INTERVAL '7 days',
 				     updated_at                   = NOW()
 				 WHERE id_usuario = $1",
 				[intval($row['id_usuario'])]

@@ -42,6 +42,11 @@ function _sidebarActive($dir, $file = null) {
     </li>
     <?php endif; ?>
     <li>
+        <a href="../perfil/perfil.php" class="<?= _sidebarActive('perfil') ?>">
+            <i class="fas fa-user-circle mr-2"></i>Mi Perfil
+        </a>
+    </li>
+    <li>
         <a href="#" id="btnLogout">
             <i class="fas fa-sign-out-alt mr-2"></i>Cerrar sesión
         </a>

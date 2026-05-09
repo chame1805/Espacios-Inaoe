@@ -348,6 +348,38 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
     </div>
 </div>
 
+<!-- Modal confirmación solicitud enviada -->
+<div class="modal fade" id="modalSolicitudEnviada" tabindex="-1" role="dialog" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialog modal-dialog-centered" role="document">
+        <div class="modal-content" style="border:none;border-radius:16px;overflow:hidden;">
+            <div style="background:#28a745;padding:32px 24px 20px;text-align:center;">
+                <div style="width:70px;height:70px;background:#fff;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;margin-bottom:14px;">
+                    <i class="fas fa-check" style="font-size:34px;color:#28a745;"></i>
+                </div>
+                <h4 style="color:#fff;font-weight:700;margin:0;">¡Solicitud enviada!</h4>
+            </div>
+            <div class="modal-body text-center" style="padding:28px 32px;">
+                <p style="font-size:16px;color:#333;margin-bottom:8px;">
+                    Tu solicitud de espacio ha sido recibida correctamente.
+                </p>
+                <p style="font-size:14px;color:#666;margin-bottom:20px;">
+                    Queda <strong>en espera de confirmación</strong> por parte del administrador.<br>
+                    Recibirás un correo cuando sea aprobada o rechazada.
+                </p>
+                <div class="alert alert-info py-2 px-3" style="font-size:13px;border-radius:8px;">
+                    <i class="fas fa-envelope mr-1"></i>
+                    También te enviamos un correo de confirmación a tu cuenta institucional.
+                </div>
+            </div>
+            <div class="modal-footer justify-content-center" style="border:none;padding-bottom:24px;">
+                <button type="button" class="btn btn-success px-5" data-dismiss="modal" style="border-radius:8px;font-size:15px;">
+                    Entendido
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <script src="../../assets/js/jquery-3.6.0.min.js"></script>
 <script src="../../assets/js/popper.min.js"></script>
 <script src="../../assets/js/bootstrap.min.js"></script>

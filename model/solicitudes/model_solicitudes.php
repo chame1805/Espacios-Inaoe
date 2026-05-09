@@ -4,6 +4,18 @@ require_once '../../model/db_connection.php';
 
 class solicitudes {
 
+    private function registrarAsistenciaPeriodo($con, $id_usuario) {
+        $perRes = $con->query("SELECT id FROM periodos WHERE activo = true LIMIT 1");
+        $perRow = $perRes ? pg_fetch_assoc($perRes) : null;
+        if (!$perRow) return;
+        $con->queryParams(
+            "INSERT INTO alumno_periodos (id_usuario, id_periodo, asistio)
+             VALUES (\$1, \$2, true)
+             ON CONFLICT (id_usuario, id_periodo) DO UPDATE SET asistio = true",
+            [intval($id_usuario), intval($perRow['id'])]
+        );
+    }
+
 	public function getNivelAcademicoUsuario($id_usuario) {
 		$con = new DBconnection();
 		$con->openDB();
@@ -35,9 +47,7 @@ class solicitudes {
     public function listSolicitudes($id_usuario = 0, $rol = '') {
         $con = new DBconnection();
         $con->openDB();
-        if ($rol === 'alumno') {
-            $res = $con->queryParams(
-                "SELECT s.id_solicitud,
+        $baseSelect = "SELECT s.id_solicitud,
                         s.tipo_solicitud,
                         s.estado,
                         s.fecha_inicio_solicitada,
@@ -51,40 +61,24 @@ class solicitudes {
                         u.correo_institucional,
                         e.nombre_espacio,
                         e.codigo_espacio,
+                        ed.nombre_edificio,
+                        o.nombre_oficina,
                         r.nombre_completo                                  AS revisado_por_nombre,
                         s.comentarios_admin
                  FROM   solicitudes_espacios s
-                 LEFT JOIN usuarios u  ON u.id_usuario = s.id_usuario
-                 LEFT JOIN espacios e  ON e.id_espacio = s.id_espacio_solicitado
-                 LEFT JOIN usuarios r  ON r.id_usuario = s.revisado_por
-                 WHERE  s.id_usuario = $1
-                 ORDER BY s.created_at DESC",
+                 LEFT JOIN usuarios u   ON u.id_usuario  = s.id_usuario
+                 LEFT JOIN espacios e   ON e.id_espacio  = s.id_espacio_solicitado
+                 LEFT JOIN edificios ed ON ed.id_edificio = e.id_edificio
+                 LEFT JOIN oficinas o   ON o.id_oficina  = e.id_oficina
+                 LEFT JOIN usuarios r   ON r.id_usuario  = s.revisado_por";
+
+        if ($rol === 'alumno') {
+            $res = $con->queryParams(
+                $baseSelect . " WHERE s.id_usuario = \$1 ORDER BY s.created_at DESC",
                 [intval($id_usuario)]
             );
         } else {
-            $res = $con->query(
-                "SELECT s.id_solicitud,
-                    s.tipo_solicitud,
-                    s.estado,
-                    s.fecha_inicio_solicitada,
-                    s.fecha_fin_solicitada,
-                    CONCAT(TO_CHAR(s.hora_inicio_solicitada,'HH24:MI'),' - ',
-                           TO_CHAR(s.hora_fin_solicitada,'HH24:MI'))  AS horario,
-                    s.motivo,
-                    s.notas_adicionales,
-                    s.created_at                                       AS fecha_solicitud,
-                    u.nombre_completo                                  AS solicitante,
-                    u.correo_institucional,
-                    e.nombre_espacio,
-                    e.codigo_espacio,
-                    r.nombre_completo                                  AS revisado_por_nombre,
-                        s.comentarios_admin
-                 FROM   solicitudes_espacios s
-                 LEFT JOIN usuarios u  ON u.id_usuario = s.id_usuario
-                 LEFT JOIN espacios e  ON e.id_espacio = s.id_espacio_solicitado
-                 LEFT JOIN usuarios r  ON r.id_usuario = s.revisado_por
-                 ORDER BY s.created_at DESC"
-            );
+            $res = $con->query($baseSelect . " ORDER BY s.created_at DESC");
         }
         $data = [];
         while ($row = pg_fetch_assoc($res)) {
@@ -102,7 +96,7 @@ class solicitudes {
 
         // Bloquear nueva solicitud si el alumno ya tiene espacio asignado activo
         if ($tipo === 'nueva_asignacion') {
-            $dupRes = $con->queryParams(
+            $dupAsig = $con->queryParams(
                 "SELECT a.id_asignacion FROM asignaciones_espacios a
                  INNER JOIN espacios e ON a.id_espacio = e.id_espacio
                  WHERE a.id_usuario = $1 AND a.estado_asignacion = 'aprobado'
@@ -110,9 +104,24 @@ class solicitudes {
                  LIMIT 1",
                 [intval($id_usuario)]
             );
-            if ($dupRes && pg_fetch_assoc($dupRes)) {
+            if ($dupAsig && pg_fetch_assoc($dupAsig)) {
                 $con->closeDB();
                 return ['success' => false, 'message' => 'Ya tienes un espacio asignado activo. No puedes solicitar otro.'];
+            }
+
+            // Bloquear si ya existe una solicitud pendiente para el mismo espacio del mismo usuario
+            $dupSol = $con->queryParams(
+                "SELECT id_solicitud FROM solicitudes_espacios
+                 WHERE id_usuario = $1
+                   AND id_espacio_solicitado = $2
+                   AND tipo_solicitud = 'nueva_asignacion'
+                   AND estado IN ('pendiente', 'en_revision')
+                 LIMIT 1",
+                [intval($id_usuario), intval($id_espacio)]
+            );
+            if ($dupSol && pg_fetch_assoc($dupSol)) {
+                $con->closeDB();
+                return ['success' => false, 'message' => 'Ya tienes una solicitud pendiente para ese espacio. Espera a que sea aprobada o rechazada.'];
             }
         }
 
@@ -149,8 +158,35 @@ class solicitudes {
                     [intval($id_espacio)]
                 );
             }
+
+            // Obtener datos para el correo (se envía en el controlador, después de responder al browser)
+            $infoRes = $con->queryParams(
+                "SELECT u.correo_institucional, u.nombre_completo,
+                        e.nombre_espacio, e.codigo_espacio,
+                        ed.nombre_edificio, o.nombre_oficina
+                 FROM   usuarios u
+                 LEFT JOIN espacios e   ON e.id_espacio   = $2
+                 LEFT JOIN edificios ed ON ed.id_edificio = e.id_edificio
+                 LEFT JOIN oficinas o   ON o.id_oficina   = e.id_oficina
+                 WHERE  u.id_usuario = $1",
+                [intval($id_usuario), $id_espacio ? intval($id_espacio) : 0]
+            );
+            $info = pg_fetch_assoc($infoRes) ?: [];
+
             $con->closeDB();
-            return ['success' => true, 'id' => $row['id_solicitud']];
+            return [
+                'success'    => true,
+                'id'         => $row['id_solicitud'],
+                'email_data' => [
+                    'correo'    => $info['correo_institucional'] ?? '',
+                    'nombre'    => $info['nombre_completo']      ?? '',
+                    'espacio'   => $info['nombre_espacio']       ?? '',
+                    'codigo'    => $info['codigo_espacio']       ?? '',
+                    'edificio'  => $info['nombre_edificio']      ?? '',
+                    'oficina'   => $info['nombre_oficina']       ?? '',
+                    'tipo'      => $tipo,
+                ],
+            ];
         }
         $con->closeDB();
         return ['success' => false];
@@ -210,6 +246,32 @@ class solicitudes {
                         "UPDATE espacios SET estado_actual = 'ocupado' WHERE id_espacio = $1",
                         [$idEspacio]
                     );
+
+                    // Registrar asistencia en el periodo activo
+                    $this->registrarAsistenciaPeriodo($con, $idUsuario);
+
+                    // Cancelar las demás solicitudes pendientes del mismo alumno
+                    // y liberar los espacios que tenían reservados
+                    $otrasRes = $con->queryParams(
+                        "UPDATE solicitudes_espacios
+                         SET estado            = 'cancelado',
+                             comentarios_admin  = 'Cancelada automáticamente: se aprobó otra solicitud del alumno.',
+                             fecha_revision     = NOW()
+                         WHERE id_usuario      = $1
+                           AND id_solicitud   != $2
+                           AND tipo_solicitud  = 'nueva_asignacion'
+                           AND estado         IN ('pendiente', 'en_revision')
+                         RETURNING id_espacio_solicitado",
+                        [$idUsuario, intval($id)]
+                    );
+                    while ($otra = pg_fetch_assoc($otrasRes)) {
+                        if (!empty($otra['id_espacio_solicitado'])) {
+                            $con->queryParams(
+                                "UPDATE espacios SET estado_actual = 'disponible' WHERE id_espacio = $1",
+                                [intval($otra['id_espacio_solicitado'])]
+                            );
+                        }
+                    }
                 } elseif ($tipo === 'renovacion' && $idAsig) {
                     // Extender fecha_fin de la asignación existente
                     $con->queryParams(
@@ -218,7 +280,9 @@ class solicitudes {
                          WHERE id_asignacion = $1",
                         [$idAsig, $sol['fecha_fin_solicitada']]
                     );
-                    // El espacio sigue ocupado, no cambia
+
+                    // Registrar que el alumno renovó en el periodo activo
+                    $this->registrarAsistenciaPeriodo($con, $idUsuario);
                 } elseif ($tipo === 'cancelacion' && $idAsig) {
                     // Cancelar la asignación y liberar el espacio
                     $con->queryParams(
@@ -335,13 +399,15 @@ class solicitudes {
         $con->openDB();
         $res = $con->queryParams(
             "SELECT a.id_asignacion, e.id_espacio,
-                    e.codigo_espacio, e.nombre_espacio
+                    e.nombre_espacio, ed.nombre_edificio, o.nombre_oficina
              FROM   asignaciones_espacios a
-             JOIN   espacios e ON e.id_espacio = a.id_espacio
+             JOIN   espacios e   ON e.id_espacio   = a.id_espacio
+             LEFT JOIN edificios ed ON ed.id_edificio = e.id_edificio
+             LEFT JOIN oficinas o   ON o.id_oficina   = e.id_oficina
              WHERE  a.id_usuario = $1
                AND  a.estado_asignacion = 'aprobado'
                AND  a.fecha_fin >= CURRENT_DATE
-             ORDER BY e.nombre_espacio",
+             ORDER BY ed.nombre_edificio, o.nombre_oficina, e.nombre_espacio",
             [intval($id_usuario)]
         );
         $data = [];

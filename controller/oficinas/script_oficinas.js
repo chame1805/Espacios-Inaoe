@@ -13,6 +13,10 @@ $(function () {
         e.preventDefault();
         saveEspacioOficina();
     });
+
+    setInterval(function () {
+        if ($('.modal.show').length === 0) loadOficinasAgrupadas();
+    }, 30000);
 });
 
 function loadOficinasAgrupadas() {

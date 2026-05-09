@@ -101,6 +101,64 @@ class usuariosController
             $_POST["tutor_id"] ?? null
         ));
     }
+
+    public function activateUserByAdmin()
+    {
+        $this->usuarios = new usuarios();
+        echo json_encode($this->usuarios->activateUserByAdmin($_POST['id_usuario']));
+    }
+
+    public function updateMisDatos()
+    {
+        if (!isset($_SESSION['id_usuario'])) {
+            echo json_encode(['success' => false, 'message' => 'No autenticado']);
+            return;
+        }
+        $this->usuarios = new usuarios();
+        echo json_encode($this->usuarios->updateMisDatos(
+            $_SESSION['id_usuario'],
+            $_POST['nombre']          ?? '',
+            $_POST['matricula']       ?? '',
+            $_POST['correo']          ?? '',
+            $_POST['telefono']        ?? '',
+            $_POST['nivel_academico'] ?? '',
+            $_POST['id_programa']     ?? '',
+            $_POST['fecha_ingreso']   ?? ''
+        ));
+    }
+
+    public function confirmEmailChange()
+    {
+        $this->usuarios = new usuarios();
+        $result = $this->usuarios->confirmEmailChange($_GET['token'] ?? '');
+
+        $base = $_ENV['APP_BASE_URL'] ?? getenv('APP_BASE_URL') ?? '';
+        if (!$base) {
+            $envFile = __DIR__ . '/../../.env';
+            if (file_exists($envFile)) {
+                foreach (file($envFile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) {
+                    if (strpos(trim($line), '#') === 0) continue;
+                    [$k, $v] = array_pad(explode('=', $line, 2), 2, '');
+                    if (trim($k) === 'APP_BASE_URL') { $base = trim($v); break; }
+                }
+            }
+        }
+        $base = rtrim($base, '/');
+
+        if ($result['success']) {
+            header('Location: ' . $base . '/view/perfil/perfil.php?email_confirmado=1');
+        } else {
+            header('Location: ' . $base . '/view/perfil/perfil.php?email_error=' . urlencode($result['message']));
+        }
+        exit;
+    }
+}
+
+if (isset($_GET['action']) && $_GET['action'] === 'confirm_email') {
+    session_start();
+    $obj = new usuariosController();
+    $obj->confirmEmailChange();
+    return;
 }
 
 $obj = new usuariosController();
@@ -124,5 +182,7 @@ if (isset($_POST["action"])) {
         case 9:  $obj->listProgramas();            break;
         case 10: $obj->saveUser();                 break;
         case 12: $obj->updateUser();               break;
+        case 13: $obj->activateUserByAdmin();      break;
+        case 14: $obj->updateMisDatos();           break;
     }
 }

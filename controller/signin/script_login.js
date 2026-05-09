@@ -25,13 +25,32 @@ $(document).ready(function() {
         return /^[a-zA-Z0-9@_.-]*$/.test(value); // Agrega '@' a la validación
     });
 
+    function filtrarProgramas(nivel) {
+        var $select = $("#reg-programa");
+        $select.val("");
+        $select.find("option[data-nivel]").each(function() {
+            $(this).toggle($(this).data("nivel") === nivel);
+        });
+    }
+
+    $("#reg-grado").on("change", function() {
+        var nivel = $(this).val();
+        if (nivel) {
+            filtrarProgramas(nivel);
+            $("#reg-programa").prop("disabled", false);
+        } else {
+            $("#reg-programa").find("option[data-nivel]").hide();
+            $("#reg-programa").val("").prop("disabled", true);
+        }
+    }).trigger("change");
+
     $("#form-registro-alumno").on("submit", function(event) {
         event.preventDefault();
 
         var payload = {
             action: 3,
             nombre: $("#reg-nombre").val().trim(),
-            apellidos: $("#reg-apellidos").val().trim(),
+            apellidos: "",
             matricula: $("#reg-matricula").val().trim(),
             grado_en_curso: $("#reg-grado").val().trim(),
             programa: $("#reg-programa").val().trim(),
@@ -41,7 +60,7 @@ $(document).ready(function() {
             password: $("#reg-password").val()
         };
 
-        if (!payload.nombre || !payload.apellidos || !payload.matricula || !payload.grado_en_curso || !payload.programa || !payload.ingreso || !payload.correo || !payload.password) {
+        if (!payload.nombre || !payload.matricula || !payload.grado_en_curso || !payload.programa || !payload.ingreso || !payload.correo || !payload.password) {
             bootbox.alert({
                 closeButton: false,
                 message: 'Todos los campos del registro son obligatorios.',

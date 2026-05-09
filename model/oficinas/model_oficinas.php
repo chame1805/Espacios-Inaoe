@@ -134,15 +134,11 @@ class oficinas {
     public function deleteOficina($id) {
         $con = new DBconnection();
         $con->openDB();
-        $check = $con->queryParams(
-            "SELECT COUNT(*) AS total FROM espacios WHERE id_oficina = $1 AND activo = true",
+        // Desactivar todos los espacios de la oficina en cascada
+        $con->queryParams(
+            "UPDATE espacios SET activo = false WHERE id_oficina = $1",
             [intval($id)]
         );
-        $row = pg_fetch_assoc($check);
-        if ($row && intval($row['total']) > 0) {
-            $con->closeDB();
-            return ['success' => false, 'message' => 'No se puede eliminar la oficina porque tiene espacios activos. Elimina primero los espacios.'];
-        }
         $res = $con->queryParams(
             "UPDATE oficinas SET activo = false WHERE id_oficina = $1",
             [intval($id)]

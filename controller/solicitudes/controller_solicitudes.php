@@ -18,20 +18,77 @@ class solicitudesController {
             echo json_encode(['success' => false, 'message' => 'No autenticado']);
             return;
         }
-        
+
         $result = $this->model->saveSolicitud(
             $id_usuario,
-            $_POST['id_espacio_solicitado']           ?? null,
-            $_POST['id_asignacion_origen'] ?? null,
-            $_POST['tipo_solicitud']       ?? 'nueva_asignacion',
-            $_POST['fecha_inicio']         ?? null,
-            $_POST['fecha_fin']            ?? null,
-            $_POST['hora_inicio']          ?? null,
-            $_POST['hora_fin']             ?? null,
-            $_POST['motivo']               ?? '',
-            $_POST['notas_adicionales']    ?? ''
+            $_POST['id_espacio_solicitado'] ?? null,
+            $_POST['id_asignacion_origen']  ?? null,
+            $_POST['tipo_solicitud']        ?? 'nueva_asignacion',
+            $_POST['fecha_inicio']          ?? null,
+            $_POST['fecha_fin']             ?? null,
+            $_POST['hora_inicio']           ?? null,
+            $_POST['hora_fin']              ?? null,
+            $_POST['motivo']                ?? '',
+            $_POST['notas_adicionales']     ?? ''
         );
-        echo json_encode($result);
+
+        $emailData = $result['email_data'] ?? [];
+        unset($result['email_data']);
+
+        // Enviar respuesta al browser ANTES de intentar el correo
+        $body = json_encode($result);
+        ignore_user_abort(true);
+        header('Content-Type: application/json; charset=utf-8');
+        header('Content-Length: ' . strlen($body));
+        header('Connection: close');
+        echo $body;
+        if (ob_get_level() > 0) { ob_end_flush(); }
+        flush();
+
+        // Ahora mandamos el correo sin bloquear al usuario
+        if ($result['success'] && !empty($emailData['correo'])) {
+            require_once '../../services/auth_mailer.php';
+            $tipoLabel = [
+                'nueva_asignacion' => 'Nueva asignación de espacio',
+                'renovacion'       => 'Renovación de espacio',
+                'cancelacion'      => 'Cancelación de espacio',
+            ][$emailData['tipo']] ?? $emailData['tipo'];
+            $partes = [];
+            if (!empty($emailData['edificio'])) $partes[] = htmlspecialchars($emailData['edificio'], ENT_QUOTES, 'UTF-8');
+            if (!empty($emailData['oficina']))  $partes[] = htmlspecialchars($emailData['oficina'],  ENT_QUOTES, 'UTF-8');
+            if (!empty($emailData['espacio']))  $partes[] = htmlspecialchars($emailData['espacio'],  ENT_QUOTES, 'UTF-8')
+                                                          . ' (' . htmlspecialchars($emailData['codigo'], ENT_QUOTES, 'UTF-8') . ')';
+            $espNombre = $partes ? implode(' / ', $partes) : 'Por asignar';
+            $html = '
+            <div style="font-family:Arial,sans-serif;max-width:520px;margin:0 auto;border:1px solid #e0e0e0;border-radius:10px;overflow:hidden;">
+                <div style="background:#691C32;padding:24px;text-align:center;">
+                    <h2 style="color:#fff;margin:0;font-size:20px;">Sistema INAOE — Espacios</h2>
+                </div>
+                <div style="padding:28px 32px;">
+                    <p style="font-size:15px;color:#333;">Hola, <strong>' . htmlspecialchars($emailData['nombre'], ENT_QUOTES, 'UTF-8') . '</strong></p>
+                    <p style="font-size:15px;color:#333;">Tu solicitud de <strong>' . htmlspecialchars($tipoLabel, ENT_QUOTES, 'UTF-8') . '</strong> ha sido recibida correctamente.</p>
+                    <div style="background:#f8f9fa;border-left:4px solid #691C32;border-radius:6px;padding:16px 20px;margin:20px 0;">
+                        <p style="margin:0 0 6px;font-size:13px;color:#888;">Espacio solicitado</p>
+                        <p style="margin:0;font-size:16px;font-weight:bold;color:#333;">' . $espNombre . '</p>
+                    </div>
+                    <div style="background:#fff3cd;border-radius:6px;padding:14px 18px;margin:16px 0;">
+                        <p style="margin:0;font-size:14px;color:#856404;">
+                            <strong>Estado:</strong> Tu solicitud queda <strong>en espera de confirmación</strong> por parte del administrador.<br>
+                            Recibirás otro correo cuando sea aprobada o rechazada.
+                        </p>
+                    </div>
+                    <p style="font-size:13px;color:#999;margin-top:24px;">Este es un mensaje automático, no respondas a este correo.</p>
+                </div>
+                <div style="background:#f0f0f0;padding:14px;text-align:center;">
+                    <p style="margin:0;font-size:12px;color:#888;">INAOE — Instituto Nacional de Astrofísica, Óptica y Electrónica</p>
+                </div>
+            </div>';
+            auth_send_email(
+                $emailData['correo'],
+                'Solicitud recibida — ' . $tipoLabel . ' | INAOE',
+                $html
+            );
+        }
     }
 
     public function updateEstado() {

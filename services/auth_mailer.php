@@ -9,9 +9,8 @@ function auth_send_email($to, $subject, $bodyHtml, $bodyText = '') {
     try {
         // Configuración exactamente igual que en el diagnóstico que funciona
         $mail->isSMTP();
-
-        // Deshabilitar debug para envío real
-        $mail->SMTPDebug = 0;
+        $mail->SMTPDebug  = 0;
+        $mail->Timeout    = 10;
 
         $mail->Host = 'smtp.gmail.com';
         $mail->Port = 587;

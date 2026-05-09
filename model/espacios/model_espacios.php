@@ -20,6 +20,7 @@ class espacios {
                     e.capacidad, e.tipo_espacio, e.estado_actual,
                     e.descripcion, e.activo, e.tiene_proyector, e.tiene_internet, e.tiene_ac, e.equipamiento_otro,
                     ed.nombre_edificio, o.nombre_oficina, o.codigo_oficina,
+                    a.id_asignacion,
                     u.nombre_completo AS alumno_nombre,
                     u.matricula AS alumno_matricula,
                     p.nombre_programa AS alumno_programa,
@@ -84,6 +85,19 @@ class espacios {
                                 $fecha_fin = null, $horario = null) {
         $con = new DBconnection();
         $con->openDB();
+
+        $capRes = $con->queryParams(
+            "SELECT o.capacidad,
+                    (SELECT COUNT(*) FROM espacios WHERE id_oficina = $1 AND activo = true) AS total
+             FROM oficinas o WHERE o.id_oficina = $1",
+            [intval($id_oficina)]
+        );
+        $capRow = pg_fetch_assoc($capRes);
+        if ($capRow && intval($capRow['total']) >= intval($capRow['capacidad'])) {
+            $con->closeDB();
+            return ['success' => false, 'error' => 'La oficina ya alcanzó su capacidad máxima de ' . intval($capRow['capacidad']) . ' espacio(s).'];
+        }
+
         $res = $con->queryParams(
             "INSERT INTO espacios
                 (id_edificio, id_oficina, codigo_espacio, nombre_espacio, piso, capacidad,
@@ -336,8 +350,10 @@ class espacios {
                         THEN ((u.fecha_ingreso + INTERVAL '5 years')::date - CURRENT_DATE)
                     ELSE NULL
                 END AS dias_restantes,
-                CASE WHEN COALESCE(u.periodo_ene_jul_2026, false) THEN 'Sí' ELSE 'No' END AS periodo_ene_jul_2026,
-                CASE WHEN COALESCE(u.periodo_ago_dic_2026, false) THEN 'Sí' ELSE 'No' END AS periodo_ago_dic_2026,
+                per.id              AS id_periodo,
+                per.nombre_periodo,
+                per.anio            AS periodo_anio,
+                CASE WHEN COALESCE(ap.asistio, false) THEN '1' ELSE '0' END AS periodo_asistio,
                 COALESCE(u.estatus_estudiante, 'Activo') AS estatus_estudiante
              FROM  usuarios u
              INNER JOIN roles r ON u.id_rol = r.id_rol AND r.nombre = 'alumno'
@@ -352,6 +368,8 @@ class espacios {
                  LIMIT  1
              ) a ON true
              LEFT  JOIN espacios e ON e.id_espacio = a.id_espacio
+             LEFT  JOIN periodos per ON per.activo = true
+             LEFT  JOIN alumno_periodos ap ON ap.id_usuario = u.id_usuario AND ap.id_periodo = per.id
              WHERE u.activo = true
              ORDER BY u.nombre_completo"
         );
@@ -363,26 +381,125 @@ class espacios {
         return $data;
     }
 
-    public function updateReporteAlumno($id_usuario, $estatus_estudiante,
-                                        $periodo_ene_jul, $periodo_ago_dic) {
+    public function listPeriodos() {
+        $con = new DBconnection();
+        $con->openDB();
+        $res = $con->query("SELECT id, nombre_periodo, anio, activo FROM periodos ORDER BY activo DESC, id DESC");
+        $data = [];
+        while ($row = pg_fetch_assoc($res)) {
+            $data[] = $row;
+        }
+        $con->closeDB();
+        return $data;
+    }
+
+    public function getPeriodoActivo() {
+        $con = new DBconnection();
+        $con->openDB();
+        $res = $con->query("SELECT id, nombre_periodo, anio, activo FROM periodos WHERE activo = true LIMIT 1");
+        $row = $res ? pg_fetch_assoc($res) : null;
+        $con->closeDB();
+        return $row ?: ['id' => null, 'nombre_periodo' => '', 'anio' => date('Y'), 'activo' => true];
+    }
+
+    public function savePeriodo($id_periodo, $nombre, $anio, $activo) {
+        $con = new DBconnection();
+        $con->openDB();
+
+        $nombre = trim($nombre);
+        $anio   = intval($anio);
+
+        // Validar que el nombre sea uno de los dos periodos permitidos
+        $permitidos = ['Enero-Julio', 'Agosto-Diciembre'];
+        if (!in_array($nombre, $permitidos)) {
+            $con->closeDB();
+            return ['success' => false, 'error' => 'Nombre de periodo no válido.'];
+        }
+
+        // Si se activa este periodo, desactivar todos los demás primero
+        if ($activo) {
+            $con->query("UPDATE periodos SET activo = false, updated_at = NOW()");
+        }
+
+        // Buscar si ya existe un periodo con este nombre y año
+        $existing = pg_fetch_assoc($con->queryParams(
+            "SELECT id FROM periodos WHERE nombre_periodo = \$1 AND anio = \$2 LIMIT 1",
+            [$nombre, $anio]
+        ));
+
+        if ($existing) {
+            $res = $con->queryParams(
+                "UPDATE periodos SET activo = \$1, updated_at = NOW() WHERE id = \$2",
+                [$activo ? 'true' : 'false', intval($existing['id'])]
+            );
+            $ok = $res !== false;
+        } else {
+            $res = $con->queryParams(
+                "INSERT INTO periodos (nombre_periodo, anio, activo) VALUES (\$1, \$2, \$3)",
+                [$nombre, $anio, $activo ? 'true' : 'false']
+            );
+            $ok = $res !== false;
+        }
+
+        $con->closeDB();
+        return ['success' => $ok];
+    }
+
+    public function getHistorialPeriodosAlumno($id_usuario) {
         $con = new DBconnection();
         $con->openDB();
         $res = $con->queryParams(
-            "UPDATE usuarios SET
-                estatus_estudiante  = $2,
-                periodo_ene_jul_2026 = $3,
-                periodo_ago_dic_2026 = $4
-             WHERE id_usuario = $1",
-            [
-                intval($id_usuario),
-                trim($estatus_estudiante),
-                $periodo_ene_jul ? 'true' : 'false',
-                $periodo_ago_dic ? 'true' : 'false'
-            ]
+            "SELECT p.id, p.nombre_periodo, p.anio, p.activo,
+                    COALESCE(ap.asistio, false) AS asistio
+             FROM periodos p
+             LEFT JOIN alumno_periodos ap ON ap.id_periodo = p.id AND ap.id_usuario = \$1
+             ORDER BY p.anio DESC, p.id DESC",
+            [intval($id_usuario)]
         );
-        $ok = ($res !== false && pg_affected_rows($res) >= 0);
+        $data = [];
+        while ($row = pg_fetch_assoc($res)) {
+            $data[] = $row;
+        }
         $con->closeDB();
-        return ['success' => $ok];
+        return $data;
+    }
+
+    public function updateReporteAlumno($id_usuario, $estatus_estudiante, $periodo_asistio) {
+        $id = intval($id_usuario);
+
+        // Conexión 1: actualizar estatus del estudiante
+        $con1 = new DBconnection();
+        $con1->openDB();
+        $con1->queryParams(
+            "UPDATE usuarios SET estatus_estudiante = \$2 WHERE id_usuario = \$1",
+            [$id, trim($estatus_estudiante)]
+        );
+        $con1->closeDB();
+
+        // Conexión 2: obtener periodo activo y hacer upsert
+        $con2 = new DBconnection();
+        $con2->openDB();
+        $perRes = $con2->query("SELECT id FROM periodos WHERE activo = true LIMIT 1");
+        $perRow = $perRes ? pg_fetch_assoc($perRes) : null;
+        if (!$perRow) {
+            $con2->closeDB();
+            return ['success' => false, 'error' => 'No hay un periodo activo. Configura uno en "Registrar Periodo".'];
+        }
+        $asistioSql = $periodo_asistio ? 'TRUE' : 'FALSE';
+        $res = $con2->queryParams(
+            "INSERT INTO alumno_periodos (id_usuario, id_periodo, asistio)
+             VALUES (\$1, \$2, $asistioSql)
+             ON CONFLICT (id_usuario, id_periodo) DO UPDATE SET asistio = EXCLUDED.asistio",
+            [$id, intval($perRow['id'])]
+        );
+        if ($res === false) {
+            $err = $con2->lastError();
+            $con2->closeDB();
+            return ['success' => false, 'error' => 'Error BD: ' . $err];
+        }
+        $con2->closeDB();
+
+        return ['success' => true];
     }
 
     public function updateFechaEntregaLlave($id_asignacion, $fecha_entrega_llave) {

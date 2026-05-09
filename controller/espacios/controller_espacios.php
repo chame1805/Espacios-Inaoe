@@ -1,6 +1,7 @@
 <?php
 ini_set('display_errors', '0');
 error_reporting(0);
+header('Content-Type: application/json; charset=utf-8');
 require_once '../../model/espacios/model_espacios.php';
 
 class espaciosController {
@@ -90,8 +91,24 @@ class espaciosController {
         echo json_encode($this->model->updateReporteAlumno(
             $_POST['id_usuario'],
             $_POST['estatus_estudiante'] ?? 'Activo',
-            !empty($_POST['periodo_ene_jul_2026']),
-            !empty($_POST['periodo_ago_dic_2026'])
+            intval($_POST['periodo_asistio'] ?? 0) === 1
+        ));
+    }
+
+    public function getPeriodoActivo() {
+        echo json_encode($this->model->getPeriodoActivo());
+    }
+
+    public function listPeriodos() {
+        echo json_encode($this->model->listPeriodos());
+    }
+
+    public function savePeriodo() {
+        echo json_encode($this->model->savePeriodo(
+            intval($_POST['id_periodo'] ?? 0),
+            $_POST['nombre_periodo'] ?? '',
+            $_POST['anio']          ?? date('Y'),
+            intval($_POST['activo'] ?? 1) === 1
         ));
     }
 
@@ -100,6 +117,10 @@ class espaciosController {
             $_POST['id_asignacion'],
             $_POST['fecha_entrega_llave'] ?? null
         ));
+    }
+
+    public function getHistorialPeriodosAlumno() {
+        echo json_encode($this->model->getHistorialPeriodosAlumno($_POST['id_usuario']));
     }
 }
 
@@ -112,15 +133,19 @@ if (isset($_POST['action'])) {
         case 3: $obj->saveEspacio();   break;
         case 4: $obj->updateEspacio(); break;
         case 5: $obj->deleteEspacio(); break;
-        case 6: $obj->statsEspacios();          break;
-        case 7: $obj->listEdificios();             break;
-        case 8: $obj->dashboardStats();            break;
-        case 9: $obj->reservacionesRecientes();    break;
-        case 10: $obj->listOficinas();             break;
-        case 11: $obj->listOficinasPorEdificio();  break;
-        case 13: $obj->listReporteAlumnos();       break;
-        case 14: $obj->updateReporteAlumno();      break;
-        case 15: $obj->updateFechaEntregaLlave();  break;
+        case 6: $obj->statsEspacios();              break;
+        case 7: $obj->listEdificios();              break;
+        case 8: $obj->dashboardStats();             break;
+        case 9: $obj->reservacionesRecientes();     break;
+        case 10: $obj->listOficinas();              break;
+        case 11: $obj->listOficinasPorEdificio();   break;
+        case 13: $obj->listReporteAlumnos();        break;
+        case 14: $obj->updateReporteAlumno();       break;
+        case 15: $obj->updateFechaEntregaLlave();   break;
+        case 16: $obj->getPeriodoActivo();          break;
+        case 17: $obj->savePeriodo();               break;
+        case 18: $obj->listPeriodos();              break;
+        case 19: $obj->getHistorialPeriodosAlumno(); break;
     }
 }
 ?>
