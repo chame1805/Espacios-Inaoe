@@ -167,7 +167,10 @@ CREATE TABLE usuarios (
     reset_token_expires_at       TIMESTAMP,
     estatus_estudiante           VARCHAR(100) DEFAULT 'Activo',
     periodo_ene_jul_2026         BOOLEAN DEFAULT FALSE,
-    periodo_ago_dic_2026         BOOLEAN DEFAULT FALSE
+    periodo_ago_dic_2026         BOOLEAN DEFAULT FALSE,
+    pending_email                VARCHAR(255),
+    email_change_token           VARCHAR(100),
+    email_change_token_expires_at TIMESTAMP
 );
 
 CREATE INDEX idx_usuarios_correo           ON usuarios(correo_institucional);
@@ -234,6 +237,7 @@ CREATE TABLE asignaciones_espacios (
     observaciones                TEXT,
     fecha_entrega_llave          DATE,
     aviso_vencimiento_enviado    BOOLEAN DEFAULT FALSE,
+    notif_prox_enviada           BOOLEAN DEFAULT FALSE,
     created_at                   TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at                   TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 
@@ -272,7 +276,33 @@ CREATE INDEX idx_solicitudes_esp_estado  ON solicitudes_espacios(estado);
 CREATE INDEX idx_solicitudes_esp_tipo    ON solicitudes_espacios(tipo_solicitud);
 
 -- ==============================================================
--- 8. MODULO DE EXAMENES DE GRADO
+-- 8. PERIODOS ACADEMICOS
+-- ==============================================================
+
+CREATE TABLE periodos (
+    id             SERIAL PRIMARY KEY,
+    nombre_periodo VARCHAR(100) NOT NULL,
+    anio           INTEGER      NOT NULL,
+    activo         BOOLEAN      DEFAULT TRUE,
+    proximo        BOOLEAN      DEFAULT FALSE,
+    fecha_inicio   DATE,
+    fecha_fin      DATE,
+    created_at     TIMESTAMP    DEFAULT NOW(),
+    updated_at     TIMESTAMP    DEFAULT NOW(),
+    UNIQUE(nombre_periodo, anio)
+);
+
+CREATE TABLE alumno_periodos (
+    id          SERIAL PRIMARY KEY,
+    id_usuario  INTEGER  NOT NULL,
+    id_periodo  INTEGER  NOT NULL REFERENCES periodos(id) ON DELETE CASCADE,
+    asistio     BOOLEAN  DEFAULT FALSE,
+    created_at  TIMESTAMP DEFAULT NOW(),
+    UNIQUE(id_usuario, id_periodo)
+);
+
+-- ==============================================================
+-- 9. MODULO DE EXAMENES DE GRADO
 -- ==============================================================
 
 CREATE TABLE expedientes_grado (
@@ -367,7 +397,7 @@ CREATE INDEX idx_examenes_expediente ON examenes_programados(id_expediente);
 CREATE INDEX idx_examenes_fecha      ON examenes_programados(fecha_examen);
 
 -- ==============================================================
--- 9. NOTIFICACIONES
+-- 10. NOTIFICACIONES
 -- ==============================================================
 
 CREATE TABLE notificaciones (
@@ -387,7 +417,7 @@ CREATE INDEX idx_notif_usuario ON notificaciones(id_usuario);
 CREATE INDEX idx_notif_leido   ON notificaciones(leido);
 
 -- ==============================================================
--- 10. REPORTES
+-- 11. REPORTES
 -- ==============================================================
 
 CREATE TABLE reportes (
@@ -404,7 +434,7 @@ CREATE INDEX idx_reportes_tipo      ON reportes(tipo_reporte);
 CREATE INDEX idx_reportes_generador ON reportes(generado_por);
 
 -- ==============================================================
--- 11. TRIGGERS: updated_at automatico
+-- 12. TRIGGERS: updated_at automatico
 -- ==============================================================
 
 CREATE OR REPLACE FUNCTION fn_set_updated_at()
@@ -447,8 +477,12 @@ CREATE TRIGGER trg_examenes_updated
     BEFORE UPDATE ON examenes_programados
     FOR EACH ROW EXECUTE FUNCTION fn_set_updated_at();
 
+CREATE TRIGGER trg_periodos_updated
+    BEFORE UPDATE ON periodos
+    FOR EACH ROW EXECUTE FUNCTION fn_set_updated_at();
+
 -- ==============================================================
--- 12. SEED
+-- 13. SEED
 -- ==============================================================
 
 INSERT INTO roles (nombre, descripcion) VALUES
@@ -458,10 +492,21 @@ INSERT INTO roles (nombre, descripcion) VALUES
     ('comite', 'Miembro del comité académico');
 
 INSERT INTO programas_academicos (nombre_programa, clave_programa, nivel, duracion_anios) VALUES
-    ('Maestría en Ciencias en la Especialidad de Astrofísica',  'MCA', 'maestria',  2),
-    ('Doctorado en Ciencias en la Especialidad de Astrofísica', 'DCA', 'doctorado', 4),
-    ('Maestría en Ciencias en la Especialidad de Electrónica',  'MCE', 'maestria',  2),
-    ('Doctorado en Ciencias en la Especialidad de Electrónica', 'DCE', 'doctorado', 4);
+    ('Maestría en Ciencias en la Especialidad de Astrofísica',  'MCA',  'maestria',  2),
+    ('Doctorado en Ciencias en la Especialidad de Astrofísica', 'DCA',  'doctorado', 4),
+    ('Maestría en Ciencias en la Especialidad de Electrónica',  'MCE',  'maestria',  2),
+    ('Doctorado en Ciencias en la Especialidad de Electrónica', 'DCE',  'doctorado', 4),
+    ('Especialidad en Tecnologías de Semiconductores',          'ETS',  'maestria',  1),
+    ('Maestría en Óptica',                                      'MO',   'maestria',  2),
+    ('Doctorado en Óptica',                                     'DO',   'doctorado', 4),
+    ('Maestría en Ciencias Computacionales',                    'MCC',  'maestria',  2),
+    ('Doctorado en Ciencias Computacionales',                   'DCC',  'doctorado', 4),
+    ('Maestría en Ciencia y Tecnología del Espacio',            'MCTE', 'maestria',  2),
+    ('Doctorado en Ciencia y Tecnología del Espacio',           'DCTE', 'doctorado', 4),
+    ('Maestría en Biomédicas',                                  'MB',   'maestria',  2),
+    ('Doctorado en Biomédicas',                                 'DB',   'doctorado', 4),
+    ('Maestría en Seguridad',                                   'MS',   'maestria',  2),
+    ('Maestría en Enseñanza de las Ciencias Exactas',           'MECE', 'maestria',  2);
 
 -- Admin: correo = admin@inaoep.mx  /  contraseña = Admin1234!
 INSERT INTO usuarios (matricula, nombre_completo, correo_institucional, password_hash, id_rol, activo, email_verificado_at)
