@@ -394,11 +394,14 @@ var _periodoActivo = { id: null, nombre_periodo: '', anio: '' };
 
 function abrirModalPeriodo() {
     // Reset del formulario
-    $('#per-nombre').val('Enero-Julio');
-    $('#per-anio').val(new Date().getFullYear());
+    var hoy = new Date();
+    var mes = hoy.getMonth() + 1; // 1-12
+    $('#per-nombre').val(mes <= 7 ? 'Enero-Julio' : 'Agosto-Diciembre');
+    $('#per-anio').val(hoy.getFullYear());
     $('#per-activo').val('activo');
     $('#per-lista-actual').hide();
     $('#per-lista-hr').hide();
+    $('#per-alerta-encurso').hide();
 
     // Cargar periodos existentes para mostrarlos como referencia
     $.ajax({
@@ -406,6 +409,24 @@ function abrirModalPeriodo() {
         data: { action: 18 },
         success: function (periodos) {
             if (periodos && periodos.length > 0) {
+                // Detectar si hay un periodo activo en curso hoy
+                var hoyStr = hoy.toISOString().split('T')[0]; // YYYY-MM-DD
+                var enCurso = periodos.find(function(p) {
+                    var esActivo = (p.activo === 't' || p.activo === true);
+                    return esActivo && p.fecha_inicio && p.fecha_fin
+                        && hoyStr >= p.fecha_inicio && hoyStr <= p.fecha_fin;
+                });
+                if (enCurso) {
+                    var fechaFin = enCurso.fecha_fin
+                        ? enCurso.fecha_fin.split('-').reverse().join('/') : '';
+                    $('#per-alerta-encurso-txt').text(
+                        'Hay un periodo activo en curso: ' + enCurso.nombre_periodo + ' ' + enCurso.anio
+                        + ' (vigente hasta el ' + fechaFin + '). Solo puedes crear/guardar periodos inactivos o próximos hasta que este termine.'
+                    );
+                    $('#per-alerta-encurso').show();
+                    $('#per-activo').val('inactivo');
+                }
+
                 var items = periodos.map(function (p) {
                     var esActivo  = (p.activo === 't'  || p.activo  === true);
                     var esProximo = (p.proximo === 't' || p.proximo === true);
@@ -414,10 +435,15 @@ function abrirModalPeriodo() {
                         : esProximo
                             ? '<span class="badge ml-2" style="background:#fd7e14;color:#fff;">Próximo</span>'
                             : '<span class="badge badge-secondary ml-2">Inactivo</span>';
+                    var fechas = (p.fecha_inicio && p.fecha_fin)
+                        ? ' <small class="text-muted ml-1">'
+                            + p.fecha_inicio.split('-').reverse().join('/') + ' → '
+                            + p.fecha_fin.split('-').reverse().join('/') + '</small>'
+                        : '';
                     return '<div class="d-flex align-items-center py-1" style="font-size:13px;">'
                         + '<i class="fas fa-calendar-check mr-2" style="color:#691C32;"></i>'
                         + '<strong>' + escHtml(p.nombre_periodo) + ' ' + p.anio + '</strong>'
-                        + badge
+                        + badge + fechas
                         + '</div>';
                 }).join('');
                 $('#per-lista-items').html(items);

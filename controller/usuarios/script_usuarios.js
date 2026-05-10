@@ -31,9 +31,6 @@ function listUser() {
                 var estadoBadge = activada
                     ? "<span class='badge badge-success'>Cuenta activada</span>"
                     : "<span class='badge badge-secondary'>Cuenta desactivada</span>";
-                var btnActivar = !activada
-                    ? "  <button class='btn btn-success btn-sm mr-1' onclick='activateUser(" + v.id_usuario + ")' title='Activar cuenta'><i class='fas fa-user-check'></i></button>"
-                    : "";
                 var rowStyle = activada ? "" : " style='opacity:.75;'";
                 table += "<tr" + rowStyle + ">"
                     + "<td class='text-center'>" + v.id_usuario + "</td>"
@@ -44,12 +41,12 @@ function listUser() {
                     + "<td>" + v.programa + "</td>"
                     + "<td class='text-center'>" + v.fecha_registro + "</td>"
                     + "<td class='text-center'>" + estadoBadge + "</td>"
-                    + "<td class='text-center'>"
-                    + btnActivar
-                    + "  <button class='btn btn-warning btn-sm mr-1' onclick='editUser(" + v.id_usuario + ")' title='Editar'><i class='fas fa-edit'></i></button>"
-                    + "  <button class='btn btn-info btn-sm mr-1' onclick='changePasswordAdmin(" + v.id_usuario + ")' title='Cambiar contraseña'><i class='fas fa-key'></i></button>"
-                    + "  <button class='btn btn-danger btn-sm' onclick='deleteUser(" + v.id_usuario + ")' title='Eliminar'><i class='fas fa-trash'></i></button>"
-                    + "</td></tr>";
+                    + "<td class='text-center'><div class='btn-group' role='group'>"
+                    + (!activada ? "<button class='btn btn-success btn-sm' onclick='activateUser(" + v.id_usuario + ")' title='Activar cuenta'><i class='fas fa-user-check'></i></button>" : "")
+                    + "<button class='btn btn-warning btn-sm' onclick='editUser(" + v.id_usuario + ")' title='Editar'><i class='fas fa-edit'></i></button>"
+                    + "<button class='btn btn-info btn-sm' onclick='changePasswordAdmin(" + v.id_usuario + ")' title='Cambiar contraseña'><i class='fas fa-key'></i></button>"
+                    + "<button class='btn btn-danger btn-sm' onclick='deleteUser(" + v.id_usuario + ")' title='Eliminar'><i class='fas fa-trash'></i></button>"
+                    + "</div></td></tr>";
             });
             $("#pf").text(count);
             $("#table-users").html(count > 0 ? table : "<tr><td colspan='9' class='text-center text-muted'>No hay usuarios registrados</td></tr>");
@@ -78,11 +75,8 @@ function newUser() {
     setTimeout(function () {
         $("#formUserId").val("");
         $("#formNombre").val("");
-        $("#formApellidos").val("");
         $("#formCorreo").val("");
         $("#formMatricula").val("");
-        $("#formTelefono").val("");
-        $("#formGeneracion").val("");
         $("#formGrado").val("");
         $("#sel-programa").html('<option value="">Primero seleccione el grado</option>');
         $("#formIngreso").val("");
@@ -105,20 +99,13 @@ function editUser(id) {
         success: function (r) {
             if (r.status === 200 && r.data) {
                 var d = r.data;
-                var partes    = (d.nombre_completo || "").split(" ");
-                var nombre    = partes[0] || "";
-                var apellidos = partes.slice(1).join(" ") || "";
 
                 $("#formUserId").val(d.id_usuario);
-                $("#formNombre").val(nombre);
-                $("#formApellidos").val(apellidos);
-                $("#formCorreo").val(d.correo_institucional);
-                $("#formMatricula").val(d.matricula);
-                $("#formTelefono").val(d.telefono);
-                $("#formGeneracion").val(d.generacion);
+                $("#formNombre").val(d.nombre_completo || "");
+                $("#formCorreo").val(d.correo_institucional || "");
+                $("#formMatricula").val(d.matricula || "");
                 $("#formGrado").val(d.nivel_academico || "");
                 $("#formIngreso").val(d.fecha_ingreso || "");
-                // Cargar programas filtrados por nivel y preseleccionar el actual
                 loadProgramas("#sel-programa", d.nivel_academico || null, d.id_programa || "");
                 setTimeout(function () {
                     $("#sel-rol").val(d.id_rol);
@@ -135,20 +122,16 @@ function editUser(id) {
 $("#formUsuario").on("submit", function (e) {
     e.preventDefault();
 
-    var id             = $("#formUserId").val();
-    var nombre         = $("#formNombre").val().trim();
-    var apellidos      = $("#formApellidos").val().trim();
-    var nombreCompleto = nombre + " " + apellidos;
-    var correo         = $("#formCorreo").val().trim();
-    var matricula      = $("#formMatricula").val().trim();
-    var telefono       = $("#formTelefono").val().trim();
-    var generacion     = $("#formGeneracion").val().trim();
-    var id_rol         = $("#sel-rol").val();
-    var id_programa    = $("#sel-programa").val();
-    var grado          = $("#formGrado").val();
-    var ingreso        = $("#formIngreso").val();
+    var id          = $("#formUserId").val();
+    var nombre      = $("#formNombre").val().trim();
+    var correo      = $("#formCorreo").val().trim();
+    var matricula   = $("#formMatricula").val().trim();
+    var id_rol      = $("#sel-rol").val();
+    var id_programa = $("#sel-programa").val();
+    var grado       = $("#formGrado").val();
+    var ingreso     = $("#formIngreso").val();
 
-    if (!nombre || !apellidos || !correo || !matricula || !id_rol || !grado || !ingreso) {
+    if (!nombre || !correo || !matricula || !id_rol || !grado || !ingreso) {
         toastr.warning("Completa todos los campos obligatorios.");
         return;
     }
@@ -161,13 +144,11 @@ $("#formUsuario").on("submit", function (e) {
             data: {
                 action: 12,
                 id_usuario: id,
-                nombre: nombreCompleto,
+                nombre: nombre,
                 correo: correo,
                 matricula: matricula,
                 id_rol: id_rol,
                 id_programa: id_programa,
-                telefono: telefono,
-                generacion: generacion,
                 nivel_academico: grado,
                 fecha_ingreso: ingreso
             },
@@ -194,13 +175,11 @@ $("#formUsuario").on("submit", function (e) {
             dataType: "JSON",
             data: {
                 action: 10,
-                nombre: nombreCompleto,
+                nombre: nombre,
                 correo: correo,
                 matricula: matricula,
                 id_rol: id_rol,
                 id_programa: id_programa,
-                telefono: telefono,
-                generacion: generacion,
                 password: password,
                 nivel_academico: grado,
                 fecha_ingreso: ingreso

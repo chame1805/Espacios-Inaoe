@@ -36,12 +36,7 @@ try {
     );
     if ($res) $info = pg_fetch_assoc($res) ?: [];
 
-    // Verificar si tiene correo pendiente
-    $resPend = $con->queryParams(
-        "SELECT pending_email FROM usuarios WHERE id_usuario = \$1 AND pending_email IS NOT NULL",
-        [$id_usuario]
-    );
-    $pendingEmail = $resPend ? (pg_fetch_assoc($resPend)['pending_email'] ?? '') : '';
+    $pendingEmail = '';
 
     $con->closeDB();
 } catch (Exception $e) {}
@@ -164,6 +159,7 @@ function h($v) { return htmlspecialchars($v ?? '', ENT_QUOTES, 'UTF-8'); }
                                 <input type="email" class="form-control" id="p-correo"
                                        value="<?= h($info['correo_institucional'] ?? '') ?>" required>
                             </div>
+                            <?php if ($rol !== 'admin'): ?>
                             <div class="col-md-6 form-group">
                                 <label class="campo-label">Teléfono</label>
                                 <input type="tel" class="form-control" id="p-telefono"
@@ -172,7 +168,7 @@ function h($v) { return htmlspecialchars($v ?? '', ENT_QUOTES, 'UTF-8'); }
                             </div>
                             <div class="col-md-6 form-group">
                                 <label class="campo-label">Grado en curso <span class="text-danger">*</span></label>
-                                <select class="form-control" id="p-grado" required>
+                                <select class="form-control" id="p-grado">
                                     <option value="">Seleccione...</option>
                                     <option value="maestria"   <?= ($info['nivel_academico'] ?? '') === 'maestria'   ? 'selected' : '' ?>>Maestría</option>
                                     <option value="doctorado"  <?= ($info['nivel_academico'] ?? '') === 'doctorado'  ? 'selected' : '' ?>>Doctorado</option>
@@ -180,19 +176,16 @@ function h($v) { return htmlspecialchars($v ?? '', ENT_QUOTES, 'UTF-8'); }
                             </div>
                             <div class="col-md-6 form-group">
                                 <label class="campo-label">Programa académico <span class="text-danger">*</span></label>
-                                <select class="form-control" id="p-programa" required>
+                                <select class="form-control" id="p-programa">
                                     <option value="">Cargando...</option>
                                 </select>
                             </div>
                             <div class="col-md-6 form-group">
                                 <label class="campo-label">Fecha de ingreso <span class="text-danger">*</span></label>
                                 <input type="date" class="form-control" id="p-ingreso"
-                                       value="<?= h($info['fecha_ingreso'] ?? '') ?>" required>
+                                       value="<?= h($info['fecha_ingreso'] ?? '') ?>">
                             </div>
-                            <div class="col-md-6 form-group">
-                                <label class="campo-label">Fecha de registro</label>
-                                <input type="date" class="form-control" value="<?= h($info['fecha_registro'] ?? '') ?>" readonly style="background:#f5f5f5;">
-                            </div>
+                            <?php endif; ?>
                         </div>
                         <div class="text-right">
                             <button type="submit" class="btn btn-success">
@@ -246,58 +239,59 @@ function h($v) { return htmlspecialchars($v ?? '', ENT_QUOTES, 'UTF-8'); }
 <script src="../../assets/js/sidebar.js"></script>
 <script>
 var _ID_PROGRAMA_ACTUAL = "<?= h($info['id_programa'] ?? '') ?>";
+var _ROL_ACTUAL = "<?= h($rol) ?>";
 
 $(function () {
     $(".loader").fadeOut("slow");
 
-    // Cargar programas al entrar
-    var nivelInicial = $("#p-grado").val();
-    if (nivelInicial) {
-        cargarProgramas(nivelInicial, _ID_PROGRAMA_ACTUAL);
-    } else {
-        $("#p-programa").html('<option value="">Primero seleccione el grado</option>');
-    }
+    // Solo para alumnos: cargar programas al entrar
+    if (_ROL_ACTUAL !== 'admin') {
+        var nivelInicial = $("#p-grado").val();
+        if (nivelInicial) {
+            cargarProgramas(nivelInicial, _ID_PROGRAMA_ACTUAL);
+        } else {
+            $("#p-programa").html('<option value="">Primero seleccione el grado</option>');
+        }
 
-    // Cambio de grado recarga programas
-    $("#p-grado").on("change", function () {
-        cargarProgramas($(this).val(), "");
-    });
+        $("#p-grado").on("change", function () {
+            cargarProgramas($(this).val(), "");
+        });
+    }
 
     // Guardar datos del perfil
     $("#form-perfil").on("submit", function (e) {
         e.preventDefault();
-        var nombre         = $("#p-nombre").val().trim();
-        var matricula      = $("#p-matricula").val().trim();
-        var correo         = $("#p-correo").val().trim();
-        var telefono       = $("#p-telefono").val().trim();
-        var grado         = $("#p-grado").val();
-        var id_programa   = $("#p-programa").val();
-        var fecha_ingreso = $("#p-ingreso").val();
+        var nombre    = $("#p-nombre").val().trim();
+        var matricula = $("#p-matricula").val().trim();
+        var correo    = $("#p-correo").val().trim();
 
         if (!nombre || !correo || !matricula) {
             toastr.warning("Nombre, matrícula y correo son obligatorios.");
             return;
         }
 
+        var payload = {
+            action: 14,
+            nombre: nombre, matricula: matricula, correo: correo
+        };
+
+        if (_ROL_ACTUAL !== 'admin') {
+            payload.telefono       = $("#p-telefono").val().trim();
+            payload.nivel_academico = $("#p-grado").val();
+            payload.id_programa    = $("#p-programa").val();
+            payload.fecha_ingreso  = $("#p-ingreso").val();
+        }
+
         var $btn = $(this).find("button[type=submit]").prop("disabled", true);
         $.ajax({
             url: "../../controller/usuarios/controller_usuarios.php",
             type: "POST", dataType: "JSON",
-            data: {
-                action: 14,
-                nombre: nombre, matricula: matricula, correo: correo, telefono: telefono,
-                nivel_academico: grado, id_programa: id_programa,
-                fecha_ingreso: fecha_ingreso
-            },
+            data: payload,
             success: function (r) {
                 if (r && r.success) {
                     $("#header-nombre").text(nombre);
                     $("#header-matricula").text(matricula);
-                    if (r.email_pendiente) {
-                        toastr.info(r.mensaje || "Datos guardados. Confirma el nuevo correo desde tu bandeja de entrada.", "", { timeOut: 8000, escapeHtml: false });
-                    } else {
-                        toastr.success("Perfil actualizado correctamente.");
-                    }
+                    toastr.success("Perfil actualizado correctamente.");
                 } else {
                     toastr.error("No se pudieron guardar los cambios.");
                 }

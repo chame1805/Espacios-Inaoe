@@ -98,6 +98,16 @@ class espacios {
             return ['success' => false, 'error' => 'La oficina ya alcanzó su capacidad máxima de ' . intval($capRow['capacidad']) . ' espacio(s).'];
         }
 
+        // Validar nombre duplicado en la misma oficina
+        $dupRes = $con->queryParams(
+            "SELECT 1 FROM espacios WHERE id_oficina = \$1 AND UPPER(nombre_espacio) = UPPER(\$2) AND activo = true LIMIT 1",
+            [intval($id_oficina), trim($nombre)]
+        );
+        if ($dupRes && pg_fetch_assoc($dupRes)) {
+            $con->closeDB();
+            return ['success' => false, 'error' => 'Ya existe un espacio con el nombre "' . trim($nombre) . '" en esta oficina.'];
+        }
+
         $res = $con->queryParams(
             "INSERT INTO espacios
                 (id_edificio, id_oficina, codigo_espacio, nombre_espacio, piso, capacidad,
@@ -402,7 +412,7 @@ class espacios {
     public function listPeriodos() {
         $con = new DBconnection();
         $con->openDB();
-        $res = $con->query("SELECT id, nombre_periodo, anio, activo, proximo FROM periodos ORDER BY activo DESC, proximo DESC, id DESC");
+        $res = $con->query("SELECT id, nombre_periodo, anio, activo, proximo, fecha_inicio, fecha_fin FROM periodos ORDER BY activo DESC, proximo DESC, id DESC");
         $data = [];
         while ($row = pg_fetch_assoc($res)) {
             $data[] = $row;
@@ -437,6 +447,29 @@ class espacios {
         if ($activo === true  || $activo === 'activo')   $estado = 'activo';
         elseif ($activo === 'proximo')                    $estado = 'proximo';
         else                                              $estado = 'inactivo';
+
+        // Bloquear activación si ya hay un periodo activo que está en curso hoy
+        if ($estado === 'activo') {
+            $enCurso = $con->queryParams(
+                "SELECT nombre_periodo, anio, fecha_fin
+                 FROM periodos
+                 WHERE activo = true
+                   AND fecha_inicio <= CURRENT_DATE
+                   AND fecha_fin    >= CURRENT_DATE
+                 LIMIT 1",
+                []
+            );
+            $rowEnCurso = $enCurso ? pg_fetch_assoc($enCurso) : null;
+            if ($rowEnCurso) {
+                $mismoPeriodo = ($rowEnCurso['nombre_periodo'] === $nombre && intval($rowEnCurso['anio']) === $anio);
+                if (!$mismoPeriodo) {
+                    $label     = $rowEnCurso['nombre_periodo'] . ' ' . $rowEnCurso['anio'];
+                    $fechaFin  = date('d/m/Y', strtotime($rowEnCurso['fecha_fin']));
+                    $con->closeDB();
+                    return ['success' => false, 'error' => "Ya hay un periodo activo en curso: $label (vigente hasta el $fechaFin). No puedes activar otro periodo hasta que este termine."];
+                }
+            }
+        }
 
         // Si se activa → desactivar/quitar próximo a todos los demás
         if ($estado === 'activo') {

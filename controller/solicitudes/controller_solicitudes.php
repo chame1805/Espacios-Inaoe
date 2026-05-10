@@ -112,7 +112,66 @@ class solicitudesController {
 
     public function getNivelAcademico() {
         $id_usuario = $_SESSION['id_usuario'] ?? 0;
-        echo json_encode($this->model->getNivelAcademicoUsuario($id_usuario));
+
+        // Liberar espacios de asignaciones vencidas (corre en cada carga de página)
+        $this->model->limpiarAsignacionesVencidas();
+
+        $data   = $this->model->getNivelAcademicoUsuario($id_usuario);
+        $avisos = $id_usuario ? $this->model->getAvisosRenovacion($id_usuario) : [];
+
+        // Responder al browser antes del correo para no bloquear al usuario
+        $body = json_encode($data);
+        ignore_user_abort(true);
+        header('Content-Type: application/json; charset=utf-8');
+        header('Content-Length: ' . strlen($body));
+        header('Connection: close');
+        echo $body;
+        if (ob_get_level() > 0) { ob_end_flush(); }
+        flush();
+
+        // Enviar aviso de renovación por correo (solo si vence mañana y no se ha enviado)
+        if (!empty($avisos)) {
+            require_once '../../services/auth_mailer.php';
+            foreach ($avisos as $aviso) {
+                $nombre   = htmlspecialchars($aviso['nombre_completo'], ENT_QUOTES, 'UTF-8');
+                $fechaFin = date('d/m/Y', strtotime($aviso['fecha_fin']));
+                $partes   = [];
+                if (!empty($aviso['nombre_edificio'])) $partes[] = htmlspecialchars($aviso['nombre_edificio'], ENT_QUOTES, 'UTF-8');
+                if (!empty($aviso['nombre_oficina']))  $partes[] = htmlspecialchars($aviso['nombre_oficina'],  ENT_QUOTES, 'UTF-8');
+                if (!empty($aviso['nombre_espacio']))  $partes[] = htmlspecialchars($aviso['nombre_espacio'],  ENT_QUOTES, 'UTF-8')
+                                                                 . ' (' . htmlspecialchars($aviso['codigo_espacio'], ENT_QUOTES, 'UTF-8') . ')';
+                $espNombre = $partes ? implode(' / ', $partes) : '—';
+                $html = '
+                <div style="font-family:Arial,sans-serif;max-width:520px;margin:0 auto;border:1px solid #e0e0e0;border-radius:10px;overflow:hidden;">
+                    <div style="background:#691C32;padding:24px;text-align:center;">
+                        <h2 style="color:#fff;margin:0;font-size:20px;">Sistema INAOE — Espacios</h2>
+                    </div>
+                    <div style="padding:28px 32px;">
+                        <p style="font-size:15px;color:#333;">Hola, <strong>' . $nombre . '</strong></p>
+                        <p style="font-size:15px;color:#333;">Tu asignación de espacio <strong>vence mañana (' . $fechaFin . ')</strong>.</p>
+                        <div style="background:#f8f9fa;border-left:4px solid #691C32;border-radius:6px;padding:16px 20px;margin:20px 0;">
+                            <p style="margin:0 0 6px;font-size:13px;color:#888;">Espacio asignado</p>
+                            <p style="margin:0;font-size:16px;font-weight:bold;color:#333;">' . $espNombre . '</p>
+                        </div>
+                        <div style="background:#fff3cd;border-radius:6px;padding:14px 18px;margin:16px 0;">
+                            <p style="margin:0;font-size:14px;color:#856404;">
+                                Si deseas continuar usando este espacio el próximo periodo, inicia sesión y envía una solicitud de <strong>Renovación</strong> hoy o mañana.<br><br>
+                                Si no renuevas, el espacio quedará disponible para otros alumnos al terminar el periodo.
+                            </p>
+                        </div>
+                        <p style="font-size:13px;color:#999;margin-top:24px;">Este es un mensaje automático, no respondas a este correo.</p>
+                    </div>
+                    <div style="background:#f0f0f0;padding:14px;text-align:center;">
+                        <p style="margin:0;font-size:12px;color:#888;">INAOE — Instituto Nacional de Astrofísica, Óptica y Electrónica</p>
+                    </div>
+                </div>';
+                auth_send_email(
+                    $aviso['correo_institucional'],
+                    'Aviso: tu espacio vence mañana — INAOE',
+                    $html
+                );
+            }
+        }
     }
 }
 

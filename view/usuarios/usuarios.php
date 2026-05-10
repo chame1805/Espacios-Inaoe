@@ -119,13 +119,9 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
                 <div class="modal-body">
                     <input type="hidden" id="formUserId">
                     <div class="row">
-                        <div class="col-md-6 form-group">
-                            <label>Nombre *</label>
-                            <input type="text" class="form-control" id="formNombre" required>
-                        </div>
-                        <div class="col-md-6 form-group">
-                            <label>Apellidos *</label>
-                            <input type="text" class="form-control" id="formApellidos" required>
+                        <div class="col-md-12 form-group">
+                            <label>Nombre completo *</label>
+                            <input type="text" class="form-control" id="formNombre" required placeholder="Nombre y apellidos completos">
                         </div>
                     </div>
                     <div class="row">
@@ -134,6 +130,12 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
                             <input type="text" class="form-control" id="formMatricula" required>
                         </div>
                         <div class="col-md-6 form-group">
+                            <label>Correo institucional *</label>
+                            <input type="email" class="form-control" id="formCorreo" required>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 form-group">
                             <label>Grado en curso *</label>
                             <select class="form-control" id="formGrado" required>
                                 <option value="">Seleccione...</option>
@@ -141,39 +143,23 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
                                 <option value="doctorado">Doctorado</option>
                             </select>
                         </div>
-                    </div>
-                    <div class="row">
                         <div class="col-md-6 form-group">
                             <label>Programa *</label>
                             <select class="form-control" id="sel-programa" required>
                                 <option value="">Seleccione...</option>
                             </select>
                         </div>
+                    </div>
+                    <div class="row">
                         <div class="col-md-6 form-group">
                             <label>Ingreso *</label>
                             <input type="date" class="form-control" id="formIngreso" required>
                         </div>
-                    </div>
-                    <div class="row">
-                        <div class="col-md-6 form-group">
-                            <label>Correo institucional *</label>
-                            <input type="email" class="form-control" id="formCorreo" required>
-                        </div>
-                        <div class="col-md-6 form-group">
-                            <label>Teléfono</label>
-                            <input type="tel" class="form-control" id="formTelefono" placeholder="10 dígitos">
-                        </div>
-                    </div>
-                    <div class="row">
                         <div class="col-md-6 form-group">
                             <label>Rol *</label>
                             <select class="form-control" id="sel-rol" required>
                                 <option value="">Seleccione...</option>
                             </select>
-                        </div>
-                        <div class="col-md-6 form-group">
-                            <label>Generación</label>
-                            <input type="text" class="form-control" id="formGeneracion" placeholder="Ej. 2024">
                         </div>
                     </div>
                     <div class="row" id="passwordGroup">

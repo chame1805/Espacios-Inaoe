@@ -170,13 +170,6 @@ $rol    = $_SESSION['rol']  ?? '';
                         </div>
                     </div>
 
-                    <div class="row">
-                        <div class="col-md-6 form-group">
-                            <label>Piso</label>
-                            <input type="number" class="form-control" id="esp-piso-inp" min="1" value="1">
-                        </div>
-                    </div>
-
                     <div class="form-group mb-0">
                         <label>Descripción</label>
                         <textarea class="form-control" id="esp-descripcion-inp" rows="2" maxlength="300"></textarea>

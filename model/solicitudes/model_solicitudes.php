@@ -68,6 +68,12 @@ class solicitudes {
         $fechaLimite  = $this->calcularFechaLimiteAcademico($fechaIngreso, $nivel);
 
         $periodo = $this->getPeriodoActivoInfo($con);
+
+        // Fecha de fin del periodo activo actual (no el próximo) — para validar ventana de renovación
+        $actRes = $con->query("SELECT fecha_fin FROM periodos WHERE activo = true LIMIT 1");
+        $actRow = $actRes ? pg_fetch_assoc($actRes) : null;
+        $fechaFinActivo = $actRow ? $actRow['fecha_fin'] : null;
+
 		$con->closeDB();
 
 		return [
@@ -78,9 +84,80 @@ class solicitudes {
             'periodo_activo'     => $periodo ? ($periodo['nombre_periodo'] . ' ' . $periodo['anio']) : null,
             'fecha_inicio_periodo' => $periodo ? $periodo['fecha_inicio'] : null,
             'fecha_fin_periodo'    => $periodo ? $periodo['fecha_fin']    : null,
+            'fecha_fin_activo'     => $fechaFinActivo,
             'periodo_es_proximo'   => $periodo ? ($periodo['es_proximo'] ?? false) : false,
+            '_debug_id_usuario'    => $id_usuario,
         ];
 	}
+
+    public function limpiarAsignacionesVencidas() {
+        $con = new DBconnection();
+        $con->openDB();
+        // Obtener las asignaciones vencidas antes de actualizarlas
+        $res = $con->query(
+            "SELECT a.id_asignacion, a.id_espacio
+             FROM asignaciones_espacios a
+             WHERE a.estado_asignacion = 'aprobado'
+               AND a.fecha_fin < CURRENT_DATE"
+        );
+        $espacios = [];
+        while ($row = pg_fetch_assoc($res)) {
+            $espacios[] = intval($row['id_espacio']);
+        }
+        if (!empty($espacios)) {
+            $con->query(
+                "UPDATE asignaciones_espacios
+                 SET estado_asignacion = 'vencido', updated_at = NOW()
+                 WHERE estado_asignacion = 'aprobado'
+                   AND fecha_fin < CURRENT_DATE"
+            );
+            foreach ($espacios as $espId) {
+                $con->queryParams(
+                    "UPDATE espacios SET estado_actual = 'disponible' WHERE id_espacio = \$1",
+                    [$espId]
+                );
+            }
+        }
+        $con->closeDB();
+    }
+
+    public function getAvisosRenovacion($id_usuario) {
+        $con = new DBconnection();
+        $con->openDB();
+        // Crear columna de control si no existe (idempotente)
+        $con->query(
+            "ALTER TABLE asignaciones_espacios
+             ADD COLUMN IF NOT EXISTS notif_prox_enviada BOOLEAN DEFAULT FALSE"
+        );
+        // Asignaciones que vencen mañana y aún no se notificaron
+        $res = $con->queryParams(
+            "SELECT a.id_asignacion, a.fecha_fin,
+                    u.correo_institucional, u.nombre_completo,
+                    e.nombre_espacio, e.codigo_espacio,
+                    ed.nombre_edificio, o.nombre_oficina
+             FROM   asignaciones_espacios a
+             JOIN   usuarios u  ON u.id_usuario  = a.id_usuario
+             JOIN   espacios e  ON e.id_espacio  = a.id_espacio
+             LEFT JOIN edificios ed ON ed.id_edificio = e.id_edificio
+             LEFT JOIN oficinas  o  ON o.id_oficina   = e.id_oficina
+             WHERE  a.id_usuario = \$1
+               AND  a.estado_asignacion = 'aprobado'
+               AND  a.fecha_fin = CURRENT_DATE + INTERVAL '1 day'
+               AND  (a.notif_prox_enviada IS NULL OR a.notif_prox_enviada = false)",
+            [intval($id_usuario)]
+        );
+        $avisos = [];
+        while ($row = pg_fetch_assoc($res)) {
+            $avisos[] = $row;
+            // Marcar como enviada para no repetir
+            $con->queryParams(
+                "UPDATE asignaciones_espacios SET notif_prox_enviada = true WHERE id_asignacion = \$1",
+                [intval($row['id_asignacion'])]
+            );
+        }
+        $con->closeDB();
+        return $avisos;
+    }
 
     private function calcularFechaFinPorNivel($con, $id_usuario) {
         $periodo = $this->getPeriodoActivoInfo($con);
@@ -172,6 +249,17 @@ class solicitudes {
                     $con->closeDB();
                     return ['success' => false, 'message' => "Tu límite académico de $nivelLabel venció el $fechaLimite. Ya no puedes solicitar ni renovar espacios."];
                 }
+            }
+        }
+
+        // Bloquear renovación fuera del tiempo permitido (último día o día anterior al fin del periodo)
+        if ($tipo === 'renovacion' && $periodo && isset($periodo['fecha_fin'])) {
+            $hoy           = date('Y-m-d');
+            $diasRestantes = (int) floor((strtotime($periodo['fecha_fin']) - strtotime($hoy)) / 86400);
+            if ($diasRestantes > 1) {
+                $con->closeDB();
+                $fechaFinFmt = date('d/m/Y', strtotime($periodo['fecha_fin']));
+                return ['success' => false, 'message' => 'La renovación solo está disponible el último día del periodo o el día anterior. El periodo termina el ' . $fechaFinFmt . '.'];
             }
         }
 

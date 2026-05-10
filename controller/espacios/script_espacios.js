@@ -163,7 +163,6 @@ function openModalEspacio() {
     $("#id_oficina_fixed").val(oficina.id_oficina);
     $("#esp-codigo").val("ESP-" + Date.now().toString().slice(-6));
     $("#esp-estado-sel").val("disponible");
-    $("#esp-piso-inp").val(oficina.piso || 1);
     $("#esp-descripcion-inp").val("");
 
     $("#modalEspacioLabel").text("Nuevo Espacio (" + espaciosActuales + "/" + capacidadMax + " espacios)");
@@ -187,8 +186,7 @@ function editEspacio(idEspacio) {
             $("#id_oficina_fixed").val(r.id_oficina);
             $("#esp-codigo").val(r.codigo_espacio || "");
             $("#esp-nombre").val(r.nombre_espacio || "");
-            $("#esp-estado-sel").val(r.estado_actual   || "disponible");
-            $("#esp-piso-inp").val(r.piso               || 1);
+            $("#esp-estado-sel").val(r.estado_actual || "disponible");
             $("#esp-descripcion-inp").val(r.descripcion || "");
 
             $("#modalEspacioLabel").text("Editar Espacio");
@@ -223,7 +221,7 @@ function saveEspacio() {
         id_oficina:     idOficina,
         codigo_espacio: $("#esp-codigo").val() || ("ESP-" + Date.now().toString().slice(-6)),
         nombre_espacio: $("#esp-nombre").val().trim(),
-        piso:           parseInt($("#esp-piso-inp").val()) || 1,
+        piso:           1,
         capacidad:      1,
         tipo_espacio:   "cubiculo",
         estado_actual:  $("#esp-estado-sel").val() || "disponible",

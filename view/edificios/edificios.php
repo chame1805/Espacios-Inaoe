@@ -364,11 +364,16 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
     <div class="modal-dialog modal-dialog-centered" role="document">
         <div class="modal-content">
             <div class="modal-header" style="background:#691C32;color:#fff;">
-                <h5 class="modal-title"><i class="fas fa-calendar-alt mr-2"></i>Registrar Periodo</h5>
+                <h5 class="modal-title"><i class="fas fa-calendar-alt mr-2"></i>Administrar Periodos</h5>
                 <button type="button" class="close text-white" data-dismiss="modal"><span>&times;</span></button>
             </div>
             <form id="form-periodo">
                 <div class="modal-body">
+                    <!-- Alerta periodo en curso -->
+                    <div id="per-alerta-encurso" class="alert alert-warning py-2 px-3 mb-3" style="display:none;font-size:13px;">
+                        <i class="fas fa-lock mr-1"></i>
+                        <span id="per-alerta-encurso-txt"></span>
+                    </div>
                     <!-- Periodos actualmente registrados -->
                     <div id="per-lista-actual" class="mb-3" style="display:none;">
                         <label style="font-size:12px;font-weight:600;color:#555;">Periodos registrados:</label>
@@ -378,8 +383,8 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
                     <div class="form-group">
                         <label>Periodo <span class="text-danger">*</span></label>
                         <select class="form-control" id="per-nombre" required>
-                            <option value="Enero-Julio">Enero - Julio</option>
-                            <option value="Agosto-Diciembre">Agosto - Diciembre</option>
+                            <option value="Enero-Julio">Enero - Julio (1 ene → 31 jul)</option>
+                            <option value="Agosto-Diciembre">Agosto - Diciembre (1 ago → 31 dic)</option>
                         </select>
                     </div>
                     <div class="row">
@@ -399,7 +404,7 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
                     </div>
                     <small class="text-muted">
                         <i class="fas fa-info-circle mr-1"></i>
-                        Solo puede haber un periodo activo a la vez. Al activar uno, el otro se desactivará automáticamente.
+                        Si hay un periodo activo en curso (su fecha aún no ha terminado), no se puede activar otro hasta que concluya.
                     </small>
                 </div>
                 <div class="modal-footer">
