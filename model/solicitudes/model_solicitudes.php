@@ -93,24 +93,53 @@ class solicitudes {
     public function limpiarAsignacionesVencidas() {
         $con = new DBconnection();
         $con->openDB();
-        // Obtener las asignaciones vencidas antes de actualizarlas
+
+        // Paso 1: desactivar periodos vencidos PRIMERO
+        $con->query(
+            "UPDATE periodos SET activo = false, proximo = false, updated_at = NOW()
+             WHERE activo = true AND fecha_fin <= CURRENT_DATE"
+        );
+
+        // Paso 2: obtener asignaciones a vencer:
+        //   a) su propio fecha_fin ya llegó, O
+        //   b) no existe ningún periodo activo ni próximo (el periodo terminó sin importar la fecha de la asignación)
         $res = $con->query(
             "SELECT a.id_asignacion, a.id_espacio
              FROM asignaciones_espacios a
              WHERE a.estado_asignacion = 'aprobado'
-               AND a.fecha_fin < CURRENT_DATE"
+               AND (
+                 a.fecha_fin <= CURRENT_DATE
+                 OR NOT EXISTS (SELECT 1 FROM periodos WHERE activo = true OR proximo = true)
+               )"
         );
         $espacios = [];
         while ($row = pg_fetch_assoc($res)) {
             $espacios[] = intval($row['id_espacio']);
         }
+
         if (!empty($espacios)) {
+            // Paso 3: marcar asignaciones como vencidas
             $con->query(
                 "UPDATE asignaciones_espacios
                  SET estado_asignacion = 'vencido', updated_at = NOW()
                  WHERE estado_asignacion = 'aprobado'
-                   AND fecha_fin < CURRENT_DATE"
+                   AND (
+                     fecha_fin <= CURRENT_DATE
+                     OR NOT EXISTS (SELECT 1 FROM periodos WHERE activo = true OR proximo = true)
+                   )"
             );
+            // Paso 4: marcar las solicitudes aprobadas de esos espacios como vencidas
+            $con->query(
+                "UPDATE solicitudes_espacios
+                 SET estado = 'vencido', updated_at = NOW()
+                 WHERE estado = 'aprobado'
+                   AND id_espacio_solicitado IN (
+                       SELECT id_espacio FROM asignaciones_espacios
+                       WHERE estado_asignacion = 'vencido'
+                         AND updated_at >= NOW() - INTERVAL '5 seconds'
+                   )"
+            );
+            // Paso 5: liberar espacios
             foreach ($espacios as $espId) {
                 $con->queryParams(
                     "UPDATE espacios SET estado_actual = 'disponible' WHERE id_espacio = \$1",
@@ -118,6 +147,7 @@ class solicitudes {
                 );
             }
         }
+
         $con->closeDB();
     }
 
@@ -252,14 +282,17 @@ class solicitudes {
             }
         }
 
-        // Bloquear renovación fuera del tiempo permitido (último día o día anterior al fin del periodo)
+        // Bloquear renovación fuera del tiempo permitido, excepto cuando el periodo activo ya terminó
         if ($tipo === 'renovacion' && $periodo && isset($periodo['fecha_fin'])) {
-            $hoy           = date('Y-m-d');
-            $diasRestantes = (int) floor((strtotime($periodo['fecha_fin']) - strtotime($hoy)) / 86400);
-            if ($diasRestantes > 1) {
-                $con->closeDB();
-                $fechaFinFmt = date('d/m/Y', strtotime($periodo['fecha_fin']));
-                return ['success' => false, 'message' => 'La renovación solo está disponible el último día del periodo o el día anterior. El periodo termina el ' . $fechaFinFmt . '.'];
+            $esPeriodoProximo = $periodo['es_proximo'] ?? false;
+            if (!$esPeriodoProximo) {
+                $hoy           = date('Y-m-d');
+                $diasRestantes = (int) floor((strtotime($periodo['fecha_fin']) - strtotime($hoy)) / 86400);
+                if ($diasRestantes > 1) {
+                    $con->closeDB();
+                    $fechaFinFmt = date('d/m/Y', strtotime($periodo['fecha_fin']));
+                    return ['success' => false, 'message' => 'La renovación solo está disponible el último día del periodo o el día anterior. El periodo termina el ' . $fechaFinFmt . '.'];
+                }
             }
         }
 
@@ -445,10 +478,33 @@ class solicitudes {
                     // Extender fecha_fin de la asignación existente
                     $con->queryParams(
                         "UPDATE asignaciones_espacios
-                         SET fecha_fin = $2, updated_at = NOW()
-                         WHERE id_asignacion = $1",
+                         SET fecha_fin = \$2, estado_asignacion = 'aprobado', updated_at = NOW()
+                         WHERE id_asignacion = \$1",
                         [$idAsig, $sol['fecha_fin_solicitada']]
                     );
+                    // Si la asignación estaba vencida, reactivar el espacio
+                    $espRenovRes = $con->queryParams(
+                        "SELECT id_espacio FROM asignaciones_espacios WHERE id_asignacion = \$1",
+                        [$idAsig]
+                    );
+                    $espRenovRow = pg_fetch_assoc($espRenovRes);
+                    if ($espRenovRow) {
+                        $con->queryParams(
+                            "UPDATE espacios SET estado_actual = 'ocupado' WHERE id_espacio = \$1",
+                            [intval($espRenovRow['id_espacio'])]
+                        );
+                        // Marcar la solicitud original de nueva_asignacion como vencida
+                        $con->queryParams(
+                            "UPDATE solicitudes_espacios
+                             SET estado = 'vencido', updated_at = NOW(),
+                                 comentarios_admin = 'Reemplazada por renovación aprobada.'
+                             WHERE id_usuario = \$1
+                               AND id_espacio_solicitado = \$2
+                               AND tipo_solicitud = 'nueva_asignacion'
+                               AND estado = 'aprobado'",
+                            [$idUsuario, intval($espRenovRow['id_espacio'])]
+                        );
+                    }
 
                     // Registrar que el alumno renovó en el periodo activo
                     $this->registrarAsistenciaPeriodo($con, $idUsuario);
@@ -567,15 +623,14 @@ class solicitudes {
         $con = new DBconnection();
         $con->openDB();
         $res = $con->queryParams(
-            "SELECT a.id_asignacion, e.id_espacio,
+            "SELECT a.id_asignacion, a.estado_asignacion, e.id_espacio,
                     e.nombre_espacio, ed.nombre_edificio, o.nombre_oficina
              FROM   asignaciones_espacios a
              JOIN   espacios e   ON e.id_espacio   = a.id_espacio
              LEFT JOIN edificios ed ON ed.id_edificio = e.id_edificio
              LEFT JOIN oficinas o   ON o.id_oficina   = e.id_oficina
              WHERE  a.id_usuario = $1
-               AND  a.estado_asignacion = 'aprobado'
-               AND  a.fecha_fin >= CURRENT_DATE
+               AND  a.estado_asignacion IN ('aprobado', 'vencido')
              ORDER BY ed.nombre_edificio, o.nombre_oficina, e.nombre_espacio",
             [intval($id_usuario)]
         );

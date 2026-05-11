@@ -45,7 +45,7 @@ class espacios {
              LEFT JOIN LATERAL (
                 SELECT * FROM asignaciones_espacios aa
                 WHERE aa.id_espacio = e.id_espacio
-                  AND aa.estado_asignacion NOT IN ('cancelado', 'completado')
+                  AND aa.estado_asignacion NOT IN ('cancelado', 'completado', 'vencido')
                 ORDER BY aa.created_at DESC
                 LIMIT 1
              ) a ON true
@@ -455,7 +455,7 @@ class espacios {
                  FROM periodos
                  WHERE activo = true
                    AND fecha_inicio <= CURRENT_DATE
-                   AND fecha_fin    >= CURRENT_DATE
+                   AND fecha_fin    > CURRENT_DATE
                  LIMIT 1",
                 []
             );

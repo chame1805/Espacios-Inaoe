@@ -3,12 +3,16 @@ ini_set('display_errors', '0');
 error_reporting(0);
 header('Content-Type: application/json; charset=utf-8');
 require_once '../../model/espacios/model_espacios.php';
+require_once '../../model/solicitudes/model_solicitudes.php';
 
 class espaciosController {
     private $model;
+    private $modelSolicitudes;
 
     public function __construct() {
-        $this->model = new espacios();
+        $this->model            = new espacios();
+        $this->modelSolicitudes = new solicitudes();
+        $this->modelSolicitudes->limpiarAsignacionesVencidas();
     }
 
     public function listEspacios() {

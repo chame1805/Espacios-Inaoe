@@ -52,7 +52,8 @@ CREATE TYPE estado_tramite AS ENUM (
     'rechazado',
     'completado',
     'cancelado',
-    'con_observaciones'
+    'con_observaciones',
+    'vencido'
 );
 
 CREATE TYPE tipo_solicitud_espacio AS ENUM (

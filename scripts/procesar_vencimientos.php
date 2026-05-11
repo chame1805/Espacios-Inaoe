@@ -340,6 +340,22 @@ if ($periodo && $periodo['fecha_fin_periodo']) {
     log_msg("No hay periodo activo. Sin avisos de renovación.");
 }
 
+// ─────────────────────────────────────────────────────────────
+// PASO 4 — Desactivar periodos vencidos
+// ─────────────────────────────────────────────────────────────
+
+log_msg("--- PASO 4: Desactivar periodos vencidos ---");
+
+$resPerVencidos = $con->query(
+    "UPDATE periodos SET activo = false, proximo = false, updated_at = NOW()
+     WHERE activo = true AND fecha_fin <= CURRENT_DATE
+     RETURNING id, nombre_periodo, anio"
+);
+
+while ($per = pg_fetch_assoc($resPerVencidos)) {
+    log_msg("Periodo desactivado: {$per['nombre_periodo']} {$per['anio']} (id #{$per['id']})");
+}
+
 $con->closeDB();
 
 log_msg("--- RESUMEN ---");

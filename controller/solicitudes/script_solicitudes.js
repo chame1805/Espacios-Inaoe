@@ -50,15 +50,20 @@ function cargarNivelAcademico() {
             var hoy = new Date().toISOString().slice(0,10);
             _LIMITE_VENCIDO = fechaLimite && fechaLimite < hoy;
 
-            // Renovación solo permitida cuando queda 1 día o menos del periodo
+            // Renovación permitida: último día/día anterior del periodo, o cuando el periodo ya terminó
             var dias = diasRestantesPeriodo();
-            _RENOVACION_PERMITIDA = (dias !== null && dias <= 1);
+            var periodoTermino = !_FECHA_FIN_ACTIVO && !!_PERIODO_ACTIVO_STR;
+            _RENOVACION_PERMITIDA = (dias !== null && dias <= 1) || periodoTermino;
 
             // Deshabilitar tab de renovación si no está en el rango permitido
             var $tabRenov = $('.nav-tab-gov[onclick*="renovacion"]');
             if (!_RENOVACION_PERMITIDA) {
+                var sinPeriodo = !_PERIODO_ACTIVO_STR;
+                var msgRenov = sinPeriodo
+                    ? 'El periodo ha finalizado. Podrás renovar cuando el administrador registre el siguiente periodo.'
+                    : 'La renovación solo está disponible el último día del periodo o el día anterior.';
                 $tabRenov.prop('disabled', true)
-                    .attr('title', 'La renovación solo está disponible el último día del periodo o el día anterior.')
+                    .attr('title', msgRenov)
                     .css({ opacity: '.45', cursor: 'not-allowed' });
             } else {
                 $tabRenov.prop('disabled', false).removeAttr('title').css({ opacity: '1', cursor: 'pointer' });
@@ -132,6 +137,7 @@ var estadoConfig = {
     rechazado:          { label: 'Rechazada',         bg: '#691C32',  text: '#fff',    border: '#691C32' },
     completado:         { label: 'Completado',        bg: '#28a745',  text: '#fff',    border: '#28a745' },
     cancelado:          { label: 'Cancelado',         bg: '#6c757d',  text: '#fff',    border: '#6c757d' },
+    vencido:            { label: 'Vencida',           bg: '#495057',  text: '#fff',    border: '#495057' },
     con_observaciones:  { label: 'Con observaciones', bg: '#fff',     text: '#A57F2C', border: '#A57F2C' }
 };
 
@@ -274,15 +280,29 @@ function cargarAsignaciones() {
         data: { action: 5 },
         success: function (data) {
             var opts = '<option value="">— Seleccionar asignación —</option>';
+            var tieneVencida = false;
             $.each(data, function (i, a) {
                 var partes = [];
                 if (a.nombre_edificio) partes.push(a.nombre_edificio);
                 if (a.nombre_oficina)  partes.push(a.nombre_oficina);
                 if (a.nombre_espacio)  partes.push(a.nombre_espacio);
+                var label = partes.join(' / ');
+                if (a.estado_asignacion === 'vencido') {
+                    label += ' (vencida)';
+                    tieneVencida = true;
+                }
                 opts += '<option value="' + a.id_asignacion + '" data-espacio="' + a.id_espacio + '">'
-                      + partes.join(' / ') + '</option>';
+                      + label + '</option>';
             });
             $('.sel-asignacion').html(opts);
+
+            // Si hay asignación vencida y hay periodo activo/próximo, habilitar renovación
+            if (tieneVencida && _PERIODO_ACTIVO_STR) {
+                _RENOVACION_PERMITIDA = true;
+                var $tabRenov = $('.nav-tab-gov[onclick*="renovacion"]');
+                $tabRenov.prop('disabled', false).removeAttr('title').css({ opacity: '1', cursor: 'pointer' });
+                $('#renov-limite-aviso').hide();
+            }
         }
     });
 }

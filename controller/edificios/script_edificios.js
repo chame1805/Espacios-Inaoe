@@ -5,6 +5,9 @@ var edificiosData = [];
 var oficinasData  = [];
 
 $(function () {
+    // Disparar limpieza de vencimientos al cargar la página
+    $.post(_CTRL_REP_ALU, { action: 16 });
+
     loadJerarquia();
 
     setInterval(function () {
@@ -414,7 +417,7 @@ function abrirModalPeriodo() {
                 var enCurso = periodos.find(function(p) {
                     var esActivo = (p.activo === 't' || p.activo === true);
                     return esActivo && p.fecha_inicio && p.fecha_fin
-                        && hoyStr >= p.fecha_inicio && hoyStr <= p.fecha_fin;
+                        && hoyStr >= p.fecha_inicio && hoyStr < p.fecha_fin;
                 });
                 if (enCurso) {
                     var fechaFin = enCurso.fecha_fin
