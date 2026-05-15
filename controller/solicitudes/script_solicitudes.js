@@ -20,8 +20,9 @@ var _FECHA_FIN_PERIODO  = '';
 var _FECHA_INI_PERIODO  = '';
 var _FECHA_FIN_ACTIVO   = '';   // fecha_fin del periodo activo (no próximo) — para ventana de renovación
 var _PERIODO_ACTIVO_STR = '';
-var _LIMITE_VENCIDO     = false;
+var _LIMITE_VENCIDO       = false;
 var _RENOVACION_PERMITIDA = false;
+var _TIENE_ASIGNACION     = false;  // true si el alumno tiene al menos una asignación activa
 
 function diasRestantesPeriodo() {
     // Usar la fecha del periodo activo actual para la ventana de renovación,
@@ -55,18 +56,18 @@ function cargarNivelAcademico() {
             var periodoTermino = !_FECHA_FIN_ACTIVO && !!_PERIODO_ACTIVO_STR;
             _RENOVACION_PERMITIDA = (dias !== null && dias <= 1) || periodoTermino;
 
-            // Deshabilitar tab de renovación si no está en el rango permitido
+            // Bloquear tab de renovación si no está en el rango permitido
             var $tabRenov = $('.nav-tab-gov[onclick*="renovacion"]');
             if (!_RENOVACION_PERMITIDA) {
                 var sinPeriodo = !_PERIODO_ACTIVO_STR;
                 var msgRenov = sinPeriodo
                     ? 'El periodo ha finalizado. Podrás renovar cuando el administrador registre el siguiente periodo.'
                     : 'La renovación solo está disponible el último día del periodo o el día anterior.';
-                $tabRenov.prop('disabled', true)
-                    .attr('title', msgRenov)
+                $tabRenov
+                    .attr('data-bloqueado', msgRenov)
                     .css({ opacity: '.45', cursor: 'not-allowed' });
             } else {
-                $tabRenov.prop('disabled', false).removeAttr('title').css({ opacity: '1', cursor: 'pointer' });
+                $tabRenov.removeAttr('data-bloqueado').css({ opacity: '1', cursor: 'pointer' });
             }
 
             // Aplicar fechas del periodo en ambos formularios
@@ -182,6 +183,11 @@ function renderSolicitudes(data) {
                 '<button class="btn btn-sm" style="background:#691C32;color:#fff;" '
                 + 'onclick="cambiarEstado(' + s.id_solicitud + ',\'cancelado\')" title="Cancelar aprobación">'
                 + '<i class="fas fa-times"></i> Cancelar</button>';
+        } else if (_ROL_ACTUAL === 'alumno' && s.estado === 'pendiente') {
+            acciones =
+                '<button class="btn btn-sm" style="background:#6c757d;color:#fff;" '
+                + 'onclick="cancelarSolicitudPropia(' + s.id_solicitud + ')" title="Retirar solicitud">'
+                + '<i class="fas fa-times mr-1"></i> Retirar</button>';
         }
         var tdBase  = 'style="padding:10px 16px;vertical-align:middle;"';
         var tdCtr   = 'style="padding:10px 16px;vertical-align:middle;text-align:center;white-space:nowrap;"';
@@ -282,25 +288,26 @@ function cargarAsignaciones() {
             var opts = '<option value="">— Seleccionar asignación —</option>';
             var tieneVencida = false;
             $.each(data, function (i, a) {
+                if (a.estado_asignacion === 'vencido') {
+                    tieneVencida = true;
+                    return; // no mostrar vencidas en el dropdown
+                }
                 var partes = [];
                 if (a.nombre_edificio) partes.push(a.nombre_edificio);
                 if (a.nombre_oficina)  partes.push(a.nombre_oficina);
                 if (a.nombre_espacio)  partes.push(a.nombre_espacio);
-                var label = partes.join(' / ');
-                if (a.estado_asignacion === 'vencido') {
-                    label += ' (vencida)';
-                    tieneVencida = true;
-                }
                 opts += '<option value="' + a.id_asignacion + '" data-espacio="' + a.id_espacio + '">'
-                      + label + '</option>';
+                      + partes.join(' / ') + '</option>';
             });
+            // Tiene asignación activa solo si hay opciones más allá del placeholder
+            _TIENE_ASIGNACION = opts !== '<option value="">— Seleccionar asignación —</option>';
             $('.sel-asignacion').html(opts);
 
             // Si hay asignación vencida y hay periodo activo/próximo, habilitar renovación
             if (tieneVencida && _PERIODO_ACTIVO_STR) {
                 _RENOVACION_PERMITIDA = true;
                 var $tabRenov = $('.nav-tab-gov[onclick*="renovacion"]');
-                $tabRenov.prop('disabled', false).removeAttr('title').css({ opacity: '1', cursor: 'pointer' });
+                $tabRenov.removeAttr('data-bloqueado').css({ opacity: '1', cursor: 'pointer' });
                 $('#renov-limite-aviso').hide();
             }
         }
@@ -342,6 +349,8 @@ function enviarSolicitud(tipo) {
         data.id_espacio_solicitado    = selC.find(':selected').data('espacio');
         data.fecha_fin            = $('#cancel-fecha-fin').val();
         data.motivo               = $('#cancel-motivo').val();
+        if (!data.id_asignacion_origen) { toastr.warning('Selecciona la asignación a cancelar.'); return; }
+        if (!data.fecha_fin) { toastr.warning('Selecciona una fecha de cancelación.'); return; }
         if (!$('#cancel-acepta').is(':checked')) { toastr.warning('Debe aceptar los términos.'); return; }
     }
 
@@ -394,6 +403,59 @@ function cambiarEstado(id, estado) {
             });
         }
     });
+}
+
+function cancelarSolicitudPropia(id) {
+    bootbox.confirm({
+        title: '<h5>Retirar solicitud</h5>',
+        message: '¿Deseas retirar esta solicitud? Ya no será visible para el administrador.',
+        buttons: {
+            cancel:  { label: 'No, conservar', className: 'btn btn-secondary' },
+            confirm: { label: 'Sí, retirar',   className: 'btn btn-danger' }
+        },
+        closeButton: false,
+        callback: function (result) {
+            if (!result) return;
+            $.ajax({
+                url: _CTRL, type: 'POST', dataType: 'JSON',
+                data: { action: 3, id_solicitud: id, estado: 'cancelado', comentarios: 'Retirada por el solicitante.' },
+                success: function (res) {
+                    if (res.success) {
+                        toastr.success('Solicitud retirada correctamente.');
+                        loadSolicitudes();
+                    } else {
+                        toastr.error(res.message || 'No se pudo retirar la solicitud.');
+                    }
+                }
+            });
+        }
+    });
+}
+
+function intentarRenovacion(btn) {
+    if (!_TIENE_ASIGNACION) {
+        toastr.options = { timeOut: 5000, positionClass: 'toast-top-center' };
+        toastr.warning('No tienes ningún espacio asignado actualmente. Primero solicita un espacio nuevo.', 'Renovación no disponible');
+        return;
+    }
+    var msg = $(btn).attr('data-bloqueado');
+    if (msg) {
+        toastr.options = { timeOut: 5000, positionClass: 'toast-top-center' };
+        toastr.warning(msg, 'Renovación no disponible');
+        return;
+    }
+    mostrarFormulario('renovacion');
+    activarTab(btn);
+}
+
+function intentarCancelacion(btn) {
+    if (!_TIENE_ASIGNACION) {
+        toastr.options = { timeOut: 5000, positionClass: 'toast-top-center' };
+        toastr.warning('No tienes ningún espacio asignado actualmente. No hay nada que cancelar.', 'Cancelación no disponible');
+        return;
+    }
+    mostrarFormulario('cancelacion');
+    activarTab(btn);
 }
 
 // ── Logout (manejado por script_login.js) ──────────────────────────────────

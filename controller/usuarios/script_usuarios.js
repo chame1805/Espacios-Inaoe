@@ -82,6 +82,8 @@ function newUser() {
         $("#formIngreso").val("");
         $("#formPassword").val("");
         $("#passwordGroup").show();
+        $("#rolGroup").show();
+        $("#sel-rol").prop("required", true);
         $("#modalUsuarioLabel").text("Nuevo Usuario");
         $("#modalUsuario").modal("show");
     }, 400);
@@ -89,32 +91,47 @@ function newUser() {
 
 /* ===== EDITAR USUARIO ===== */
 function editUser(id) {
-    loadRoles("#sel-rol");
+    $.when(
+        $.ajax({
+            url: "../../controller/usuarios/controller_usuarios.php",
+            type: "POST", dataType: "JSON",
+            data: { action: 6, id_usuario: id }
+        }),
+        $.ajax({
+            url: "../../controller/usuarios/controller_usuarios.php",
+            type: "POST", dataType: "JSON",
+            data: { action: 8 }
+        })
+    ).done(function (resUser, resRoles) {
+        var r = resUser[0];
+        var roles = resRoles[0];
 
-    $.ajax({
-        url: "../../controller/usuarios/controller_usuarios.php",
-        type: "POST",
-        dataType: "JSON",
-        data: { action: 6, id_usuario: id },
-        success: function (r) {
-            if (r.status === 200 && r.data) {
-                var d = r.data;
+        if (r.status !== 200 || !r.data) return;
+        var d = r.data;
 
-                $("#formUserId").val(d.id_usuario);
-                $("#formNombre").val(d.nombre_completo || "");
-                $("#formCorreo").val(d.correo_institucional || "");
-                $("#formMatricula").val(d.matricula || "");
-                $("#formGrado").val(d.nivel_academico || "");
-                $("#formIngreso").val(d.fecha_ingreso || "");
-                loadProgramas("#sel-programa", d.nivel_academico || null, d.id_programa || "");
-                setTimeout(function () {
-                    $("#sel-rol").val(d.id_rol);
-                }, 400);
-                $("#passwordGroup").hide();
-                $("#modalUsuarioLabel").text("Editar Usuario");
-                $("#modalUsuario").modal("show");
-            }
-        }
+        // Poblar select de roles
+        var optsRol = '<option value="">Seleccione...</option>';
+        $.each(roles, function (i, v) {
+            optsRol += '<option value="' + v.id_rol + '">' + capitalise(v.nombre) + '</option>';
+        });
+        $("#sel-rol").html(optsRol).val(d.id_rol);
+
+        // Campos simples
+        $("#formUserId").val(d.id_usuario);
+        $("#formNombre").val(d.nombre_completo || "");
+        $("#formCorreo").val(d.correo_institucional || "");
+        $("#formMatricula").val(d.matricula || "");
+        $("#formGrado").val(d.nivel_academico || "");
+        $("#formIngreso").val(d.fecha_ingreso ? d.fecha_ingreso.substring(0, 10) : "");
+
+        // Cargar programas y seleccionar el actual
+        loadProgramas("#sel-programa", d.nivel_academico || null, d.id_programa || "");
+
+        $("#passwordGroup").hide();
+        $("#rolGroup").show();
+        $("#sel-rol").prop("required", true);
+        $("#modalUsuarioLabel").text("Editar Usuario");
+        $("#modalUsuario").modal("show");
     });
 }
 

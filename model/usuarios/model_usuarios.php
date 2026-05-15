@@ -24,12 +24,37 @@ class usuarios
                 }
             }
         }
-        $url = rtrim($base, '/') . '/controller/signin/controller_login.php?action=4&token=' . urlencode($token);
-        $subject = 'Activa tu cuenta - Sistema INAOE';
-        $html = '<p>Hola ' . htmlspecialchars($nombreCompleto, ENT_QUOTES, 'UTF-8') . ',</p>'
-            . '<p>Se creó tu cuenta en el sistema. Actívala aquí:</p>'
-            . '<p><a href="' . htmlspecialchars($url, ENT_QUOTES, 'UTF-8') . '">Activar cuenta</a></p>'
-            . '<p>El enlace vence en 24 horas.</p>';
+        $url     = rtrim($base, '/') . '/controller/signin/controller_login.php?action=4&token=' . urlencode($token);
+        $nombre  = htmlspecialchars($nombreCompleto, ENT_QUOTES, 'UTF-8');
+        $urlSafe = htmlspecialchars($url, ENT_QUOTES, 'UTF-8');
+        $subject = 'Activa tu cuenta — Sistema INAOE';
+        $html = '
+        <div style="font-family:Arial,sans-serif;max-width:520px;margin:0 auto;border:1px solid #e0e0e0;border-radius:10px;overflow:hidden;">
+            <div style="background:#691C32;padding:24px;text-align:center;">
+                <h2 style="color:#fff;margin:0;font-size:20px;">Sistema INAOE — Espacios</h2>
+            </div>
+            <div style="padding:28px 32px;">
+                <p style="font-size:15px;color:#333;margin-bottom:6px;">Hola, <strong>' . $nombre . '</strong></p>
+                <p style="font-size:15px;color:#333;">Tu cuenta ha sido creada en el sistema de administración de espacios del INAOE. Para comenzar a usarla debes activarla.</p>
+                <div style="background:#f8f9fa;border-left:4px solid #691C32;border-radius:6px;padding:16px 20px;margin:24px 0;text-align:center;">
+                    <p style="margin:0 0 14px;font-size:13px;color:#555;">Haz clic en el botón para activar tu cuenta</p>
+                    <a href="' . $urlSafe . '" style="display:inline-block;background:#691C32;color:#fff;text-decoration:none;
+                       padding:12px 36px;border-radius:6px;font-size:15px;font-weight:700;letter-spacing:.03em;">
+                        Activar mi cuenta
+                    </a>
+                </div>
+                <div style="background:#fff3cd;border-radius:6px;padding:14px 18px;margin:16px 0;">
+                    <p style="margin:0;font-size:13px;color:#856404;">
+                        <strong>&#9888; Importante:</strong> Este enlace vence en <strong>24 horas</strong>.
+                        Si no solicitaste esta cuenta, ignora este mensaje.
+                    </p>
+                </div>
+                <p style="font-size:13px;color:#999;margin-top:24px;">Este es un mensaje automático, por favor no respondas a este correo.</p>
+            </div>
+            <div style="background:#f0f0f0;padding:14px;text-align:center;">
+                <p style="margin:0;font-size:12px;color:#888;">INAOE — Instituto Nacional de Astrofísica, Óptica y Electrónica</p>
+            </div>
+        </div>';
         return auth_send_email($correo, $subject, $html);
     }
 
@@ -118,7 +143,9 @@ class usuarios
         $res = $con->queryParams(
             "SELECT id_usuario, matricula, nombre_completo,
                     correo_institucional, telefono, generacion,
-                    id_rol, id_programa
+                    id_rol, id_programa,
+                    nivel_academico::text AS nivel_academico,
+                    fecha_ingreso
              FROM usuarios
              WHERE id_usuario = $1",
             [$id]

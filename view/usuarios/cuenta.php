@@ -357,15 +357,30 @@ $corto      = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
             <div class="modal-body">
                 <div class="form-group">
                     <label>Contrase&ntilde;a actual</label>
-                    <input type="password" class="form-control" id="currentPassword">
+                    <div class="input-group">
+                        <input type="password" class="form-control" id="currentPassword">
+                        <div class="input-group-append">
+                            <button class="btn btn-outline-secondary" type="button" onclick="togglePass('currentPassword')"><i class="fas fa-eye" id="eye-currentPassword"></i></button>
+                        </div>
+                    </div>
                 </div>
                 <div class="form-group">
                     <label>Nueva contrase&ntilde;a</label>
-                    <input type="password" class="form-control" id="newPassword">
+                    <div class="input-group">
+                        <input type="password" class="form-control" id="newPassword">
+                        <div class="input-group-append">
+                            <button class="btn btn-outline-secondary" type="button" onclick="togglePass('newPassword')"><i class="fas fa-eye" id="eye-newPassword"></i></button>
+                        </div>
+                    </div>
                 </div>
                 <div class="form-group">
                     <label>Repetir contrase&ntilde;a</label>
-                    <input type="password" class="form-control" id="confirmPassword">
+                    <div class="input-group">
+                        <input type="password" class="form-control" id="confirmPassword">
+                        <div class="input-group-append">
+                            <button class="btn btn-outline-secondary" type="button" onclick="togglePass('confirmPassword')"><i class="fas fa-eye" id="eye-confirmPassword"></i></button>
+                        </div>
+                    </div>
                 </div>
                 <small class="text-muted">M&iacute;n. 8 caracteres, 1 may&uacute;scula, 1 min&uacute;scula, 1 n&uacute;mero</small>
             </div>
@@ -399,7 +414,16 @@ $corto      = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
 
     $("#modalPassword").on("hidden.bs.modal", function () {
         $(this).find("input[type='password']").val("");
+        $(this).find("input[type='text']").attr("type", "password");
+        $(this).find("[id^='eye-']").removeClass('fa-eye-slash').addClass('fa-eye');
     });
+
+    function togglePass(id) {
+        var inp = document.getElementById(id);
+        var ico = document.getElementById('eye-' + id);
+        if (inp.type === 'password') { inp.type = 'text'; ico.classList.replace('fa-eye', 'fa-eye-slash'); }
+        else { inp.type = 'password'; ico.classList.replace('fa-eye-slash', 'fa-eye'); }
+    }
 </script>
 </body>
 </html>

@@ -52,8 +52,10 @@
             );
             
             if (!$this->conn) {
-                $safeMessage = "No se pudo conectar a la base de datos PostgreSQL.";
-                die($safeMessage);
+                if (PHP_SAPI === 'cli') {
+                    throw new \RuntimeException("No se pudo conectar a la base de datos PostgreSQL.");
+                }
+                die("No se pudo conectar a la base de datos PostgreSQL.");
             }
         }
     

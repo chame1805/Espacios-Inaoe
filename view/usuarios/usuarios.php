@@ -155,7 +155,7 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
                             <label>Ingreso *</label>
                             <input type="date" class="form-control" id="formIngreso" required>
                         </div>
-                        <div class="col-md-6 form-group">
+                        <div class="col-md-6 form-group" id="rolGroup">
                             <label>Rol *</label>
                             <select class="form-control" id="sel-rol" required>
                                 <option value="">Seleccione...</option>
@@ -165,7 +165,12 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
                     <div class="row" id="passwordGroup">
                         <div class="col-md-12 form-group">
                             <label>Contraseña *</label>
-                            <input type="password" class="form-control" id="formPassword">
+                            <div class="input-group">
+                                <input type="password" class="form-control" id="formPassword">
+                                <div class="input-group-append">
+                                    <button class="btn btn-outline-secondary" type="button" onclick="togglePass('formPassword')"><i class="fas fa-eye" id="eye-formPassword"></i></button>
+                                </div>
+                            </div>
                             <small class="text-muted">Mín. 8 caracteres, 1 mayúscula, 1 minúscula, 1 número</small>
                         </div>
                     </div>
@@ -232,7 +237,12 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
                     <div class="row">
                         <div class="col-md-12 form-group">
                             <label>Contraseña *</label>
-                            <input type="password" class="form-control" id="admin-reg-password" required>
+                            <div class="input-group">
+                                <input type="password" class="form-control" id="admin-reg-password" required>
+                                <div class="input-group-append">
+                                    <button class="btn btn-outline-secondary" type="button" onclick="togglePass('admin-reg-password')"><i class="fas fa-eye" id="eye-admin-reg-password"></i></button>
+                                </div>
+                            </div>
                             <small class="text-muted">Mín. 8 caracteres, 1 mayúscula, 1 minúscula, 1 número</small>
                         </div>
                     </div>
@@ -254,5 +264,13 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
 <script src="../../assets/js/sidebar.js"></script>
 <script src="../../controller/signin/script_login.js"></script>
 <script src="../../controller/usuarios/script_usuarios.js?v=<?= time() ?>"></script>
+<script>
+function togglePass(id) {
+    var inp = document.getElementById(id);
+    var ico = document.getElementById('eye-' + id);
+    if (inp.type === 'password') { inp.type = 'text'; ico.classList.replace('fa-eye', 'fa-eye-slash'); }
+    else { inp.type = 'password'; ico.classList.replace('fa-eye-slash', 'fa-eye'); }
+}
+</script>
 </body>
 </html>

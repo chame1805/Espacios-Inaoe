@@ -79,6 +79,9 @@ if(isset($_SESSION['username']) && !isset($_GET['activation']))
 								<div class="input-group mb-3">
 									<span class="input-group-text" id="basic-addon1"><i class="fa-solid fa-lock"></i></span>
 									<input type="password" class="form-control" id="password" placeholder="Contraseña">
+									<div class="input-group-append">
+										<button class="btn btn-outline-secondary" type="button" onclick="togglePass('password')"><i class="fas fa-eye" id="eye-password"></i></button>
+									</div>
 								</div>
 								<small class="text-muted d-block mb-2">Mínimo 8 caracteres, 1 mayúscula, 1 minúscula y 1 número.</small>
 								<div class="text-center mb-3">
@@ -162,7 +165,12 @@ if(isset($_SESSION['username']) && !isset($_GET['activation']))
 					<div class="row">
 						<div class="col-md-12 form-group">
 							<label>Contraseña *</label>
-							<input type="password" class="form-control" id="reg-password" required>
+							<div class="input-group">
+								<input type="password" class="form-control" id="reg-password" required>
+								<div class="input-group-append">
+									<button class="btn btn-outline-secondary" type="button" onclick="togglePass('reg-password')"><i class="fas fa-eye" id="eye-reg-password"></i></button>
+								</div>
+							</div>
 							<small class="text-muted">Mín. 8 caracteres, 1 mayúscula, 1 minúscula, 1 número</small>
 						</div>
 					</div>
@@ -207,11 +215,21 @@ if(isset($_SESSION['username']) && !isset($_GET['activation']))
 				<input type="hidden" id="reset-token" value="<?= htmlspecialchars($_GET['reset_token'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
 				<div class="form-group">
 					<label>Nueva contraseña</label>
-					<input type="password" class="form-control" id="reset-new-password" placeholder="Nueva contraseña">
+					<div class="input-group">
+						<input type="password" class="form-control" id="reset-new-password" placeholder="Nueva contraseña">
+						<div class="input-group-append">
+							<button class="btn btn-outline-secondary" type="button" onclick="togglePass('reset-new-password')"><i class="fas fa-eye" id="eye-reset-new-password"></i></button>
+						</div>
+					</div>
 				</div>
 				<div class="form-group">
 					<label>Confirmar contraseña</label>
-					<input type="password" class="form-control" id="reset-confirm-password" placeholder="Confirmar contraseña">
+					<div class="input-group">
+						<input type="password" class="form-control" id="reset-confirm-password" placeholder="Confirmar contraseña">
+						<div class="input-group-append">
+							<button class="btn btn-outline-secondary" type="button" onclick="togglePass('reset-confirm-password')"><i class="fas fa-eye" id="eye-reset-confirm-password"></i></button>
+						</div>
+					</div>
 				</div>
 				<small class="text-muted d-block mb-3">Mín. 8 caracteres, 1 mayúscula, 1 minúscula y 1 número.</small>
 				<button class="btn btn-success w-100" id="btn-reset-password">Actualizar contraseña</button>
@@ -256,6 +274,13 @@ if(isset($_SESSION['username']) && !isset($_GET['activation']))
 		if (resetToken) {
 			$('#modalResetPassword').modal('show');
 		}
+
+		window.togglePass = function(id) {
+			var inp = document.getElementById(id);
+			var ico = document.getElementById('eye-' + id);
+			if (inp.type === 'password') { inp.type = 'text'; ico.classList.replace('fa-eye', 'fa-eye-slash'); }
+			else { inp.type = 'password'; ico.classList.replace('fa-eye-slash', 'fa-eye'); }
+		};
 
 		function disableBack() {
 			window.history.forward();

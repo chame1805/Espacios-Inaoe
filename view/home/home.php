@@ -33,6 +33,10 @@ try {
                        FROM asignaciones_espacios");
     if ($r2) $statsAsig = pg_fetch_assoc($r2);
 
+    $solPendientes = 0;
+    $rPend = $con->query("SELECT COUNT(*) AS total FROM solicitudes_espacios WHERE estado IN ('pendiente','en_revision')");
+    if ($rPend) { $rowP = pg_fetch_assoc($rPend); $solPendientes = intval($rowP['total']); }
+
     // Datos para gráficas
     $chartData = [];
     $rChart = $con->query("SELECT tipo_espacio,
@@ -230,6 +234,40 @@ if ($rol === 'alumno' && $id_usuario) {
             </div>
 
             <?php if ($rol === 'admin' || $rol === 'tutor' || $rol === 'comite'): ?>
+
+            <?php if ($solPendientes > 0): ?>
+            <a href="../solicitudes/solicitudes.php" style="text-decoration:none;">
+                <div style="background:#fff3cd;border:1px solid #ffc107;border-left:5px solid #ffc107;
+                            border-radius:10px;padding:16px 24px;margin-bottom:24px;
+                            display:flex;align-items:center;justify-content:space-between;
+                            box-shadow:0 2px 8px rgba(255,193,7,.15);cursor:pointer;
+                            transition:box-shadow .2s;" onmouseover="this.style.boxShadow='0 4px 16px rgba(255,193,7,.3)'"
+                            onmouseout="this.style.boxShadow='0 2px 8px rgba(255,193,7,.15)'">
+                    <div style="display:flex;align-items:center;gap:16px;">
+                        <div style="width:46px;height:46px;background:#ffc107;border-radius:10px;
+                                    display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                            <i class="fas fa-bell" style="font-size:20px;color:#fff;"></i>
+                        </div>
+                        <div>
+                            <div style="font-weight:700;font-size:15px;color:#856404;">
+                                Tienes solicitudes pendientes de revisión
+                            </div>
+                            <div style="font-size:13px;color:#a07800;margin-top:2px;">
+                                Haz clic para ir al módulo de solicitudes y atenderlas.
+                            </div>
+                        </div>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:12px;flex-shrink:0;">
+                        <span style="background:#ffc107;color:#fff;font-size:24px;font-weight:800;
+                                     min-width:48px;height:48px;border-radius:10px;
+                                     display:flex;align-items:center;justify-content:center;">
+                            <?= $solPendientes ?>
+                        </span>
+                        <i class="fas fa-chevron-right" style="color:#856404;font-size:14px;"></i>
+                    </div>
+                </div>
+            </a>
+            <?php endif; ?>
 
             <!-- ── 2 Tarjetas grandes ─────────────────────────────────── -->
             <div class="row mb-4">

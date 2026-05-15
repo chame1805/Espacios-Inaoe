@@ -76,13 +76,13 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
                     <i class="fas fa-folder-open mr-1"></i> Mis Solicitudes
                 </button>
                 <?php if ($rol !== 'admin'): ?>
-                <button class="nav-tab-gov" onclick="mostrarFormulario('renovacion'); activarTab(this)">
+                <button class="nav-tab-gov" onclick="intentarRenovacion(this)">
                     <i class="fas fa-redo mr-1"></i> Solicitar Renovación
                 </button>
                 <button class="nav-tab-gov" onclick="mostrarFormulario('nueva_asignacion'); activarTab(this)">
                     <i class="fas fa-plus-circle mr-1"></i> Solicitar Espacio
                 </button>
-                <button class="nav-tab-gov" onclick="mostrarFormulario('cancelacion'); activarTab(this)">
+                <button class="nav-tab-gov" onclick="intentarCancelacion(this)">
                     <i class="fas fa-ban mr-1"></i> Cancelar Espacio
                 </button>
                 <?php endif; ?>
@@ -137,8 +137,8 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
                                 <th style="padding:12px 16px;color:#fff;font-weight:600;white-space:nowrap;">Tipo</th>
                                 <th style="padding:12px 16px;color:#fff;font-weight:600;white-space:nowrap;">Solicitante</th>
                                 <th style="padding:12px 16px;color:#fff;font-weight:600;white-space:nowrap;">Espacio</th>
-                                <th style="padding:12px 16px;color:#fff;font-weight:600;text-align:center;white-space:nowrap;">Fecha asignación de espacio</th>
-                                <th style="padding:12px 16px;color:#fff;font-weight:600;text-align:center;white-space:nowrap;">Fecha límite del préstamo de oficina</th>
+                                <th style="padding:12px 16px;color:#fff;font-weight:600;text-align:center;white-space:nowrap;">Fecha de inicio del periodo</th>
+                                <th style="padding:12px 16px;color:#fff;font-weight:600;text-align:center;white-space:nowrap;">Fecha límite del periodo</th>
                                 <th style="padding:12px 16px;color:#fff;font-weight:600;white-space:nowrap;">Estado</th>
                                 <th style="padding:12px 16px;color:#fff;font-weight:600;text-align:center;white-space:nowrap;">Fecha solicitud</th>
                                 <th style="padding:12px 16px;color:#fff;font-weight:600;text-align:center;white-space:nowrap;">Acciones</th>
@@ -214,9 +214,6 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
                     </div>
                     <hr style="margin:0 0 16px;">
                     <div class="d-flex" style="gap:10px;">
-                        <button class="btn btn-sm btnCancel" onclick="limpiarForm('renovacion')">
-                            <i class="fas fa-eraser mr-1"></i> Limpiar
-                        </button>
                         <button class="btn btn-sm" style="background:#691C32;color:#fff;"
                                 onclick="enviarSolicitud('renovacion')">
                             <i class="fas fa-paper-plane mr-1"></i> Enviar solicitud
@@ -288,9 +285,6 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
                     </div>
                     <hr style="margin:0 0 16px;">
                     <div class="d-flex" style="gap:10px;">
-                        <button class="btn btn-sm btnCancel" onclick="limpiarForm('nueva_asignacion')">
-                            <i class="fas fa-eraser mr-1"></i> Limpiar
-                        </button>
                         <button class="btn btn-sm" style="background:#003876;color:#fff;"
                                 onclick="enviarSolicitud('nueva_asignacion')">
                             <i class="fas fa-paper-plane mr-1"></i> Enviar solicitud
@@ -344,9 +338,6 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
                     </div>
                     <hr style="margin:0 0 16px;">
                     <div class="d-flex" style="gap:10px;">
-                        <button class="btn btn-sm btnCancel" onclick="limpiarForm('cancelacion')">
-                            <i class="fas fa-eraser mr-1"></i> Limpiar
-                        </button>
                         <button class="btn btn-sm" style="background:#A57F2C;color:#fff;"
                                 onclick="enviarSolicitud('cancelacion')">
                             <i class="fas fa-paper-plane mr-1"></i> Enviar solicitud

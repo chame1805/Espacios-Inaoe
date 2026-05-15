@@ -93,9 +93,26 @@ class solicitudesController {
 
     public function updateEstado() {
         $revisado_por = $_SESSION['id_usuario'] ?? 0;
+        $rol          = $_SESSION['rol']        ?? '';
+        $id_solicitud = intval($_POST['id_solicitud'] ?? 0);
+        $estado       = $_POST['estado'] ?? '';
+
+        // El alumno solo puede cancelar (retirar) sus propias solicitudes pendientes
+        if ($rol === 'alumno') {
+            if ($estado !== 'cancelado') {
+                echo json_encode(['success' => false, 'message' => 'No autorizado.']);
+                return;
+            }
+            $check = $this->model->perteneceAlUsuario($id_solicitud, $revisado_por, 'pendiente');
+            if (!$check) {
+                echo json_encode(['success' => false, 'message' => 'Solo puedes retirar tus propias solicitudes pendientes.']);
+                return;
+            }
+        }
+
         echo json_encode($this->model->updateEstado(
-            $_POST['id_solicitud'],
-            $_POST['estado'],
+            $id_solicitud,
+            $estado,
             $revisado_por,
             $_POST['comentarios'] ?? ''
         ));
@@ -113,11 +130,13 @@ class solicitudesController {
     public function getNivelAcademico() {
         $id_usuario = $_SESSION['id_usuario'] ?? 0;
 
+        // Avisos ANTES de limpiar: revisa TODOS los usuarios para no depender solo del cron
+        $avisos = $this->model->getAvisosRenovacionGlobal();
+
         // Liberar espacios de asignaciones vencidas (corre en cada carga de página)
         $this->model->limpiarAsignacionesVencidas();
 
-        $data   = $this->model->getNivelAcademicoUsuario($id_usuario);
-        $avisos = $id_usuario ? $this->model->getAvisosRenovacion($id_usuario) : [];
+        $data = $this->model->getNivelAcademicoUsuario($id_usuario);
 
         // Responder al browser antes del correo para no bloquear al usuario
         $body = json_encode($data);
@@ -129,13 +148,14 @@ class solicitudesController {
         if (ob_get_level() > 0) { ob_end_flush(); }
         flush();
 
-        // Enviar aviso de renovación por correo (solo si vence mañana y no se ha enviado)
+        // Enviar aviso de fin de periodo (respaldo al cron — se dispara en cada carga de página)
         if (!empty($avisos)) {
             require_once '../../services/auth_mailer.php';
             foreach ($avisos as $aviso) {
-                $nombre   = htmlspecialchars($aviso['nombre_completo'], ENT_QUOTES, 'UTF-8');
-                $fechaFin = date('d/m/Y', strtotime($aviso['fecha_fin']));
-                $partes   = [];
+                $nombre      = htmlspecialchars($aviso['nombre_completo'],  ENT_QUOTES, 'UTF-8');
+                $periodo     = htmlspecialchars($aviso['nombre_periodo'],   ENT_QUOTES, 'UTF-8');
+                $fechaFin    = date('d/m/Y', strtotime($aviso['fecha_fin']));
+                $partes      = [];
                 if (!empty($aviso['nombre_edificio'])) $partes[] = htmlspecialchars($aviso['nombre_edificio'], ENT_QUOTES, 'UTF-8');
                 if (!empty($aviso['nombre_oficina']))  $partes[] = htmlspecialchars($aviso['nombre_oficina'],  ENT_QUOTES, 'UTF-8');
                 if (!empty($aviso['nombre_espacio']))  $partes[] = htmlspecialchars($aviso['nombre_espacio'],  ENT_QUOTES, 'UTF-8')
@@ -148,15 +168,15 @@ class solicitudesController {
                     </div>
                     <div style="padding:28px 32px;">
                         <p style="font-size:15px;color:#333;">Hola, <strong>' . $nombre . '</strong></p>
-                        <p style="font-size:15px;color:#333;">Tu asignación de espacio <strong>vence mañana (' . $fechaFin . ')</strong>.</p>
+                        <p style="font-size:15px;color:#333;">El periodo <strong>' . $periodo . '</strong> termina mañana (<strong>' . $fechaFin . '</strong>).</p>
                         <div style="background:#f8f9fa;border-left:4px solid #691C32;border-radius:6px;padding:16px 20px;margin:20px 0;">
-                            <p style="margin:0 0 6px;font-size:13px;color:#888;">Espacio asignado</p>
+                            <p style="margin:0 0 6px;font-size:13px;color:#888;">Tu espacio asignado</p>
                             <p style="margin:0;font-size:16px;font-weight:bold;color:#333;">' . $espNombre . '</p>
                         </div>
                         <div style="background:#fff3cd;border-radius:6px;padding:14px 18px;margin:16px 0;">
                             <p style="margin:0;font-size:14px;color:#856404;">
-                                Si deseas continuar usando este espacio el próximo periodo, inicia sesión y envía una solicitud de <strong>Renovación</strong> hoy o mañana.<br><br>
-                                Si no renuevas, el espacio quedará disponible para otros alumnos al terminar el periodo.
+                                Si deseas conservar este espacio el próximo periodo, inicia sesión y envía una solicitud de <strong>Renovación</strong> antes de que termine el periodo.<br><br>
+                                Si no renuevas, el espacio quedará disponible para otros alumnos.
                             </p>
                         </div>
                         <p style="font-size:13px;color:#999;margin-top:24px;">Este es un mensaje automático, no respondas a este correo.</p>
@@ -167,7 +187,7 @@ class solicitudesController {
                 </div>';
                 auth_send_email(
                     $aviso['correo_institucional'],
-                    'Aviso: tu espacio vence mañana — INAOE',
+                    'Aviso: el periodo ' . $aviso['nombre_periodo'] . ' termina mañana — INAOE',
                     $html
                 );
             }

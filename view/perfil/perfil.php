@@ -204,15 +204,30 @@ function h($v) { return htmlspecialchars($v ?? '', ENT_QUOTES, 'UTF-8'); }
                         <div class="row">
                             <div class="col-md-4 form-group">
                                 <label class="campo-label">Contraseña actual <span class="text-danger">*</span></label>
-                                <input type="password" class="form-control" id="p-pass-actual" required>
+                                <div class="input-group">
+                                    <input type="password" class="form-control" id="p-pass-actual" required>
+                                    <div class="input-group-append">
+                                        <button class="btn btn-outline-secondary" type="button" onclick="togglePass('p-pass-actual')"><i class="fas fa-eye" id="eye-p-pass-actual"></i></button>
+                                    </div>
+                                </div>
                             </div>
                             <div class="col-md-4 form-group">
                                 <label class="campo-label">Nueva contraseña <span class="text-danger">*</span></label>
-                                <input type="password" class="form-control" id="p-pass-nueva" required>
+                                <div class="input-group">
+                                    <input type="password" class="form-control" id="p-pass-nueva" required>
+                                    <div class="input-group-append">
+                                        <button class="btn btn-outline-secondary" type="button" onclick="togglePass('p-pass-nueva')"><i class="fas fa-eye" id="eye-p-pass-nueva"></i></button>
+                                    </div>
+                                </div>
                             </div>
                             <div class="col-md-4 form-group">
                                 <label class="campo-label">Confirmar nueva <span class="text-danger">*</span></label>
-                                <input type="password" class="form-control" id="p-pass-confirmar" required>
+                                <div class="input-group">
+                                    <input type="password" class="form-control" id="p-pass-confirmar" required>
+                                    <div class="input-group-append">
+                                        <button class="btn btn-outline-secondary" type="button" onclick="togglePass('p-pass-confirmar')"><i class="fas fa-eye" id="eye-p-pass-confirmar"></i></button>
+                                    </div>
+                                </div>
                             </div>
                         </div>
                         <small class="text-muted d-block mb-3">Mín. 8 caracteres, 1 mayúscula, 1 minúscula, 1 número.</small>
@@ -361,6 +376,13 @@ function cargarProgramas(nivel, selectedId) {
             $("#p-programa").html(opts);
         }
     });
+}
+
+function togglePass(id) {
+    var inp = document.getElementById(id);
+    var ico = document.getElementById('eye-' + id);
+    if (inp.type === 'password') { inp.type = 'text'; ico.classList.replace('fa-eye', 'fa-eye-slash'); }
+    else { inp.type = 'password'; ico.classList.replace('fa-eye-slash', 'fa-eye'); }
 }
 </script>
 </body>

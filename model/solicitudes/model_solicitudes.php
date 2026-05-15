@@ -159,7 +159,7 @@ class solicitudes {
             "ALTER TABLE asignaciones_espacios
              ADD COLUMN IF NOT EXISTS notif_prox_enviada BOOLEAN DEFAULT FALSE"
         );
-        // Asignaciones que vencen mañana y aún no se notificaron
+        // Asignaciones que vencen hoy o mañana y aún no se notificaron
         $res = $con->queryParams(
             "SELECT a.id_asignacion, a.fecha_fin,
                     u.correo_institucional, u.nombre_completo,
@@ -172,7 +172,7 @@ class solicitudes {
              LEFT JOIN oficinas  o  ON o.id_oficina   = e.id_oficina
              WHERE  a.id_usuario = \$1
                AND  a.estado_asignacion = 'aprobado'
-               AND  a.fecha_fin = CURRENT_DATE + INTERVAL '1 day'
+               AND  a.fecha_fin IN (CURRENT_DATE, CURRENT_DATE + INTERVAL '1 day')
                AND  (a.notif_prox_enviada IS NULL OR a.notif_prox_enviada = false)",
             [intval($id_usuario)]
         );
@@ -185,6 +185,65 @@ class solicitudes {
                 [intval($row['id_asignacion'])]
             );
         }
+        $con->closeDB();
+        return $avisos;
+    }
+
+    // Revisa si el periodo activo termina hoy o mañana y notifica a todos los alumnos con espacio asignado.
+    // Se ejecuta en cada carga de página como respaldo al cron.
+    public function getAvisosRenovacionGlobal() {
+        $con = new DBconnection();
+        $con->openDB();
+
+        // Columna de control en periodos para no enviar duplicados
+        $con->query(
+            "ALTER TABLE periodos
+             ADD COLUMN IF NOT EXISTS aviso_fin_enviado BOOLEAN DEFAULT FALSE"
+        );
+
+        // Buscar periodo activo que termina hoy o mañana y aún no se notificó
+        $resPeriodo = $con->query(
+            "SELECT id, nombre_periodo, anio, fecha_fin
+             FROM   periodos
+             WHERE  activo = true
+               AND  fecha_fin IN (CURRENT_DATE, CURRENT_DATE + INTERVAL '1 day')
+               AND  (aviso_fin_enviado IS NULL OR aviso_fin_enviado = false)
+             LIMIT 1"
+        );
+        $periodo = $resPeriodo ? pg_fetch_assoc($resPeriodo) : null;
+
+        if (!$periodo) {
+            $con->closeDB();
+            return [];
+        }
+
+        // Marcar el periodo como notificado de inmediato para evitar duplicados
+        $con->queryParams(
+            "UPDATE periodos SET aviso_fin_enviado = true WHERE id = \$1",
+            [intval($periodo['id'])]
+        );
+
+        // Obtener todos los alumnos con espacio activo
+        $res = $con->query(
+            "SELECT u.correo_institucional, u.nombre_completo,
+                    e.nombre_espacio, e.codigo_espacio,
+                    ed.nombre_edificio, o.nombre_oficina
+             FROM   asignaciones_espacios a
+             JOIN   usuarios u  ON u.id_usuario = a.id_usuario
+             JOIN   espacios e  ON e.id_espacio  = a.id_espacio
+             LEFT JOIN edificios ed ON ed.id_edificio = e.id_edificio
+             LEFT JOIN oficinas  o  ON o.id_oficina   = e.id_oficina
+             WHERE  a.estado_asignacion = 'aprobado'
+               AND  a.fecha_fin >= CURRENT_DATE"
+        );
+
+        $avisos = [];
+        while ($row = pg_fetch_assoc($res)) {
+            $row['fecha_fin']      = $periodo['fecha_fin'];
+            $row['nombre_periodo'] = $periodo['nombre_periodo'] . ' ' . $periodo['anio'];
+            $avisos[] = $row;
+        }
+
         $con->closeDB();
         return $avisos;
     }
@@ -353,13 +412,6 @@ class solicitudes {
         );
         if ($res) {
             $row = pg_fetch_assoc($res);
-            // Al solicitar nuevo espacio → marcarlo como reservado
-            if ($tipo === 'nueva_asignacion' && $id_espacio) {
-                $con->queryParams(
-                    "UPDATE espacios SET estado_actual = 'reservado' WHERE id_espacio = $1",
-                    [intval($id_espacio)]
-                );
-            }
 
             // Obtener datos para el correo (se envía en el controlador, después de responder al browser)
             $infoRes = $con->queryParams(
@@ -394,6 +446,19 @@ class solicitudes {
         return ['success' => false];
     }
 
+    public function perteneceAlUsuario($id_solicitud, $id_usuario, $estado_requerido) {
+        $con = new DBconnection();
+        $con->openDB();
+        $res = $con->queryParams(
+            "SELECT 1 FROM solicitudes_espacios
+             WHERE id_solicitud = \$1 AND id_usuario = \$2 AND estado = \$3",
+            [intval($id_solicitud), intval($id_usuario), $estado_requerido]
+        );
+        $ok = ($res && pg_num_rows($res) > 0);
+        $con->closeDB();
+        return $ok;
+    }
+
     public function updateEstado($id, $estado, $revisado_por, $comentarios) {
         $con = new DBconnection();
         $con->openDB();
@@ -409,6 +474,12 @@ class solicitudes {
         $sol = pg_fetch_assoc($solRes);
         $estadoAnterior = $sol['estado'] ?? '';
 
+        // Aprobar una cancelación significa procesarla: el estado final de la solicitud es 'cancelado'
+        $estadoFinal = $estado;
+        if ($estado === 'aprobado' && ($sol['tipo_solicitud'] ?? '') === 'cancelacion') {
+            $estadoFinal = 'cancelado';
+        }
+
         // Actualizar estado de la solicitud
         $res = $con->queryParams(
             "UPDATE solicitudes_espacios
@@ -417,7 +488,7 @@ class solicitudes {
                  comentarios_admin= $4,
                  fecha_revision   = NOW()
              WHERE id_solicitud   = $1",
-            [intval($id), $estado, intval($revisado_por), trim($comentarios ?? '')]
+            [intval($id), $estadoFinal, intval($revisado_por), trim($comentarios ?? '')]
         );
         $ok = (pg_affected_rows($res) > 0);
 
@@ -453,8 +524,7 @@ class solicitudes {
                     $this->registrarAsistenciaPeriodo($con, $idUsuario);
 
                     // Cancelar las demás solicitudes pendientes del mismo alumno
-                    // y liberar los espacios que tenían reservados
-                    $otrasRes = $con->queryParams(
+                    $con->queryParams(
                         "UPDATE solicitudes_espacios
                          SET estado            = 'cancelado',
                              comentarios_admin  = 'Cancelada automáticamente: se aprobó otra solicitud del alumno.',
@@ -462,23 +532,27 @@ class solicitudes {
                          WHERE id_usuario      = $1
                            AND id_solicitud   != $2
                            AND tipo_solicitud  = 'nueva_asignacion'
-                           AND estado         IN ('pendiente', 'en_revision')
-                         RETURNING id_espacio_solicitado",
+                           AND estado         IN ('pendiente', 'en_revision')",
                         [$idUsuario, intval($id)]
                     );
-                    while ($otra = pg_fetch_assoc($otrasRes)) {
-                        if (!empty($otra['id_espacio_solicitado'])) {
-                            $con->queryParams(
-                                "UPDATE espacios SET estado_actual = 'disponible' WHERE id_espacio = $1",
-                                [intval($otra['id_espacio_solicitado'])]
-                            );
-                        }
-                    }
+                    // Cancelar solicitudes pendientes de OTROS alumnos para el mismo espacio
+                    $con->queryParams(
+                        "UPDATE solicitudes_espacios
+                         SET estado            = 'cancelado',
+                             comentarios_admin  = 'Cancelada automáticamente: el espacio fue asignado a otro alumno.',
+                             fecha_revision     = NOW()
+                         WHERE id_espacio_solicitado = $1
+                           AND id_solicitud         != $2
+                           AND tipo_solicitud        = 'nueva_asignacion'
+                           AND estado               IN ('pendiente', 'en_revision')",
+                        [$idEspacio, intval($id)]
+                    );
                 } elseif ($tipo === 'renovacion' && $idAsig) {
-                    // Extender fecha_fin de la asignación existente
+                    // Extender fecha_fin y resetear flag de notificación para el nuevo periodo
                     $con->queryParams(
                         "UPDATE asignaciones_espacios
-                         SET fecha_fin = \$2, estado_asignacion = 'aprobado', updated_at = NOW()
+                         SET fecha_fin = \$2, estado_asignacion = 'aprobado',
+                             notif_prox_enviada = false, updated_at = NOW()
                          WHERE id_asignacion = \$1",
                         [$idAsig, $sol['fecha_fin_solicitada']]
                     );
@@ -527,6 +601,17 @@ class solicitudes {
                             "UPDATE espacios SET estado_actual = 'disponible' WHERE id_espacio = $1",
                             [intval($espRow['id_espacio'])]
                         );
+                        // Marcar la solicitud original de nueva_asignacion como cancelada
+                        $con->queryParams(
+                            "UPDATE solicitudes_espacios
+                             SET estado = 'cancelado', updated_at = NOW(),
+                                 comentarios_admin = 'Cancelada por solicitud de cancelación aprobada.'
+                             WHERE id_usuario             = \$1
+                               AND id_espacio_solicitado  = \$2
+                               AND tipo_solicitud          = 'nueva_asignacion'
+                               AND estado                  = 'aprobado'",
+                            [$idUsuario, intval($espRow['id_espacio'])]
+                        );
                     }
                 }
             } elseif ($estado === 'rechazado' || $estado === 'cancelado') {
@@ -538,12 +623,6 @@ class solicitudes {
                          WHERE id_usuario = $1 AND id_espacio = $2 AND estado_asignacion = 'aprobado'",
                         [$idUsuario, $idEspacio]
                     );
-                    $con->queryParams(
-                        "UPDATE espacios SET estado_actual = 'disponible' WHERE id_espacio = $1",
-                        [$idEspacio]
-                    );
-                } elseif ($tipo === 'nueva_asignacion' && $idEspacio) {
-                    // Solicitud pendiente: solo revertir reservado → disponible
                     $con->queryParams(
                         "UPDATE espacios SET estado_actual = 'disponible' WHERE id_espacio = $1",
                         [$idEspacio]
@@ -622,8 +701,10 @@ class solicitudes {
     public function listAsignacionesActivas($id_usuario) {
         $con = new DBconnection();
         $con->openDB();
+        // DISTINCT ON id_espacio: solo la asignación más reciente por espacio
         $res = $con->queryParams(
-            "SELECT a.id_asignacion, a.estado_asignacion, e.id_espacio,
+            "SELECT DISTINCT ON (a.id_espacio)
+                    a.id_asignacion, a.estado_asignacion, e.id_espacio,
                     e.nombre_espacio, ed.nombre_edificio, o.nombre_oficina
              FROM   asignaciones_espacios a
              JOIN   espacios e   ON e.id_espacio   = a.id_espacio
@@ -631,7 +712,7 @@ class solicitudes {
              LEFT JOIN oficinas o   ON o.id_oficina   = e.id_oficina
              WHERE  a.id_usuario = $1
                AND  a.estado_asignacion IN ('aprobado', 'vencido')
-             ORDER BY ed.nombre_edificio, o.nombre_oficina, e.nombre_espacio",
+             ORDER BY a.id_espacio, a.id_asignacion DESC",
             [intval($id_usuario)]
         );
         $data = [];

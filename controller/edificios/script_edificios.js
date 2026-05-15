@@ -402,6 +402,7 @@ function abrirModalPeriodo() {
     $('#per-nombre').val(mes <= 7 ? 'Enero-Julio' : 'Agosto-Diciembre');
     $('#per-anio').val(hoy.getFullYear());
     $('#per-activo').val('activo');
+    $('#per-activo option[value="activo"]').prop('disabled', false); // resetear al abrir
     $('#per-lista-actual').hide();
     $('#per-lista-hr').hide();
     $('#per-alerta-encurso').hide();
@@ -412,21 +413,20 @@ function abrirModalPeriodo() {
         data: { action: 18 },
         success: function (periodos) {
             if (periodos && periodos.length > 0) {
-                // Detectar si hay un periodo activo en curso hoy
-                var hoyStr = hoy.toISOString().split('T')[0]; // YYYY-MM-DD
+                // Bloquear si existe cualquier periodo con activo=true (sea futuro o en curso)
                 var enCurso = periodos.find(function(p) {
-                    var esActivo = (p.activo === 't' || p.activo === true);
-                    return esActivo && p.fecha_inicio && p.fecha_fin
-                        && hoyStr >= p.fecha_inicio && hoyStr < p.fecha_fin;
+                    return p.activo === 't' || p.activo === true;
                 });
                 if (enCurso) {
                     var fechaFin = enCurso.fecha_fin
-                        ? enCurso.fecha_fin.split('-').reverse().join('/') : '';
+                        ? enCurso.fecha_fin.split('-').reverse().join('/') : '—';
                     $('#per-alerta-encurso-txt').text(
-                        'Hay un periodo activo en curso: ' + enCurso.nombre_periodo + ' ' + enCurso.anio
-                        + ' (vigente hasta el ' + fechaFin + '). Solo puedes crear/guardar periodos inactivos o próximos hasta que este termine.'
+                        'Periodo activo: ' + enCurso.nombre_periodo + ' ' + enCurso.anio
+                        + ' (termina el ' + fechaFin + '). Debe terminar ese periodo antes de poder activar otro.'
                     );
                     $('#per-alerta-encurso').show();
+                    // Deshabilitar la opción "Activo" para que no pueda seleccionarse
+                    $('#per-activo option[value="activo"]').prop('disabled', true);
                     $('#per-activo').val('inactivo');
                 }
 
@@ -490,6 +490,10 @@ $('#form-periodo').on('submit', function (e) {
     var anio   = $('#per-anio').val();
     var activo = $('#per-activo').val();
     if (!nombre || !anio) { toastr.warning('Completa el periodo y el año.'); return; }
+    if (activo === 'activo' && $('#per-activo option[value="activo"]').prop('disabled')) {
+        toastr.error('Ya hay un periodo activo en curso. No puedes activar otro hasta que este termine.');
+        return;
+    }
     var $btn = $(this).find('button[type=submit]').prop('disabled', true);
     $.ajax({
         url: _CTRL_REP_ALU, type: 'POST', dataType: 'JSON',
@@ -595,7 +599,18 @@ function renderReporteAlumnos(data) {
             + rTd(r.fecha_ingreso || '—')
             + rTd(r.fecha_limite_academico   || '—')
             + rTd(r.fecha_asignacion_espacio || '—')
-            + rTd(r.fecha_entrega_llave      || '—')
+            + rTd(r.id_asignacion
+                ? '<span class="editable-cell" title="Clic para registrar fecha de entrega" onclick="abrirEditAlumnoRep('
+                    + r.id_usuario + ',\'' + escJs(r.nombre_completo) + '\',\''
+                    + escJs(r.estatus_estudiante) + '\','
+                    + (r.periodo_asistio === '1' ? 1 : 0) + ',\''
+                    + escJs(r.fecha_entrega_llave || '') + '\','
+                    + r.id_asignacion
+                    + ', true)">'
+                    + escHtml(r.fecha_entrega_llave || 'Sin registrar')
+                    + ' <i class="fas fa-pencil-alt" style="font-size:10px;color:#aaa;"></i></span>'
+                : (r.fecha_entrega_llave || '—')
+              )
             + rTd(diasHtml)
             + rTd(periodoHtml)
             + rTd(renovHtml)
@@ -622,48 +637,40 @@ function escHtml(s) {
     return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
 
-function abrirEditAlumnoRep(idUsuario, nombre, estatusEst, periodoAsistio, fechaLlave, idAsig) {
+function abrirEditAlumnoRep(idUsuario, nombre, estatusEst, periodoAsistio, fechaLlave, idAsig, focusLlave) {
     $('#rep-edit-id-usuario').val(idUsuario);
     $('#rep-edit-id-asignacion').val(idAsig);
     $('#rep-edit-nombre-label').text(nombre);
-    $('#rep-edit-estatus-est').val(estatusEst || 'Activo');
-    $('#rep-edit-periodo').prop('checked', periodoAsistio == 1);
-    var periodoLabel = _periodoActivo.nombre_periodo
-        ? 'Periodo ' + _periodoActivo.nombre_periodo + ' ' + _periodoActivo.anio
-        : 'Periodo actual';
-    $('#rep-edit-periodo-label').text(periodoLabel);
     $('#rep-edit-fecha-llave').val(fechaLlave || '');
-    $('#rep-edit-llave-group').toggle(idAsig > 0);
     $('#modalEditAlumnoRep').modal('show');
+    if (focusLlave) {
+        $('#modalEditAlumnoRep').one('shown.bs.modal', function () {
+            $('#rep-edit-fecha-llave').focus();
+        });
+    }
 }
 
 $('#form-edit-alumno-rep').on('submit', function (e) {
     e.preventDefault();
-    var idUsuario  = $('#rep-edit-id-usuario').val();
-    var idAsig     = parseInt($('#rep-edit-id-asignacion').val()) || 0;
-    var nuevoEst   = $('#rep-edit-estatus-est').val();
-    var nuevoPer   = $('#rep-edit-periodo').is(':checked') ? '1' : '0';
-    var $btn       = $(this).find('button[type=submit]').prop('disabled', true);
+    var idAsig = parseInt($('#rep-edit-id-asignacion').val()) || 0;
+    var $btn   = $(this).find('button[type=submit]').prop('disabled', true);
 
-    if (idAsig > 0) {
-        $.post(_CTRL_REP_ALU, { action: 15, id_asignacion: idAsig, fecha_entrega_llave: $('#rep-edit-fecha-llave').val() });
+    if (idAsig <= 0) {
+        toastr.warning('No hay asignación activa para este alumno.');
+        $btn.prop('disabled', false);
+        return;
     }
 
     $.ajax({
         url:      _CTRL_REP_ALU,
         type:     'POST',
         dataType: 'json',
-        data: {
-            action:             14,
-            id_usuario:         idUsuario,
-            estatus_estudiante: nuevoEst,
-            periodo_asistio:    nuevoPer
-        },
+        data: { action: 15, id_asignacion: idAsig, fecha_entrega_llave: $('#rep-edit-fecha-llave').val() },
         success: function (r) {
             if (r && r.success === false) {
                 toastr.error(r.error || 'Error al guardar.');
             } else {
-                toastr.success('Datos actualizados.');
+                toastr.success('Fecha de entrega de llave actualizada.');
                 $('#modalEditAlumnoRep').modal('hide');
             }
         },

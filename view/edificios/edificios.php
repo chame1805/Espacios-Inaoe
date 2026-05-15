@@ -327,25 +327,6 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
                         <label style="font-weight:600;" id="rep-edit-nombre-label"></label>
                     </div>
                     <div class="form-group">
-                        <label>Estatus del estudiante</label>
-                        <select class="form-control" id="rep-edit-estatus-est">
-                            <option value="Activo">Activo</option>
-                            <option value="Estancia">Estancia</option>
-                            <option value="Trabaja modalidad remota">Trabaja modalidad remota</option>
-                            <option value="Baja">Baja</option>
-                            <option value="Egresado">Egresado</option>
-                        </select>
-                    </div>
-                    <div class="form-group">
-                        <label id="rep-edit-periodo-label">Periodo</label>
-                        <div class="d-flex align-items-center" style="gap:10px;margin-top:6px;">
-                            <div class="custom-control custom-switch">
-                                <input type="checkbox" class="custom-control-input" id="rep-edit-periodo">
-                                <label class="custom-control-label" for="rep-edit-periodo">Asistió este periodo</label>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="form-group" id="rep-edit-llave-group">
                         <label>Fecha entrega de llave</label>
                         <input type="date" class="form-control" id="rep-edit-fecha-llave">
                     </div>

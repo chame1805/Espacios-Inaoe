@@ -129,8 +129,26 @@ function plantilla_vencida(string $nombre, string $espacio, string $edificio, st
 // Conexión
 // ─────────────────────────────────────────────────────────────
 
+// Verificar que el .env cargó correctamente antes de conectar
+if (empty($_ENV['DB_USER'])) {
+    log_msg("ERROR: No se cargó el .env correctamente (DB_USER vacío). Abortando.");
+    exit(1);
+}
+
 $con = new DBconnection();
-$con->openDB();
+
+try {
+    // Suprimir el PHP Warning de pg_connect (lo capturamos vía excepción)
+    set_error_handler(fn() => true);
+    $con->openDB();
+    restore_error_handler();
+} catch (\RuntimeException $e) {
+    restore_error_handler();
+    log_msg("ERROR: No se pudo conectar a la base de datos: " . $e->getMessage());
+    log_msg("Verifique que PostgreSQL esté corriendo y que DB_USER/DB_PASS en .env sean correctos.");
+    exit(1);
+}
+
 log_msg("Conexión a BD establecida.");
 
 $procesados  = 0;

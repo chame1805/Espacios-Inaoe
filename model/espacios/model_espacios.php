@@ -448,25 +448,19 @@ class espacios {
         elseif ($activo === 'proximo')                    $estado = 'proximo';
         else                                              $estado = 'inactivo';
 
-        // Bloquear activación si ya hay un periodo activo que está en curso hoy
+        // Bloquear activación si ya existe cualquier periodo con activo = true (sea futuro o en curso)
         if ($estado === 'activo') {
-            $enCurso = $con->queryParams(
-                "SELECT nombre_periodo, anio, fecha_fin
-                 FROM periodos
-                 WHERE activo = true
-                   AND fecha_inicio <= CURRENT_DATE
-                   AND fecha_fin    > CURRENT_DATE
-                 LIMIT 1",
-                []
+            $resActivo = $con->query(
+                "SELECT nombre_periodo, anio, fecha_fin FROM periodos WHERE activo = true LIMIT 1"
             );
-            $rowEnCurso = $enCurso ? pg_fetch_assoc($enCurso) : null;
-            if ($rowEnCurso) {
-                $mismoPeriodo = ($rowEnCurso['nombre_periodo'] === $nombre && intval($rowEnCurso['anio']) === $anio);
+            $rowActivo = $resActivo ? pg_fetch_assoc($resActivo) : null;
+            if ($rowActivo) {
+                $mismoPeriodo = ($rowActivo['nombre_periodo'] === $nombre && intval($rowActivo['anio']) === $anio);
                 if (!$mismoPeriodo) {
-                    $label     = $rowEnCurso['nombre_periodo'] . ' ' . $rowEnCurso['anio'];
-                    $fechaFin  = date('d/m/Y', strtotime($rowEnCurso['fecha_fin']));
+                    $label    = $rowActivo['nombre_periodo'] . ' ' . $rowActivo['anio'];
+                    $fechaFin = $rowActivo['fecha_fin'] ? date('d/m/Y', strtotime($rowActivo['fecha_fin'])) : '—';
                     $con->closeDB();
-                    return ['success' => false, 'error' => "Ya hay un periodo activo en curso: $label (vigente hasta el $fechaFin). No puedes activar otro periodo hasta que este termine."];
+                    return ['success' => false, 'error' => "Ya hay un periodo activo: $label (termina el $fechaFin). Debe terminar ese periodo antes de activar otro."];
                 }
             }
         }
