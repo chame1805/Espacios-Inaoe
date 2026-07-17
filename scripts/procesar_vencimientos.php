@@ -366,7 +366,7 @@ log_msg("--- PASO 4: Desactivar periodos vencidos ---");
 
 $resPerVencidos = $con->query(
     "UPDATE periodos SET activo = false, proximo = false, updated_at = NOW()
-     WHERE activo = true AND fecha_fin <= CURRENT_DATE
+     WHERE activo = true AND fecha_fin < CURRENT_DATE
      RETURNING id, nombre_periodo, anio"
 );
 

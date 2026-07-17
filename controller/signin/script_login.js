@@ -57,13 +57,23 @@ $(document).ready(function() {
             ingreso: $("#reg-ingreso").val().trim(),
             correo: $("#reg-correo").val().trim().toLowerCase(),
             telefono: $("#reg-telefono").val().trim(),
-            password: $("#reg-password").val()
+            password: $("#reg-password").val(),
+            captcha: (typeof grecaptcha !== 'undefined') ? grecaptcha.getResponse() : ''
         };
 
-        if (!payload.nombre || !payload.matricula || !payload.grado_en_curso || !payload.programa || !payload.ingreso || !payload.correo || !payload.password) {
+        if (!payload.nombre || !payload.matricula || !payload.grado_en_curso || !payload.programa || !payload.ingreso || !payload.correo || !payload.telefono || !payload.password) {
             bootbox.alert({
                 closeButton: false,
                 message: 'Todos los campos del registro son obligatorios.',
+                buttons: { ok: { label: 'ok', className: 'btn-success' } }
+            });
+            return;
+        }
+
+        if (!payload.captcha) {
+            bootbox.alert({
+                closeButton: false,
+                message: 'Por favor confirma que no eres un robot.',
                 buttons: { ok: { label: 'ok', className: 'btn-success' } }
             });
             return;
@@ -99,6 +109,7 @@ $(document).ready(function() {
                         buttons: { ok: { label: 'ok', className: 'btn-success' } }
                     });
                 } else {
+                    if (typeof grecaptcha !== 'undefined') grecaptcha.reset();
                     bootbox.alert({
                         closeButton: false,
                         title: 'No se pudo registrar',
@@ -108,6 +119,7 @@ $(document).ready(function() {
                 }
             },
             error: function() {
+                if (typeof grecaptcha !== 'undefined') grecaptcha.reset();
                 bootbox.alert({
                     closeButton: false,
                     title: 'Error',

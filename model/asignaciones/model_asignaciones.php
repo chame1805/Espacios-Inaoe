@@ -199,6 +199,14 @@ class asignaciones {
                    AND estado = 'aprobado'",
                 [intval($espRow['id_usuario']), intval($espRow['id_espacio'])]
             );
+            // Ya no tiene espacio: se le quita el "Sí" del periodo (activo o próximo)
+            // en el reporte de alumnos, para que no quede desincronizado.
+            $con->queryParams(
+                "UPDATE alumno_periodos SET asistio = false
+                 WHERE id_usuario = $1
+                   AND id_periodo IN (SELECT id FROM periodos WHERE activo = true OR proximo = true)",
+                [intval($espRow['id_usuario'])]
+            );
         }
 
         $con->closeDB();
@@ -209,10 +217,17 @@ class asignaciones {
         $con = new DBconnection();
         $con->openDB();
         $res = $con->query(
-            "SELECT u.id_usuario, u.nombre_completo, u.correo_institucional,
+            "SELECT u.id_usuario, u.nombre_completo, u.correo_institucional, u.matricula,
                     u.nivel_academico::text AS nivel_academico, u.fecha_ingreso
              FROM   usuarios u
+             INNER JOIN roles r ON u.id_rol = r.id_rol AND r.nombre = 'alumno'
              WHERE  u.activo = true
+               AND  NOT EXISTS (
+                   SELECT 1 FROM asignaciones_espacios a
+                   WHERE a.id_usuario = u.id_usuario
+                     AND a.estado_asignacion = 'aprobado'
+                     AND a.fecha_fin >= CURRENT_DATE
+               )
              ORDER BY u.nombre_completo"
         );
         $data = [];

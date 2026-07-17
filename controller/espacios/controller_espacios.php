@@ -94,8 +94,7 @@ class espaciosController {
     public function updateReporteAlumno() {
         echo json_encode($this->model->updateReporteAlumno(
             $_POST['id_usuario'],
-            $_POST['estatus_estudiante'] ?? 'Activo',
-            intval($_POST['periodo_asistio'] ?? 0) === 1
+            $_POST['estatus_estudiante'] ?? 'Activo'
         ));
     }
 
@@ -103,17 +102,15 @@ class espaciosController {
         echo json_encode($this->model->getPeriodoActivo());
     }
 
-    public function listPeriodos() {
-        echo json_encode($this->model->listPeriodos());
+    public function setPeriodoSlot() {
+        echo json_encode($this->model->setPeriodoSlot(
+            $_POST['slot'] ?? 'activo',
+            $_POST['anio'] ?? date('Y')
+        ));
     }
 
-    public function savePeriodo() {
-        echo json_encode($this->model->savePeriodo(
-            intval($_POST['id_periodo'] ?? 0),
-            $_POST['nombre_periodo'] ?? '',
-            $_POST['anio']          ?? date('Y'),
-            $_POST['activo']        ?? 'activo'
-        ));
+    public function activarPeriodoMasivo() {
+        echo json_encode($this->model->activarPeriodoMasivo($_POST['slot'] ?? 'activo'));
     }
 
     public function updateFechaEntregaLlave() {
@@ -125,6 +122,21 @@ class espaciosController {
 
     public function getHistorialPeriodosAlumno() {
         echo json_encode($this->model->getHistorialPeriodosAlumno($_POST['id_usuario']));
+    }
+
+    public function setAsistioPeriodo() {
+        echo json_encode($this->model->setAsistioPeriodo(
+            $_POST['id_usuario'],
+            $_POST['id_periodo'],
+            intval($_POST['asistio'] ?? 0) === 1
+        ));
+    }
+
+    public function updateFechaAsignacion() {
+        echo json_encode($this->model->updateFechaAsignacion(
+            $_POST['id_asignacion'],
+            $_POST['fecha_inicio'] ?? null
+        ));
     }
 }
 
@@ -147,9 +159,11 @@ if (isset($_POST['action'])) {
         case 14: $obj->updateReporteAlumno();       break;
         case 15: $obj->updateFechaEntregaLlave();   break;
         case 16: $obj->getPeriodoActivo();          break;
-        case 17: $obj->savePeriodo();               break;
-        case 18: $obj->listPeriodos();              break;
+        case 17: $obj->setPeriodoSlot();            break;
         case 19: $obj->getHistorialPeriodosAlumno(); break;
+        case 20: $obj->setAsistioPeriodo();          break;
+        case 21: $obj->updateFechaAsignacion();      break;
+        case 22: $obj->activarPeriodoMasivo();       break;
     }
 }
 ?>

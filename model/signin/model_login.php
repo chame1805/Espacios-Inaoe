@@ -159,8 +159,9 @@
 			$grado          = trim(strtolower($gradoEnCurso));
 			$fechaIngreso   = trim($ingreso);
 			$programa       = trim($programa);
+			$telefono       = trim($telefono);
 
-			if ($nombreCompleto === '' || $correo === '' || $matricula === '' || $programa === '' || $fechaIngreso === '' || $grado === '' || $password === '') {
+			if ($nombreCompleto === '' || $correo === '' || $matricula === '' || $programa === '' || $fechaIngreso === '' || $grado === '' || $password === '' || $telefono === '') {
 				$con->closeDB();
 				return ['success' => false, 'message' => 'Faltan campos obligatorios.'];
 			}
@@ -175,7 +176,7 @@
 				return ['success' => false, 'message' => 'La contraseña no cumple con el formato requerido (mín. 8 caracteres, 1 mayúscula, 1 minúscula, 1 número).'];
 			}
 
-			$gradosPermitidos = ['maestria', 'doctorado'];
+			$gradosPermitidos = ['maestria', 'doctorado', 'especialidad'];
 			if (!in_array($grado, $gradosPermitidos, true)) {
 				$con->closeDB();
 				return ['success' => false, 'message' => 'Grado inválido.'];

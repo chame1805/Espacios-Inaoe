@@ -28,8 +28,8 @@ function loadAsignaciones() {
                     + "<td class='text-center'>" + v.id_asignacion + "</td>"
                     + "<td>" + v.alumno + "<br><small class='text-muted'>" + v.correo_institucional + "</small></td>"
                     + "<td class='text-center'><b>" + v.codigo_espacio + "</b><br><small>" + v.nombre_edificio + "</small></td>"
-                    + "<td class='text-center'>" + v.fecha_inicio + "</td>"
-                    + "<td class='text-center'>" + v.fecha_fin + alertVence + "</td>"
+                    + "<td class='text-center'>" + formatFechaMX(v.fecha_inicio) + "</td>"
+                    + "<td class='text-center'>" + formatFechaMX(v.fecha_fin) + alertVence + "</td>"
                     + "<td class='text-center'>" + (v.horario_dias || "—") + "</td>"
                     + "<td class='text-center'>" + estadoBadge + "</td>"
                     + "<td class='text-center'>"
@@ -112,8 +112,8 @@ function recalcularFechasAsignacion() {
         .show()
         .html('<i class="fas fa-info-circle mr-1"></i>'
             + '<strong>' + (nivel === 'maestria' || nivel === 'maestría' ? 'Maestría (3 años)' : 'Doctorado (5 años)') + '</strong>'
-            + ' &nbsp;·&nbsp; Ingreso: <strong>' + ingreso + '</strong>'
-            + ' &nbsp;·&nbsp; Fecha límite: <strong>' + yyyy + '-' + mm + '-' + dd + '</strong>');
+            + ' &nbsp;·&nbsp; Ingreso: <strong>' + formatFechaMX(ingreso) + '</strong>'
+            + ' &nbsp;·&nbsp; Fecha límite: <strong>' + formatFechaMX(yyyy + '-' + mm + '-' + dd) + '</strong>');
 }
 
 $(document).on('change', '#sel-usuario', recalcularFechasAsignacion);
@@ -145,8 +145,8 @@ function verAsignacion(id) {
             var html = "<table class='table table-sm'>"
                 + "<tr><th>Alumno</th><td>" + v.alumno + "</td></tr>"
                 + "<tr><th>Espacio</th><td>" + v.codigo_espacio + " — " + v.nombre_espacio + "</td></tr>"
-                + "<tr><th>Inicio</th><td>" + v.fecha_inicio + "</td></tr>"
-                + "<tr><th>Fin</th><td>" + v.fecha_fin + "</td></tr>"
+                + "<tr><th>Inicio</th><td>" + formatFechaMX(v.fecha_inicio) + "</td></tr>"
+                + "<tr><th>Fin</th><td>" + formatFechaMX(v.fecha_fin) + "</td></tr>"
                 + "<tr><th>Estado</th><td>" + v.estado_asignacion + "</td></tr>"
                 + "<tr><th>Observaciones</th><td>" + (v.observaciones || "—") + "</td></tr>"
                 + "</table>";

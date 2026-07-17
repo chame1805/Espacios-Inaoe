@@ -3,6 +3,8 @@ ini_set('display_errors', '1');
 ini_set('log_errors', '1');
 ini_set('error_log', '/tmp/php_errors.log');
 error_reporting(E_ALL);
+    require_once '../../vendor/autoload.php';
+    Dotenv\Dotenv::createImmutable(dirname(__DIR__, 2))->safeLoad();
     require_once '../../model/signin/model_login.php';
 
     class loginController{
@@ -64,11 +66,35 @@ error_reporting(E_ALL);
 					$params["secure"], $params["httponly"]
 				);
 			}
-			
-    		session_destroy();
+
+    		if (session_status() === PHP_SESSION_ACTIVE) {
+    			session_destroy();
+    		}
+		}
+
+		private function verifyCaptcha($token){
+			$secret = $_ENV['RECAPTCHA_SECRET_KEY'] ?? getenv('RECAPTCHA_SECRET_KEY') ?: '';
+			if ($secret === '' || $token === '') {
+				return false;
+			}
+
+			$ch = curl_init('https://www.google.com/recaptcha/api/siteverify');
+			curl_setopt($ch, CURLOPT_POST, true);
+			curl_setopt($ch, CURLOPT_POSTFIELDS, ['secret' => $secret, 'response' => $token]);
+			curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+			curl_setopt($ch, CURLOPT_TIMEOUT, 10);
+			$response = curl_exec($ch);
+
+			$data = $response ? json_decode($response, true) : null;
+			return $data && !empty($data['success']);
 		}
 
 		public function registerAlumno(){
+			if (!$this->verifyCaptcha($_POST['captcha'] ?? '')) {
+				echo json_encode(['success' => false, 'message' => 'Verificación de "no soy un robot" inválida o expirada. Inténtalo de nuevo.']);
+				return;
+			}
+
 			$this->login = new login();
 			$result = $this->login->registerAlumno(
 				$_POST['nombre'] ?? '',

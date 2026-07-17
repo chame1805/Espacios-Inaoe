@@ -288,6 +288,7 @@ CREATE TABLE periodos (
     proximo        BOOLEAN      DEFAULT FALSE,
     fecha_inicio   DATE,
     fecha_fin      DATE,
+    aviso_fin_enviado BOOLEAN   DEFAULT FALSE,
     created_at     TIMESTAMP    DEFAULT NOW(),
     updated_at     TIMESTAMP    DEFAULT NOW(),
     UNIQUE(nombre_periodo, anio)
@@ -497,7 +498,7 @@ INSERT INTO programas_academicos (nombre_programa, clave_programa, nivel, duraci
     ('Doctorado en Ciencias en la Especialidad de Astrofísica', 'DCA',  'doctorado', 4),
     ('Maestría en Ciencias en la Especialidad de Electrónica',  'MCE',  'maestria',  2),
     ('Doctorado en Ciencias en la Especialidad de Electrónica', 'DCE',  'doctorado', 4),
-    ('Especialidad en Tecnologías de Semiconductores',          'ETS',  'maestria',  1),
+    ('Especialidad en Tecnologías de Semiconductores',          'ETS',  'especialidad', 1),
     ('Maestría en Óptica',                                      'MO',   'maestria',  2),
     ('Doctorado en Óptica',                                     'DO',   'doctorado', 4),
     ('Maestría en Ciencias Computacionales',                    'MCC',  'maestria',  2),

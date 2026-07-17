@@ -3,9 +3,9 @@ require_once 'vendor/autoload.php';
 $dotenv = Dotenv\Dotenv::createImmutable(__DIR__);
 $dotenv->load();
 
-include_once 'core/Config.php';
-include_once 'core/Router.php';
-include_once 'core/Controller.php';
+#include_once 'core/Config.php';
+#include_once 'core/Router.php';
+#include_once 'core/Controller.php';
 session_start();
 if(isset($_SESSION['username']) && !isset($_GET['activation']))
 {
@@ -53,7 +53,7 @@ if(isset($_SESSION['username']) && !isset($_GET['activation']))
             <div class="seccionesEstatus">
                 <li>
                     <button type="button" class="btn btn-sm" style="color:#fff;border:none;background:transparent;" data-toggle="modal" data-target="#modalRegistroAlumno">
-                        <i class="fa-solid fa-user-plus mr-1"></i> Registrar alumno
+                        <i class="fa-solid fa-user-plus mr-1"></i> Registrarme como estudiante
                     </button>
                 </li>
             </div>
@@ -102,7 +102,7 @@ if(isset($_SESSION['username']) && !isset($_GET['activation']))
 	<div class="modal-dialog modal-lg modal-dialog-centered" role="document">
 		<div class="modal-content">
 			<div class="modal-header" style="background:#691C32;color:#fff;">
-				<h5 class="modal-title">Registro de alumno</h5>
+				<h5 class="modal-title">Registro de estudiante</h5>
 				<button type="button" class="close text-white" data-dismiss="modal"><span>&times;</span></button>
 			</div>
 			<form id="form-registro-alumno">
@@ -122,6 +122,7 @@ if(isset($_SESSION['username']) && !isset($_GET['activation']))
 								<option value="">Seleccione...</option>
 								<option value="maestria">Maestría</option>
 								<option value="doctorado">Doctorado</option>
+								<option value="especialidad">Especialidad</option>
 							</select>
 						</div>
 					</div>
@@ -134,7 +135,7 @@ if(isset($_SESSION['username']) && !isset($_GET['activation']))
 								<option value="Doctorado en Ciencias en la Especialidad de Astrofísica" data-nivel="doctorado">Doctorado en Ciencias en la Especialidad de Astrofísica</option>
 								<option value="Maestría en Ciencias en la Especialidad de Electrónica" data-nivel="maestria">Maestría en Ciencias en la Especialidad de Electrónica</option>
 								<option value="Doctorado en Ciencias en la Especialidad de Electrónica" data-nivel="doctorado">Doctorado en Ciencias en la Especialidad de Electrónica</option>
-								<option value="Especialidad en Tecnologías de Semiconductores" data-nivel="maestria">Especialidad en Tecnologías de Semiconductores</option>
+								<option value="Especialidad en Tecnologías de Semiconductores" data-nivel="especialidad">Especialidad en Tecnologías de Semiconductores</option>
 								<option value="Maestría en Óptica" data-nivel="maestria">Maestría en Óptica</option>
 								<option value="Doctorado en Óptica" data-nivel="doctorado">Doctorado en Óptica</option>
 								<option value="Maestría en Ciencias Computacionales" data-nivel="maestria">Maestría en Ciencias Computacionales</option>
@@ -158,8 +159,8 @@ if(isset($_SESSION['username']) && !isset($_GET['activation']))
 							<input type="email" class="form-control" id="reg-correo" required>
 						</div>
 						<div class="col-md-6 form-group">
-							<label>Teléfono</label>
-							<input type="tel" class="form-control" id="reg-telefono" placeholder="10 dígitos">
+							<label>Teléfono *</label>
+							<input type="tel" class="form-control" id="reg-telefono" placeholder="10 dígitos" required>
 						</div>
 					</div>
 					<div class="row">
@@ -173,6 +174,9 @@ if(isset($_SESSION['username']) && !isset($_GET['activation']))
 							</div>
 							<small class="text-muted">Mín. 8 caracteres, 1 mayúscula, 1 minúscula, 1 número</small>
 						</div>
+					</div>
+					<div class="form-group d-flex justify-content-center">
+						<div class="g-recaptcha" data-sitekey="<?= htmlspecialchars($_ENV['RECAPTCHA_SITE_KEY'] ?? getenv('RECAPTCHA_SITE_KEY') ?: '', ENT_QUOTES, 'UTF-8') ?>"></div>
 					</div>
 				</div>
 				<div class="modal-footer">
@@ -247,6 +251,7 @@ if(isset($_SESSION['username']) && !isset($_GET['activation']))
 <script src="assets/js/popper.min.js"></script>
 <script src="assets/js/bootstrap.min.js"></script>
 <script src="assets/js/bootbox.min.js"></script>
+<script src="https://www.google.com/recaptcha/api.js" async defer></script>
 <script src="controller/signin/script_login.js?v=<?= time() ?>"></script>
 <script src="assets/js/fontawesome.all.min.js"></script></script>
 

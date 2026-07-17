@@ -44,6 +44,11 @@ if ($_rolActual === 'admin') {
             <i class="fas fa-building mr-2"></i>Edificios y Espacios
         </a>
     </li>
+    <li>
+        <a href="../reporte_alumnos/reporte_alumnos.php" class="<?= _sidebarActive('reporte_alumnos') ?>">
+            <i class="fas fa-table mr-2"></i>Reporte de Alumnos
+        </a>
+    </li>
     <?php endif; ?>
     <li>
         <a href="../solicitudes/solicitudes.php" class="<?= _sidebarActive('solicitudes') ?>" style="display:flex;align-items:center;justify-content:space-between;">

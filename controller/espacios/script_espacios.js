@@ -112,10 +112,10 @@ function renderTabla(data) {
         html += "<td>" + (r.alumno_matricula       || "—") + "</td>";
         html += "<td>" + (r.alumno_programa        || "—") + "</td>";
         html += "<td>" + (r.alumno_grado           || "—") + "</td>";
-        html += "<td>" + (r.alumno_fecha_ingreso   || "—") + "</td>";
-        html += "<td>" + (r.fecha_asignacion       || "—") + "</td>";
-        html += "<td>" + (r.fecha_limite_prestamo  || "—") + "</td>";
-        html += "<td>" + (r.fecha_entrega_llave    || "—") + "</td>";
+        html += "<td>" + (r.alumno_fecha_ingreso   ? formatFechaMX(r.alumno_fecha_ingreso)  : "—") + "</td>";
+        html += "<td>" + (r.fecha_asignacion       ? formatFechaMX(r.fecha_asignacion)       : "—") + "</td>";
+        html += "<td>" + (r.fecha_limite_prestamo  ? formatFechaMX(r.fecha_limite_prestamo)  : "—") + "</td>";
+        html += "<td>" + (r.fecha_entrega_llave    ? formatFechaMX(r.fecha_entrega_llave)    : "—") + "</td>";
         html += "<td>" + ((r.dias_restantes !== null && r.dias_restantes !== undefined) ? r.dias_restantes : "—") + "</td>";
         html += "<td>";
         html += "<button class='btn btn-sm btn-primary mr-1' onclick='editEspacio(" + r.id_espacio + ")'><i class='fas fa-edit'></i></button>";

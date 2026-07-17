@@ -39,7 +39,7 @@ function listUser() {
                     + "<td class='text-center'>" + v.matricula + "</td>"
                     + "<td class='text-center'><span class='badge " + badgeRol(v.rol) + "'>" + capitalise(v.rol) + "</span></td>"
                     + "<td>" + v.programa + "</td>"
-                    + "<td class='text-center'>" + v.fecha_registro + "</td>"
+                    + "<td class='text-center'>" + formatFechaMX(v.fecha_registro) + "</td>"
                     + "<td class='text-center'>" + estadoBadge + "</td>"
                     + "<td class='text-center'><div class='btn-group' role='group'>"
                     + (!activada ? "<button class='btn btn-success btn-sm' onclick='activateUser(" + v.id_usuario + ")' title='Activar cuenta'><i class='fas fa-user-check'></i></button>" : "")
@@ -327,7 +327,7 @@ function loadMiCuenta(id_usuario) {
                 $("#mi-programa").text(r.programa || "—");
                 $("#mi-telefono").text(r.telefono || "—");
                 $("#mi-generacion").text(r.generacion || "—");
-                $("#mi-fecha").text(r.fecha_registro || "—");
+                $("#mi-fecha").text(r.fecha_registro ? formatFechaMX(r.fecha_registro) : "—");
             }
         }
     });
@@ -362,6 +362,7 @@ function saveMyPassword(id_usuario) {
 /* ===== REGISTRAR ALUMNO (flujo de registro público) ===== */
 function openRegistroAlumno() {
     $("#form-registro-alumno-admin")[0].reset();
+    if (typeof grecaptcha !== 'undefined') grecaptcha.reset();
     $("#modalRegistroAlumnoAdmin").modal("show");
 }
 
@@ -378,12 +379,18 @@ $("#form-registro-alumno-admin").on("submit", function (e) {
         ingreso:       $("#admin-reg-ingreso").val().trim(),
         correo:        $("#admin-reg-correo").val().trim().toLowerCase(),
         telefono:      $("#admin-reg-telefono").val().trim(),
-        password:      $("#admin-reg-password").val()
+        password:      $("#admin-reg-password").val(),
+        captcha:       (typeof grecaptcha !== 'undefined') ? grecaptcha.getResponse() : ""
     };
 
     if (!payload.nombre || !payload.matricula || !payload.grado_en_curso ||
-        !payload.programa || !payload.ingreso || !payload.correo || !payload.password) {
+        !payload.programa || !payload.ingreso || !payload.correo || !payload.telefono || !payload.password) {
         toastr.warning("Completa todos los campos obligatorios.");
+        return;
+    }
+
+    if (!payload.captcha) {
+        toastr.warning("Confirma que no eres un robot.");
         return;
     }
 
@@ -406,10 +413,12 @@ $("#form-registro-alumno-admin").on("submit", function (e) {
                 $("#modalRegistroAlumnoAdmin").modal("hide");
                 listUser();
             } else {
+                if (typeof grecaptcha !== 'undefined') grecaptcha.reset();
                 toastr.error((r && r.message) ? r.message : "Error al registrar alumno.");
             }
         },
         error: function () {
+            if (typeof grecaptcha !== 'undefined') grecaptcha.reset();
             toastr.error("No se pudo completar el registro.");
         },
         complete: function () {

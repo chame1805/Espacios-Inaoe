@@ -3,9 +3,12 @@
 #Impedir que se puedan ver los directorios
 Options -Indexes
 
-# Proteger archivos sensibles
-<FilesMatch "^\.env">
+# Proteger archivos y carpetas ocultas (.env, .git, .htaccess, etc.)
+<FilesMatch "^\.">
     Order allow,deny
     Deny from all
 </FilesMatch>
+
+RewriteEngine On
+RewriteRule "(^|/)\." - [F]
 

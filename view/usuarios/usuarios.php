@@ -9,6 +9,10 @@ if (!isset($_SESSION['username'])) {
     exit();
 }
 
+require_once dirname(__DIR__, 2) . '/vendor/autoload.php';
+Dotenv\Dotenv::createImmutable(dirname(__DIR__, 2))->safeLoad();
+$recaptchaSiteKey = $_ENV['RECAPTCHA_SITE_KEY'] ?? getenv('RECAPTCHA_SITE_KEY') ?: '';
+
 $nombre = $_SESSION['name']  ?? 'Usuario';
 $rol    = $_SESSION['rol']   ?? '';
 $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
@@ -141,6 +145,7 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
                                 <option value="">Seleccione...</option>
                                 <option value="maestria">Maestría</option>
                                 <option value="doctorado">Doctorado</option>
+                                <option value="especialidad">Especialidad</option>
                             </select>
                         </div>
                         <div class="col-md-6 form-group">
@@ -209,6 +214,7 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
                                 <option value="">Seleccione...</option>
                                 <option value="maestria">Maestría</option>
                                 <option value="doctorado">Doctorado</option>
+                                <option value="especialidad">Especialidad</option>
                             </select>
                         </div>
                     </div>
@@ -230,8 +236,8 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
                             <input type="email" class="form-control" id="admin-reg-correo" required>
                         </div>
                         <div class="col-md-6 form-group">
-                            <label>Teléfono</label>
-                            <input type="tel" class="form-control" id="admin-reg-telefono" placeholder="10 dígitos">
+                            <label>Teléfono *</label>
+                            <input type="tel" class="form-control" id="admin-reg-telefono" placeholder="10 dígitos" required>
                         </div>
                     </div>
                     <div class="row">
@@ -245,6 +251,9 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
                             </div>
                             <small class="text-muted">Mín. 8 caracteres, 1 mayúscula, 1 minúscula, 1 número</small>
                         </div>
+                    </div>
+                    <div class="form-group d-flex justify-content-center">
+                        <div class="g-recaptcha" id="admin-reg-captcha" data-sitekey="<?= htmlspecialchars($recaptchaSiteKey, ENT_QUOTES, 'UTF-8') ?>"></div>
                     </div>
                 </div>
                 <div class="modal-footer">
@@ -262,6 +271,7 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
 <script src="../../assets/js/bootbox.min.js"></script>
 <script src="../../assets/js/toastr.min.js"></script>
 <script src="../../assets/js/sidebar.js"></script>
+<script src="https://www.google.com/recaptcha/api.js" async defer></script>
 <script src="../../controller/signin/script_login.js"></script>
 <script src="../../controller/usuarios/script_usuarios.js?v=<?= time() ?>"></script>
 <script>

@@ -24,5 +24,14 @@ $(document).ready(function () {
     
     $('[data-toggle="offcanvas"]').click(function () {
           $('#wrapper').toggleClass('toggled');
-    });  
+    });
   });
+
+// Convierte una fecha ISO (YYYY-MM-DD o YYYY-MM-DD HH:MM:SS) al formato mexicano DD/MM/YYYY para mostrarla en pantalla.
+// Los inputs type="date" y los datos enviados al backend deben seguir usando el formato ISO original.
+function formatFechaMX(fecha) {
+    if (!fecha) return '';
+    var partes = String(fecha).substring(0, 10).split('-');
+    if (partes.length !== 3) return fecha;
+    return partes[2] + '/' + partes[1] + '/' + partes[0];
+}
