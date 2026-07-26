@@ -1,7 +1,12 @@
 <?php
 ini_set('display_errors', '0');
 error_reporting(0);
-require_once '../../model/oficinas/model_oficinas.php';
+require_once __DIR__ . '/../../vendor/autoload.php';
+require_once __DIR__ . '/../../model/oficinas/model_oficinas.php';
+
+\Auth::bootstrap();
+\Auth::requireLoginJson();
+\Auth::requireRoleJson('admin');
 
 class oficinasController {
     private $model;
@@ -76,19 +81,21 @@ class oficinasController {
     public function getEspaciosDeOficina() {
         echo json_encode($this->model->getEspaciosDeOficina($_POST['id_oficina']));
     }
+
 }
 
 $obj = new oficinasController();
+
 if (isset($_POST['action'])) {
     switch (intval($_POST['action'])) {
-        case 1: $obj->listOficinas();            break;
-        case 2: $obj->getOficina();              break;
-        case 3: $obj->saveOficina();             break;
-        case 4: $obj->updateOficina();           break;
-        case 5: $obj->deleteOficina();           break;
-        case 6: $obj->listOficinasPorEdificio(); break;
-        case 7: $obj->listOficinasConEspacios(); break;
-        case 8: $obj->getEspaciosDeOficina();    break;
+        case 1: $obj->listOficinas();             break;
+        case 2: $obj->getOficina();                break;
+        case 3: $obj->saveOficina();               break;
+        case 4: $obj->updateOficina();             break;
+        case 5: $obj->deleteOficina();             break;
+        case 6: $obj->listOficinasPorEdificio();   break;
+        case 7: $obj->listOficinasConEspacios();   break;
+        case 8: $obj->getEspaciosDeOficina();      break;
     }
 }
 ?>

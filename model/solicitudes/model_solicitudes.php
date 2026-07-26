@@ -1,13 +1,18 @@
 <?php
 date_default_timezone_set("America/Mexico_City");
-require_once '../../model/db_connection.php';
 
-class solicitudes {
+class solicitudes extends \Model {
 
-    private function getPeriodoActivoInfo($con) {
+    public function countPendientes() {
+        $res = $this->query("SELECT COUNT(*) AS n FROM solicitudes_espacios WHERE estado = 'pendiente'");
+        $row = $res ? pg_fetch_assoc($res) : false;
+        return $row ? intval($row['n']) : 0;
+    }
+
+    private function getPeriodoActivoInfo() {
         // Si hay un periodo próximo, úsalo para renovaciones (el alumno renueva para el siguiente)
         // Si no, usa el activo actual
-        $res = $con->query(
+        $res = $this->query(
             "SELECT id, nombre_periodo, anio, fecha_inicio, fecha_fin, proximo
              FROM periodos
              WHERE activo = true OR proximo = true
@@ -28,10 +33,16 @@ class solicitudes {
 
     private function calcularFechaLimiteAcademico($fechaIngreso, $nivel) {
         if (!$fechaIngreso) return null;
-        $isMaestria = strpos(strtolower($nivel), 'maestr') !== false;
+        $nivelLower      = strtolower($nivel);
+        $isEspecialidad  = strpos($nivelLower, 'especialidad') !== false;
+        $isMaestria      = strpos($nivelLower, 'maestr') !== false;
         $month = (int) date('m', strtotime($fechaIngreso));
         $year  = (int) date('Y', strtotime($fechaIngreso));
-        if ($isMaestria) {
+        if ($isEspecialidad) {
+            // 2 periodos (1 año): si empieza Ene-Jul, el 2° termina Dic 31 del mismo año
+            // si empieza Ago-Dic, el 2° termina Jul 31 del año+1
+            return $month <= 7 ? $year . '-12-31' : ($year + 1) . '-07-31';
+        } elseif ($isMaestria) {
             // 7 periodos: si empieza Ene-Jul, el 7° termina Jul 31 del año+3
             // si empieza Ago-Dic, el 7° termina Dic 31 del año+3
             return $month <= 7 ? ($year + 3) . '-07-31' : ($year + 3) . '-12-31';
@@ -43,26 +54,26 @@ class solicitudes {
     }
 
 	public function getNivelAcademicoUsuario($id_usuario) {
-		$con = new DBconnection();
-		$con->openDB();
-		$res = $con->queryParams(
+		$res = $this->queryParams(
 			"SELECT nivel_academico::text AS nivel, fecha_ingreso FROM usuarios WHERE id_usuario = $1 LIMIT 1",
 			[intval($id_usuario)]
 		);
 		$row = $res ? pg_fetch_assoc($res) : null;
         $nivel        = strtolower(trim($row['nivel'] ?? ''));
         $fechaIngreso = $row['fecha_ingreso'] ?? null;
-        $maxPeriodos  = (strpos($nivel, 'maestr') !== false) ? 7 : 10;
+        $maxPeriodos  = strpos($nivel, 'especialidad') !== false ? 2 : ((strpos($nivel, 'maestr') !== false) ? 7 : 10);
         $fechaLimite  = $this->calcularFechaLimiteAcademico($fechaIngreso, $nivel);
 
-        $periodo = $this->getPeriodoActivoInfo($con);
+        $periodo = $this->getPeriodoActivoInfo();
 
-        // Fecha de fin del periodo activo actual (no el próximo) — para validar ventana de renovación
-        $actRes = $con->query("SELECT fecha_fin FROM periodos WHERE activo = true LIMIT 1");
+        // Fecha de fin del periodo vigente (el que esté por terminar primero entre activo
+        // y próximo) — para validar ventana de renovación igual sin importar cuál de los
+        // dos sea el que se está por acabar.
+        $actRes = $this->query(
+            "SELECT fecha_fin FROM periodos WHERE (activo = true OR proximo = true) ORDER BY fecha_fin ASC LIMIT 1"
+        );
         $actRow = $actRes ? pg_fetch_assoc($actRes) : null;
         $fechaFinActivo = $actRow ? $actRow['fecha_fin'] : null;
-
-		$con->closeDB();
 
 		return [
             'nivel'              => $nivel,
@@ -80,21 +91,13 @@ class solicitudes {
 
 
     public function limpiarAsignacionesVencidas() {
-        $con = new DBconnection();
-        $con->openDB();
-
-        // Paso 1: desactivar periodos vencidos PRIMERO — el último día (fecha_fin) todavía
-        // cuenta como válido (es la ventana de renovación), por eso es "<" y no "<=": recién
-        // al día siguiente de fecha_fin se considera vencido.
-        $con->query(
-            "UPDATE periodos SET activo = false, proximo = false, updated_at = NOW()
-             WHERE activo = true AND fecha_fin < CURRENT_DATE"
-        );
+        // Los periodos ya NO se desactivan solos por fecha — eso ahora solo lo hace el
+        // admin a mano con el botón Activar/Desactivar periodo (ver setPeriodoHabilitado).
 
         // Paso 2: obtener asignaciones cuya propia fecha_fin ya pasó (no el mismo día,
         // el día después). Tener un espacio nunca depende de que exista un periodo, así
         // que la falta de periodo NO vence nada por sí sola.
-        $res = $con->query(
+        $res = $this->query(
             "SELECT a.id_asignacion, a.id_espacio, a.id_usuario
              FROM asignaciones_espacios a
              WHERE a.estado_asignacion = 'aprobado'
@@ -109,14 +112,14 @@ class solicitudes {
 
         if (!empty($espacios)) {
             // Paso 3: marcar asignaciones como vencidas
-            $con->query(
+            $this->query(
                 "UPDATE asignaciones_espacios
                  SET estado_asignacion = 'vencido', updated_at = NOW()
                  WHERE estado_asignacion = 'aprobado'
                    AND fecha_fin < CURRENT_DATE"
             );
             // Paso 4: marcar las solicitudes aprobadas de esos espacios como vencidas
-            $con->query(
+            $this->query(
                 "UPDATE solicitudes_espacios
                  SET estado = 'vencido', updated_at = NOW()
                  WHERE estado = 'aprobado'
@@ -128,14 +131,14 @@ class solicitudes {
             );
             // Paso 5: liberar espacios
             foreach ($espacios as $espId) {
-                $con->queryParams(
+                $this->queryParams(
                     "UPDATE espacios SET estado_actual = 'disponible' WHERE id_espacio = \$1",
                     [$espId]
                 );
             }
             // Paso 6: ya no tienen espacio, se les quita el "Sí" del periodo.
             foreach (array_unique($usuarios) as $idUsr) {
-                $con->queryParams(
+                $this->queryParams(
                     "UPDATE alumno_periodos SET asistio = false
                      WHERE id_usuario = \$1
                        AND id_periodo IN (SELECT id FROM periodos WHERE activo = true OR proximo = true)",
@@ -143,20 +146,16 @@ class solicitudes {
                 );
             }
         }
-
-        $con->closeDB();
     }
 
     public function getAvisosRenovacion($id_usuario) {
-        $con = new DBconnection();
-        $con->openDB();
         // Crear columna de control si no existe (idempotente)
-        $con->query(
+        $this->query(
             "ALTER TABLE asignaciones_espacios
              ADD COLUMN IF NOT EXISTS notif_prox_enviada BOOLEAN DEFAULT FALSE"
         );
         // Asignaciones que vencen hoy o mañana y aún no se notificaron
-        $res = $con->queryParams(
+        $res = $this->queryParams(
             "SELECT a.id_asignacion, a.fecha_fin,
                     u.correo_institucional, u.nombre_completo,
                     e.nombre_espacio, e.codigo_espacio,
@@ -176,32 +175,30 @@ class solicitudes {
         while ($row = pg_fetch_assoc($res)) {
             $avisos[] = $row;
             // Marcar como enviada para no repetir
-            $con->queryParams(
+            $this->queryParams(
                 "UPDATE asignaciones_espacios SET notif_prox_enviada = true WHERE id_asignacion = \$1",
                 [intval($row['id_asignacion'])]
             );
         }
-        $con->closeDB();
         return $avisos;
     }
 
     // Revisa si el periodo activo termina hoy o mañana y notifica a todos los alumnos con espacio asignado.
     // Se ejecuta en cada carga de página como respaldo al cron.
     public function getAvisosRenovacionGlobal() {
-        $con = new DBconnection();
-        $con->openDB();
-
         // Columna de control en periodos para no enviar duplicados
-        $con->query(
+        $this->query(
             "ALTER TABLE periodos
              ADD COLUMN IF NOT EXISTS aviso_fin_enviado BOOLEAN DEFAULT FALSE"
         );
 
-        // Buscar periodo activo que termina hoy o mañana y aún no se notificó
-        $resPeriodo = $con->query(
+        // Buscar el periodo vigente (activo o próximo, el que sea) que termina hoy o
+        // mañana y aún no se notificó — no solo el de la columna "activo", para que
+        // avise igual cuando el que está por terminar es el de Agosto-Diciembre.
+        $resPeriodo = $this->query(
             "SELECT id, nombre_periodo, anio, fecha_fin
              FROM   periodos
-             WHERE  activo = true
+             WHERE  (activo = true OR proximo = true)
                AND  fecha_fin IN (CURRENT_DATE, CURRENT_DATE + INTERVAL '1 day')
                AND  (aviso_fin_enviado IS NULL OR aviso_fin_enviado = false)
              LIMIT 1"
@@ -209,18 +206,17 @@ class solicitudes {
         $periodo = $resPeriodo ? pg_fetch_assoc($resPeriodo) : null;
 
         if (!$periodo) {
-            $con->closeDB();
             return [];
         }
 
         // Marcar el periodo como notificado de inmediato para evitar duplicados
-        $con->queryParams(
+        $this->queryParams(
             "UPDATE periodos SET aviso_fin_enviado = true WHERE id = \$1",
             [intval($periodo['id'])]
         );
 
         // Obtener todos los alumnos con espacio activo
-        $res = $con->query(
+        $res = $this->query(
             "SELECT u.correo_institucional, u.nombre_completo,
                     e.nombre_espacio, e.codigo_espacio,
                     ed.nombre_edificio, o.nombre_oficina
@@ -240,30 +236,10 @@ class solicitudes {
             $avisos[] = $row;
         }
 
-        $con->closeDB();
         return $avisos;
     }
 
-    private function calcularFechaFinPorNivel($con, $id_usuario) {
-        $periodo = $this->getPeriodoActivoInfo($con);
-        if ($periodo) {
-            return $periodo['fecha_fin'];
-        }
-        // Sin periodo activo: fallback al límite académico
-        $res = $con->queryParams(
-            "SELECT nivel_academico::text AS nivel, fecha_ingreso FROM usuarios WHERE id_usuario = $1 LIMIT 1",
-            [intval($id_usuario)]
-        );
-        $row = $res ? pg_fetch_assoc($res) : null;
-        if (!$row || !$row['fecha_ingreso']) return null;
-        $nivel = strtolower(trim($row['nivel'] ?? ''));
-        $years = ($nivel === 'maestria' || $nivel === 'maestría') ? 3 : 5;
-        return date('Y-m-d', strtotime($row['fecha_ingreso'] . ' +' . $years . ' years'));
-    }
-
     public function listSolicitudes($id_usuario = 0, $rol = '') {
-        $con = new DBconnection();
-        $con->openDB();
         $baseSelect = "SELECT s.id_solicitud,
                         s.tipo_solicitud,
                         s.estado,
@@ -290,57 +266,43 @@ class solicitudes {
                  LEFT JOIN usuarios r   ON r.id_usuario  = s.revisado_por";
 
         if ($rol === 'alumno') {
-            $res = $con->queryParams(
+            $res = $this->queryParams(
                 $baseSelect . " WHERE s.id_usuario = \$1 ORDER BY s.created_at DESC",
                 [intval($id_usuario)]
             );
         } else {
-            $res = $con->query($baseSelect . " ORDER BY s.created_at DESC");
+            $res = $this->query($baseSelect . " ORDER BY s.created_at DESC");
         }
         $data = [];
         while ($row = pg_fetch_assoc($res)) {
             $data[] = $row;
         }
-        $con->closeDB();
         return $data;
     }
 
     public function saveSolicitud($id_usuario, $id_espacio, $id_asignacion_origen,
                                    $tipo, $fecha_inicio, $fecha_fin,
-                                   $hora_inicio, $hora_fin, $motivo, $notas) {
-        $con = new DBconnection();
-        $con->openDB();
+                                   $hora_inicio, $hora_fin, $motivo, $notas, $id_periodo = null) {
+        $this->query("ALTER TABLE solicitudes_espacios ADD COLUMN IF NOT EXISTS id_periodo INTEGER REFERENCES periodos(id)");
+        $this->query("ALTER TABLE periodos ADD COLUMN IF NOT EXISTS habilitado BOOLEAN DEFAULT FALSE");
 
-        // Una solicitud de espacio nuevo no depende de que haya un periodo registrado.
-        // La renovación sí: solo se puede mandar cuando falten 2 días o menos para que
-        // termine el periodo activo (o si ese periodo ya terminó por completo).
-        if ($tipo === 'renovacion') {
-            $actRes = $con->query("SELECT fecha_fin FROM periodos WHERE activo = true LIMIT 1");
-            $actRow = $actRes ? pg_fetch_assoc($actRes) : null;
-            if ($actRow && $actRow['fecha_fin']) {
-                $diasRestantes = (int) floor((strtotime($actRow['fecha_fin']) - strtotime(date('Y-m-d'))) / 86400);
-                if ($diasRestantes > 2) {
-                    $con->closeDB();
-                    $fechaFinFmt = date('d/m/Y', strtotime($actRow['fecha_fin']));
-                    return ['success' => false, 'message' => 'La renovación solo está disponible cuando falten 2 días o menos para que termine el periodo. El periodo actual termina el ' . $fechaFinFmt . '.'];
-                }
-            }
-        }
+        // Ya no hay validación de fechas para poder registrarse o renovar: la única
+        // condición es que el periodo elegido esté habilitado por el admin (ver
+        // setPeriodoHabilitado / botón Activar periodo en el reporte de alumnos).
 
         // Validar límite académico por periodos (Maestría=6, Doctorado=10)
         if (in_array($tipo, ['nueva_asignacion', 'renovacion'])) {
-            $userRes = $con->queryParams(
+            $userRes = $this->queryParams(
                 "SELECT nivel_academico::text AS nivel, fecha_ingreso FROM usuarios WHERE id_usuario = \$1 LIMIT 1",
                 [intval($id_usuario)]
             );
             $userRow = $userRes ? pg_fetch_assoc($userRes) : null;
             if ($userRow && $userRow['fecha_ingreso']) {
                 $nivel       = strtolower(trim($userRow['nivel'] ?? ''));
-                $maxPeriodos = (strpos($nivel, 'maestr') !== false) ? 7 : 10;
+                $maxPeriodos = strpos($nivel, 'especialidad') !== false ? 2 : ((strpos($nivel, 'maestr') !== false) ? 7 : 10);
                 $fechaLimite = $this->calcularFechaLimiteAcademico($userRow['fecha_ingreso'], $nivel);
-                $nivelLabel  = $maxPeriodos === 7 ? 'Maestría (7 periodos)' : 'Doctorado (10 periodos)';
+                $nivelLabel  = $maxPeriodos === 2 ? 'Especialidad (2 periodos)' : ($maxPeriodos === 7 ? 'Maestría (7 periodos)' : 'Doctorado (10 periodos)');
                 if ($fechaLimite && $fechaLimite < date('Y-m-d')) {
-                    $con->closeDB();
                     return ['success' => false, 'message' => "Tu límite académico de $nivelLabel venció el $fechaLimite. Ya no puedes solicitar ni renovar espacios."];
                 }
             }
@@ -349,7 +311,7 @@ class solicitudes {
 
         // Bloquear nueva solicitud si el alumno ya tiene espacio asignado activo
         if ($tipo === 'nueva_asignacion') {
-            $dupAsig = $con->queryParams(
+            $dupAsig = $this->queryParams(
                 "SELECT a.id_asignacion FROM asignaciones_espacios a
                  INNER JOIN espacios e ON a.id_espacio = e.id_espacio
                  WHERE a.id_usuario = $1 AND a.estado_asignacion = 'aprobado'
@@ -358,12 +320,11 @@ class solicitudes {
                 [intval($id_usuario)]
             );
             if ($dupAsig && pg_fetch_assoc($dupAsig)) {
-                $con->closeDB();
                 return ['success' => false, 'message' => 'Ya tienes un espacio asignado activo. No puedes solicitar otro.'];
             }
 
             // Bloquear si ya existe una solicitud pendiente para el mismo espacio del mismo usuario
-            $dupSol = $con->queryParams(
+            $dupSol = $this->queryParams(
                 "SELECT id_solicitud FROM solicitudes_espacios
                  WHERE id_usuario = $1
                    AND id_espacio_solicitado = $2
@@ -373,14 +334,13 @@ class solicitudes {
                 [intval($id_usuario), intval($id_espacio)]
             );
             if ($dupSol && pg_fetch_assoc($dupSol)) {
-                $con->closeDB();
                 return ['success' => false, 'message' => 'Ya tienes una solicitud pendiente para ese espacio. Espera a que sea aprobada o rechazada.'];
             }
         }
 
         // Bloquear renovación duplicada para la misma asignación
         if ($tipo === 'renovacion' && $id_asignacion_origen) {
-            $dupRenov = $con->queryParams(
+            $dupRenov = $this->queryParams(
                 "SELECT id_solicitud FROM solicitudes_espacios
                  WHERE id_usuario = \$1
                    AND id_asignacion_origen = \$2
@@ -390,14 +350,13 @@ class solicitudes {
                 [intval($id_usuario), intval($id_asignacion_origen)]
             );
             if ($dupRenov && pg_fetch_assoc($dupRenov)) {
-                $con->closeDB();
                 return ['success' => false, 'message' => 'Ya tienes una solicitud de renovación pendiente para ese espacio. Espera a que sea procesada.'];
             }
         }
 
         // Bloquear cancelación duplicada para la misma asignación
         if ($tipo === 'cancelacion' && $id_asignacion_origen) {
-            $dupCan = $con->queryParams(
+            $dupCan = $this->queryParams(
                 "SELECT id_solicitud FROM solicitudes_espacios
                  WHERE id_usuario = \$1
                    AND id_asignacion_origen = \$2
@@ -407,21 +366,30 @@ class solicitudes {
                 [intval($id_usuario), intval($id_asignacion_origen)]
             );
             if ($dupCan && pg_fetch_assoc($dupCan)) {
-                $con->closeDB();
                 return ['success' => false, 'message' => 'Ya tienes una solicitud de cancelación pendiente para ese espacio. Espera a que sea procesada.'];
             }
         }
 
+		$idPeriodoValidado = null;
 		if ($tipo === 'nueva_asignacion' || $tipo === 'renovacion') {
-			$fecha_fin = $this->calcularFechaFinPorNivel($con, $id_usuario);
+			$periodoRes = $this->queryParams(
+				"SELECT id, fecha_fin FROM periodos WHERE id = $1 AND (activo = true OR proximo = true) AND habilitado = true LIMIT 1",
+				[intval($id_periodo)]
+			);
+			$periodoRow = $periodoRes ? pg_fetch_assoc($periodoRes) : null;
+			if (!$periodoRow) {
+				return ['success' => false, 'message' => 'Selecciona un periodo válido. El administrador debe activarlo primero.'];
+			}
+			$idPeriodoValidado = intval($periodoRow['id']);
+			$fecha_fin = $periodoRow['fecha_fin'];
 		}
-        $res = $con->queryParams(
+        $res = $this->queryParams(
             "INSERT INTO solicitudes_espacios
                 (id_usuario, id_espacio_solicitado, id_asignacion_origen,
                  tipo_solicitud, fecha_inicio_solicitada, fecha_fin_solicitada,
                  hora_inicio_solicitada, hora_fin_solicitada,
-                 motivo, notas_adicionales, terminos_aceptados)
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,true)
+                 motivo, notas_adicionales, terminos_aceptados, id_periodo)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,true,$11)
              RETURNING id_solicitud",
             [
                 intval($id_usuario),
@@ -433,14 +401,15 @@ class solicitudes {
                 $hora_inicio  ?: null,
                 $hora_fin     ?: null,
                 mb_strtoupper(trim($motivo ?? ''), 'UTF-8'),
-                trim($notas   ?? '')
+                trim($notas   ?? ''),
+                $idPeriodoValidado
             ]
         );
         if ($res) {
             $row = pg_fetch_assoc($res);
 
             // Obtener datos para el correo (se envía en el controlador, después de responder al browser)
-            $infoRes = $con->queryParams(
+            $infoRes = $this->queryParams(
                 "SELECT u.correo_institucional, u.nombre_completo,
                         e.nombre_espacio, e.codigo_espacio,
                         ed.nombre_edificio, o.nombre_oficina
@@ -453,7 +422,6 @@ class solicitudes {
             );
             $info = pg_fetch_assoc($infoRes) ?: [];
 
-            $con->closeDB();
             return [
                 'success'    => true,
                 'id'         => $row['id_solicitud'],
@@ -468,32 +436,24 @@ class solicitudes {
                 ],
             ];
         }
-        $con->closeDB();
         return ['success' => false];
     }
 
     public function perteneceAlUsuario($id_solicitud, $id_usuario, $estado_requerido) {
-        $con = new DBconnection();
-        $con->openDB();
-        $res = $con->queryParams(
+        $res = $this->queryParams(
             "SELECT 1 FROM solicitudes_espacios
              WHERE id_solicitud = \$1 AND id_usuario = \$2 AND estado = \$3",
             [intval($id_solicitud), intval($id_usuario), $estado_requerido]
         );
-        $ok = ($res && pg_num_rows($res) > 0);
-        $con->closeDB();
-        return $ok;
+        return ($res && pg_num_rows($res) > 0);
     }
 
     public function updateEstado($id, $estado, $revisado_por, $comentarios) {
-        $con = new DBconnection();
-        $con->openDB();
-
         // Obtener datos de la solicitud antes de actualizar (incluyendo estado actual)
-        $solRes = $con->queryParams(
+        $solRes = $this->queryParams(
             "SELECT tipo_solicitud, id_espacio_solicitado, id_asignacion_origen,
                     fecha_inicio_solicitada, fecha_fin_solicitada,
-                    hora_inicio_solicitada, hora_fin_solicitada, id_usuario, estado
+                    hora_inicio_solicitada, hora_fin_solicitada, id_usuario, estado, id_periodo
              FROM   solicitudes_espacios WHERE id_solicitud = $1",
             [intval($id)]
         );
@@ -508,7 +468,7 @@ class solicitudes {
         }
 
         // Actualizar estado de la solicitud
-        $res = $con->queryParams(
+        $res = $this->queryParams(
             "UPDATE solicitudes_espacios
              SET estado           = $2,
                  revisado_por     = $3,
@@ -528,7 +488,7 @@ class solicitudes {
             if ($estado === 'aprobado') {
                 if ($tipo === 'nueva_asignacion' && $idEspacio) {
                     // Crear asignación y marcar espacio como ocupado
-                    $con->queryParams(
+                    $this->queryParams(
                         "INSERT INTO asignaciones_espacios
                             (id_usuario, id_espacio, id_aprobado_por,
                              fecha_inicio, fecha_fin,
@@ -542,33 +502,13 @@ class solicitudes {
                             $sol['hora_fin_solicitada']    ?: null
                         ]
                     );
-                    $con->queryParams(
+                    $this->queryParams(
                         "UPDATE espacios SET estado_actual = 'ocupado' WHERE id_espacio = $1",
                         [$idEspacio]
                     );
 
-                    // Si el periodo activo ya está corriendo, este alumno también queda
-                    // en "Sí" ahí mismo — no tiene sentido esperar a que el admin vuelva
-                    // a darle "Activar periodo" (esa fue una acción puntual del pasado).
-                    // Un espacio nuevo siempre es del periodo ACTIVO, nunca del próximo.
-                    $perActivo = pg_fetch_assoc($con->query("SELECT id FROM periodos WHERE activo = true LIMIT 1"));
-                    if ($perActivo) {
-                        $con->queryParams(
-                            "UPDATE alumno_periodos SET asistio = false
-                             WHERE id_usuario = \$1 AND id_periodo <> \$2
-                               AND id_periodo IN (SELECT id FROM periodos WHERE activo = true OR proximo = true)",
-                            [$idUsuario, $perActivo['id']]
-                        );
-                        $con->queryParams(
-                            "INSERT INTO alumno_periodos (id_usuario, id_periodo, asistio)
-                             VALUES (\$1, \$2, true)
-                             ON CONFLICT (id_usuario, id_periodo) DO UPDATE SET asistio = true",
-                            [$idUsuario, $perActivo['id']]
-                        );
-                    }
-
                     // Cancelar las demás solicitudes pendientes del mismo alumno
-                    $con->queryParams(
+                    $this->queryParams(
                         "UPDATE solicitudes_espacios
                          SET estado            = 'cancelado',
                              comentarios_admin  = 'Cancelada automáticamente: se aprobó otra solicitud del alumno.',
@@ -580,7 +520,7 @@ class solicitudes {
                         [$idUsuario, intval($id)]
                     );
                     // Cancelar solicitudes pendientes de OTROS alumnos para el mismo espacio
-                    $con->queryParams(
+                    $this->queryParams(
                         "UPDATE solicitudes_espacios
                          SET estado            = 'cancelado',
                              comentarios_admin  = 'Cancelada automáticamente: el espacio fue asignado a otro alumno.',
@@ -593,7 +533,7 @@ class solicitudes {
                     );
                 } elseif ($tipo === 'renovacion' && $idAsig) {
                     // Extender fecha_fin y resetear flag de notificación para el nuevo periodo
-                    $con->queryParams(
+                    $this->queryParams(
                         "UPDATE asignaciones_espacios
                          SET fecha_fin = \$2, estado_asignacion = 'aprobado',
                              notif_prox_enviada = false, updated_at = NOW()
@@ -601,18 +541,18 @@ class solicitudes {
                         [$idAsig, $sol['fecha_fin_solicitada']]
                     );
                     // Si la asignación estaba vencida, reactivar el espacio
-                    $espRenovRes = $con->queryParams(
+                    $espRenovRes = $this->queryParams(
                         "SELECT id_espacio FROM asignaciones_espacios WHERE id_asignacion = \$1",
                         [$idAsig]
                     );
                     $espRenovRow = pg_fetch_assoc($espRenovRes);
                     if ($espRenovRow) {
-                        $con->queryParams(
+                        $this->queryParams(
                             "UPDATE espacios SET estado_actual = 'ocupado' WHERE id_espacio = \$1",
                             [intval($espRenovRow['id_espacio'])]
                         );
                         // Marcar la solicitud original de nueva_asignacion como vencida
-                        $con->queryParams(
+                        $this->queryParams(
                             "UPDATE solicitudes_espacios
                              SET estado = 'vencido', updated_at = NOW(),
                                  comentarios_admin = 'Reemplazada por renovación aprobada.'
@@ -623,7 +563,7 @@ class solicitudes {
                             [$idUsuario, intval($espRenovRow['id_espacio'])]
                         );
                         // Cancelar renovaciones anteriores aprobadas del mismo usuario y espacio
-                        $con->queryParams(
+                        $this->queryParams(
                             "UPDATE solicitudes_espacios
                              SET estado = 'cancelado', updated_at = NOW(),
                                  comentarios_admin = 'Cancelada automáticamente: reemplazada por una nueva renovación aprobada.'
@@ -637,25 +577,25 @@ class solicitudes {
                     }
                 } elseif ($tipo === 'cancelacion' && $idAsig) {
                     // Cancelar la asignación y liberar el espacio
-                    $con->queryParams(
+                    $this->queryParams(
                         "UPDATE asignaciones_espacios
                          SET estado_asignacion = 'cancelado', updated_at = NOW()
                          WHERE id_asignacion = $1",
                         [$idAsig]
                     );
                     // Obtener el espacio de la asignación para liberarlo
-                    $espRes = $con->queryParams(
+                    $espRes = $this->queryParams(
                         "SELECT id_espacio FROM asignaciones_espacios WHERE id_asignacion = $1",
                         [$idAsig]
                     );
                     $espRow = pg_fetch_assoc($espRes);
                     if ($espRow) {
-                        $con->queryParams(
+                        $this->queryParams(
                             "UPDATE espacios SET estado_actual = 'disponible' WHERE id_espacio = $1",
                             [intval($espRow['id_espacio'])]
                         );
                         // Cancelar la solicitud original de nueva_asignacion aprobada
-                        $con->queryParams(
+                        $this->queryParams(
                             "UPDATE solicitudes_espacios
                              SET estado = 'cancelado', updated_at = NOW(),
                                  comentarios_admin = 'Cancelada por solicitud de cancelación aprobada.'
@@ -666,7 +606,7 @@ class solicitudes {
                             [$idUsuario, intval($espRow['id_espacio'])]
                         );
                         // Cancelar todas las renovaciones pendientes o aprobadas del mismo espacio
-                        $con->queryParams(
+                        $this->queryParams(
                             "UPDATE solicitudes_espacios
                              SET estado = 'cancelado', updated_at = NOW(),
                                  comentarios_admin = 'Cancelada automáticamente: el espacio fue cancelado.'
@@ -677,7 +617,7 @@ class solicitudes {
                             [$idUsuario, intval($espRow['id_espacio'])]
                         );
                         // Ya no tiene espacio: se le quita el "Sí" del periodo.
-                        $con->queryParams(
+                        $this->queryParams(
                             "UPDATE alumno_periodos SET asistio = false
                              WHERE id_usuario = $1
                                AND id_periodo IN (SELECT id FROM periodos WHERE activo = true OR proximo = true)",
@@ -688,18 +628,18 @@ class solicitudes {
             } elseif ($estado === 'rechazado' || $estado === 'cancelado') {
                 if ($estadoAnterior === 'aprobado' && $tipo === 'nueva_asignacion' && $idEspacio) {
                     // La solicitud ya había sido aprobada: cancelar la asignación generada y liberar espacio
-                    $con->queryParams(
+                    $this->queryParams(
                         "UPDATE asignaciones_espacios
                          SET estado_asignacion = 'cancelado', updated_at = NOW()
                          WHERE id_usuario = $1 AND id_espacio = $2 AND estado_asignacion = 'aprobado'",
                         [$idUsuario, $idEspacio]
                     );
-                    $con->queryParams(
+                    $this->queryParams(
                         "UPDATE espacios SET estado_actual = 'disponible' WHERE id_espacio = $1",
                         [$idEspacio]
                     );
                     // Ya no tiene espacio: se le quita el "Sí" del periodo.
-                    $con->queryParams(
+                    $this->queryParams(
                         "UPDATE alumno_periodos SET asistio = false
                          WHERE id_usuario = $1
                            AND id_periodo IN (SELECT id FROM periodos WHERE activo = true OR proximo = true)",
@@ -708,11 +648,30 @@ class solicitudes {
                 }
                 // cancelacion rechazada/cancelada: el espacio sigue ocupado, no cambia
             }
+
+            // Al aprobar una nueva asignación o renovación, marca automáticamente el
+            // "Sí" en el periodo que el alumno eligió al mandar la solicitud — ya no
+            // depende de que el admin lo active a mano.
+            if ($estado === 'aprobado' && in_array($tipo, ['nueva_asignacion', 'renovacion'], true) && !empty($sol['id_periodo'])) {
+                $idPeriodoElegido = intval($sol['id_periodo']);
+                $this->queryParams(
+                    "UPDATE alumno_periodos SET asistio = false
+                     WHERE id_usuario = \$1 AND id_periodo <> \$2
+                       AND id_periodo IN (SELECT id FROM periodos WHERE activo = true OR proximo = true)",
+                    [$idUsuario, $idPeriodoElegido]
+                );
+                $this->queryParams(
+                    "INSERT INTO alumno_periodos (id_usuario, id_periodo, asistio)
+                     VALUES (\$1, \$2, true)
+                     ON CONFLICT (id_usuario, id_periodo) DO UPDATE SET asistio = true",
+                    [$idUsuario, $idPeriodoElegido]
+                );
+            }
         }
 
         // Notificar al alumno por correo si la solicitud fue aprobada o rechazada
         if ($ok && $sol && in_array($estado, ['aprobado', 'rechazado'], true)) {
-            $notifRes = $con->queryParams(
+            $notifRes = $this->queryParams(
                 "SELECT u.correo_institucional, u.nombre_completo,
                         e.nombre_espacio, e.codigo_espacio
                  FROM   usuarios u
@@ -750,14 +709,11 @@ class solicitudes {
             }
         }
 
-        $con->closeDB();
         return ['success' => $ok];
     }
 
     public function listEspaciosDisponibles() {
-        $con = new DBconnection();
-        $con->openDB();
-        $res = $con->query(
+        $res = $this->query(
                         "SELECT e.id_espacio, e.id_edificio, e.id_oficina,
                                         e.codigo_espacio, UPPER(e.nombre_espacio) AS nombre_espacio,
                                         ed.nombre_edificio, o.nombre_oficina
@@ -772,15 +728,29 @@ class solicitudes {
         while ($row = pg_fetch_assoc($res)) {
             $data[] = $row;
         }
-        $con->closeDB();
+        return $data;
+    }
+
+    // Solo se listan los periodos que el admin haya activado a mano con el botón
+    // Activar periodo — sin importar cuántos días falten para que terminen.
+    public function listPeriodosDisponibles() {
+        $this->query("ALTER TABLE periodos ADD COLUMN IF NOT EXISTS habilitado BOOLEAN DEFAULT FALSE");
+        $res = $this->query(
+            "SELECT id, nombre_periodo, anio, fecha_fin, activo, proximo
+             FROM periodos
+             WHERE (activo = true OR proximo = true) AND habilitado = true
+             ORDER BY proximo DESC"
+        );
+        $data = [];
+        while ($row = pg_fetch_assoc($res)) {
+            $data[] = $row;
+        }
         return $data;
     }
 
     public function listAsignacionesActivas($id_usuario) {
-        $con = new DBconnection();
-        $con->openDB();
         // DISTINCT ON id_espacio: solo la asignación más reciente por espacio
-        $res = $con->queryParams(
+        $res = $this->queryParams(
             "SELECT DISTINCT ON (a.id_espacio)
                     a.id_asignacion, a.estado_asignacion, e.id_espacio,
                     e.nombre_espacio, ed.nombre_edificio, o.nombre_oficina
@@ -797,7 +767,6 @@ class solicitudes {
         while ($row = pg_fetch_assoc($res)) {
             $data[] = $row;
         }
-        $con->closeDB();
         return $data;
     }
 }

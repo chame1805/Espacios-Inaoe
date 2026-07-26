@@ -1,11 +1,12 @@
 <?php
 date_default_timezone_set("America/Mexico_City");
-session_start();
+require_once __DIR__ . '/../../vendor/autoload.php';
+\Auth::bootstrap();
 header("Cache-Control: no-cache, must-revalidate");
 header("Expires: Sat, 26 Jul 1997 05:00:00 GMT");
 
-if (!isset($_SESSION['username'])) { header("Location: ../../index.php"); exit(); }
-if ($_SESSION['rol'] !== 'admin')  { header("Location: ../home/home.php"); exit(); }
+\Auth::requireLogin('../../index.php');
+\Auth::requireRole('admin', '../home/home.php');
 
 $nombre = $_SESSION['name'] ?? 'Usuario';
 $rol    = $_SESSION['rol']  ?? '';
@@ -17,9 +18,9 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Reporte de Alumnos - INAOE</title>
-    <link rel="stylesheet" href="../../assets/css/bootstrap.min.css">
-    <link rel="stylesheet" href="../../assets/css/fontawesome.all.min.css">
-    <link rel="stylesheet" href="../../assets/css/toastr.min.css">
+    <link rel="stylesheet" href="../../vendor/css/bootstrap.min.css">
+    <link rel="stylesheet" href="../../vendor/css/fontawesome.all.min.css">
+    <link rel="stylesheet" href="../../vendor/css/toastr.min.css">
     <link rel="stylesheet" href="../../assets/css/estilos.css">
     <link rel="stylesheet" href="../../assets/css/sidebar.css">
     <link rel="stylesheet" href="../../assets/css/navInaoe.css">
@@ -32,26 +33,36 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
         }
         .rep-table-wrap { overflow-x: auto; max-width: 100%; }
         .th-periodo-edit { display:flex; flex-direction:column; align-items:center; gap:3px; font-weight:400; }
+        .periodo-slot-head { display:flex; align-items:center; gap:4px; }
         .periodo-slot-tag { font-size:11px; color:#fff; }
+        .btn-periodo-kebab {
+            background:transparent; border:none; color:#fff; opacity:.8; cursor:pointer;
+            padding:0 3px; font-size:11px; line-height:1;
+        }
+        .btn-periodo-kebab:hover { opacity:1; }
+        .periodo-kebab-menu { font-size:12px; min-width:150px; }
         .periodo-slot-anio {
             font-size:11px; padding:2px 6px; border-radius:4px; border:1px solid rgba(255,255,255,.5);
             background:#fff; color:#333; width:70px; text-align:center;
         }
-        .btn-activar-periodo {
-            font-size:10px; padding:3px 6px; border-radius:4px; border:1px solid rgba(255,255,255,.6);
-            background:transparent; color:#fff; cursor:pointer; white-space:nowrap;
-        }
-        .btn-activar-periodo:hover { background:rgba(255,255,255,.15); }
         .badge-asignado   { background:#691C32; color:#fff; padding:2px 8px; border-radius:4px; font-size:11px; }
         .badge-noasignado { background:#6c757d; color:#fff; padding:2px 8px; border-radius:4px; font-size:11px; }
         .periodo-si { background:#d4edda; color:#155724; font-weight:600; border-radius:4px; padding:2px 8px; font-size:11px; }
         .periodo-no { background:#f8d7da; color:#721c24; font-weight:600; border-radius:4px; padding:2px 8px; font-size:11px; }
+        .btn-periodo-toggle {
+            width:100%; font-size:10px; font-weight:600; border:none; border-radius:4px;
+            padding:2px 4px; margin-top:2px; cursor:pointer; white-space:nowrap;
+        }
+        .btn-periodo-toggle.is-off { background:#6c757d; color:#fff; }
+        .btn-periodo-toggle.is-on  { background:#28a745; color:#fff; }
         .estatus-badge         { border-radius:4px; padding:2px 8px; font-size:11px; font-weight:600; }
         .estatus-activo        { background:#d4edda; color:#155724; }
         .estatus-semipresencial{ background:#28a745; color:#fff; }
         .estatus-permiso       { background:#f8d7da; color:#721c24; }
         .estatus-estancia      { background:#cfe2ff; color:#084298; }
         .estatus-remoto        { background:#fff3cd; color:#7a5b00; }
+        .estatus-baja          { background:#f8d7da; color:#721c24; }
+        .estatus-graduado      { background:#d4edda; color:#155724; }
         .dias-rojo   { color:#691C32; font-weight:700; }
         .dias-naranja{ color:#e67e22; font-weight:700; }
         .dias-verde  { color:#27ae60; font-weight:600; }
@@ -139,6 +150,8 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
                             <option value="Estancia" style="background:#cfe2ff;color:#084298;">🔵 Estancia</option>
                             <option value="Trabaja modalidad remota" style="background:#fff3cd;color:#7a5b00;">🟡 Trabaja modalidad remota</option>
                             <option value="Permiso" style="background:#f8d7da;color:#721c24;">🔴 Permiso</option>
+                            <option value="Baja" style="background:#f8d7da;color:#721c24;">🔴 Baja</option>
+                            <option value="Graduado" style="background:#d4edda;color:#155724;">🟢 Graduado</option>
                         </select>
                     </div>
                     <div class="col-md-3 col-sm-6">
@@ -163,27 +176,50 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
                                     <th>Ingreso</th>
                                     <th>Fecha Límite del prestamo de oficina</th>
                                     <th>F. Asignación espacio</th>
+                                    <th>Fecha entrega de llave</th>
                                     <th>Días restantes</th>
                                     <th class="text-center" style="min-width:110px;">
                                         <div class="th-periodo-edit">
-                                            <span class="periodo-slot-tag">Enero-Julio</span>
+                                            <div class="periodo-slot-head">
+                                                <span class="periodo-slot-tag">Enero-Julio</span>
+                                                <div class="dropdown">
+                                                    <button type="button" class="btn-periodo-kebab" data-toggle="dropdown"
+                                                            data-boundary="viewport" aria-expanded="false" title="Opciones del periodo">
+                                                        <i class="fas fa-ellipsis-v"></i>
+                                                    </button>
+                                                    <div class="dropdown-menu dropdown-menu-right periodo-kebab-menu">
+                                                        <a class="dropdown-item" href="#" onclick="editarPeriodoSlot('activo');return false;">
+                                                            <i class="fas fa-pencil-alt mr-1"></i>Editar año</a>
+                                                        <a class="dropdown-item text-danger" href="#" onclick="eliminarPeriodoSlot('activo');return false;">
+                                                            <i class="fas fa-trash mr-1"></i>Eliminar periodo</a>
+                                                    </div>
+                                                </div>
+                                            </div>
                                             <input type="number" class="periodo-slot-anio" data-slot="activo" min="2020" max="2099" title="Año">
-                                            <button type="button" class="btn-activar-periodo" data-slot="activo"
-                                                    onclick="activarPeriodoMasivo('activo')"
-                                                    title="Marca Sí a los alumnos que tienen un espacio aprobado y vigente">
-                                                <i class="fas fa-check"></i> Activar periodo
-                                            </button>
+                                            <button type="button" class="btn-periodo-toggle is-off" data-slot="activo"
+                                                    onclick="togglePeriodoHabilitado('activo');return false;">Activar periodo</button>
                                         </div>
                                     </th>
                                     <th class="text-center" style="min-width:110px;">
                                         <div class="th-periodo-edit">
-                                            <span class="periodo-slot-tag">Agosto-Diciembre</span>
+                                            <div class="periodo-slot-head">
+                                                <span class="periodo-slot-tag">Agosto-Diciembre</span>
+                                                <div class="dropdown">
+                                                    <button type="button" class="btn-periodo-kebab" data-toggle="dropdown"
+                                                            data-boundary="viewport" aria-expanded="false" title="Opciones del periodo">
+                                                        <i class="fas fa-ellipsis-v"></i>
+                                                    </button>
+                                                    <div class="dropdown-menu dropdown-menu-right periodo-kebab-menu">
+                                                        <a class="dropdown-item" href="#" onclick="editarPeriodoSlot('proximo');return false;">
+                                                            <i class="fas fa-pencil-alt mr-1"></i>Editar año</a>
+                                                        <a class="dropdown-item text-danger" href="#" onclick="eliminarPeriodoSlot('proximo');return false;">
+                                                            <i class="fas fa-trash mr-1"></i>Eliminar periodo</a>
+                                                    </div>
+                                                </div>
+                                            </div>
                                             <input type="number" class="periodo-slot-anio" data-slot="proximo" min="2020" max="2099" title="Año">
-                                            <button type="button" class="btn-activar-periodo" data-slot="proximo"
-                                                    onclick="activarPeriodoMasivo('proximo')"
-                                                    title="Marca Sí a los alumnos que tienen un espacio aprobado y vigente">
-                                                <i class="fas fa-check"></i> Activar periodo
-                                            </button>
+                                            <button type="button" class="btn-periodo-toggle is-off" data-slot="proximo"
+                                                    onclick="togglePeriodoHabilitado('proximo');return false;">Activar periodo</button>
                                         </div>
                                     </th>
                                     <th>Estatus del estudiante</th>
@@ -211,17 +247,18 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
     <div class="modal-dialog modal-dialog-centered" role="document">
         <div class="modal-content">
             <div class="modal-header" style="background:#691C32;color:#fff;">
-                <h5 class="modal-title">Editar datos del alumno</h5>
+                <h5 class="modal-title" id="rep-edit-modal-title">Editar datos del alumno</h5>
                 <button type="button" class="close text-white" data-dismiss="modal"><span>&times;</span></button>
             </div>
             <form id="form-edit-alumno-rep">
                 <div class="modal-body">
                     <input type="hidden" id="rep-edit-id-usuario">
                     <input type="hidden" id="rep-edit-id-asignacion">
+                    <input type="hidden" id="rep-edit-modo">
                     <div class="form-group">
                         <label style="font-weight:600;" id="rep-edit-nombre-label"></label>
                     </div>
-                    <div class="form-group">
+                    <div class="form-group" id="rep-edit-estatus-wrap">
                         <label>Estatus del estudiante</label>
                         <select class="form-control" id="rep-edit-estatus">
                             <option value="Activo" style="background:#d4edda;color:#155724;">🟢 Activo</option>
@@ -229,11 +266,17 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
                             <option value="Estancia" style="background:#cfe2ff;color:#084298;">🔵 Estancia</option>
                             <option value="Trabaja modalidad remota" style="background:#fff3cd;color:#7a5b00;">🟡 Trabaja modalidad remota</option>
                             <option value="Permiso" style="background:#f8d7da;color:#721c24;">🔴 Permiso</option>
+                            <option value="Baja" style="background:#f8d7da;color:#721c24;">🔴 Baja</option>
+                            <option value="Graduado" style="background:#d4edda;color:#155724;">🟢 Graduado</option>
                         </select>
                     </div>
                     <div class="form-group mb-0" id="rep-edit-fecha-asignacion-wrap" style="display:none;">
                         <label>Fecha de asignación de espacio</label>
                         <input type="date" class="form-control" id="rep-edit-fecha-asignacion">
+                    </div>
+                    <div class="form-group mb-0" id="rep-edit-fecha-llave-wrap" style="display:none;">
+                        <label>Fecha de entrega de llave</label>
+                        <input type="date" class="form-control" id="rep-edit-fecha-llave">
                     </div>
                 </div>
                 <div class="modal-footer">
@@ -278,11 +321,11 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
     </div>
 </div>
 
-<script src="../../assets/js/jquery-3.6.0.min.js"></script>
-<script src="../../assets/js/popper.min.js"></script>
-<script src="../../assets/js/bootstrap.min.js"></script>
-<script src="../../assets/js/bootbox.min.js"></script>
-<script src="../../assets/js/toastr.min.js"></script>
+<script src="../../vendor/js/jquery-3.6.0.min.js"></script>
+<script src="../../vendor/js/popper.min.js"></script>
+<script src="../../vendor/js/bootstrap.min.js"></script>
+<script src="../../vendor/js/bootbox.min.js"></script>
+<script src="../../vendor/js/toastr.min.js"></script>
 <script src="../../assets/js/sidebar.js"></script>
 <script src="../../controller/reporte_alumnos/script_reporte_alumnos.js?v=<?= time() ?>"></script>
 </body>

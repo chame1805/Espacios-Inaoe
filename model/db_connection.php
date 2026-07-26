@@ -57,6 +57,11 @@
                 }
                 die("No se pudo conectar a la base de datos PostgreSQL.");
             }
+
+            // Alinea CURRENT_DATE de Postgres con la zona horaria que usa PHP,
+            // para que los conteos de "días restantes" no salten de más
+            // si el servidor de BD corre en otra zona horaria (p. ej. UTC).
+            pg_query($this->conn, "SET TIME ZONE 'America/Mexico_City'");
         }
     
         public function query($sql){

@@ -3,10 +3,7 @@ require_once 'vendor/autoload.php';
 $dotenv = Dotenv\Dotenv::createImmutable(__DIR__);
 $dotenv->load();
 
-#include_once 'core/Config.php';
-#include_once 'core/Router.php';
-#include_once 'core/Controller.php';
-session_start();
+\Auth::bootstrap();
 if(isset($_SESSION['username']) && !isset($_GET['activation']))
 {
 	header("Location: view/home/home.php");
@@ -19,10 +16,10 @@ if(isset($_SESSION['username']) && !isset($_GET['activation']))
 <head>
 	<meta charset="UTF-8">
 	<title>Sistema de Administración de Espacios - INAOE</title>
-	<link rel="stylesheet" href="assets/css/bootstrap.min.css">
+	<link rel="stylesheet" href="vendor/css/bootstrap.min.css">
 	<link rel="stylesheet" href="assets/css/estilos.css">
 	<link rel="stylesheet" href="./assets/css/navLogin.css">
-	<link rel="stylesheet" href="assets/css/fontawesome.all.min.css" />
+	<link rel="stylesheet" href="vendor/css/fontawesome.all.min.css" />
 </head>
 <body>
 
@@ -247,13 +244,13 @@ if(isset($_SESSION['username']) && !isset($_GET['activation']))
 <?php endif; ?>
 
 <!-- Scripts al final del body, jQuery UNA SOLA VEZ -->
-<script src="assets/js/jquery-3.6.0.min.js"></script></script>
-<script src="assets/js/popper.min.js"></script>
-<script src="assets/js/bootstrap.min.js"></script>
-<script src="assets/js/bootbox.min.js"></script>
+<script src="vendor/js/jquery-3.6.0.min.js"></script></script>
+<script src="vendor/js/popper.min.js"></script>
+<script src="vendor/js/bootstrap.min.js"></script>
+<script src="vendor/js/bootbox.min.js"></script>
 <script src="https://www.google.com/recaptcha/api.js" async defer></script>
 <script src="controller/signin/script_login.js?v=<?= time() ?>"></script>
-<script src="assets/js/fontawesome.all.min.js"></script></script>
+<script src="vendor/js/fontawesome.all.min.js"></script></script>
 
 <script>
 	$(document).ready(function() {

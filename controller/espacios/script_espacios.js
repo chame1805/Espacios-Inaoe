@@ -293,17 +293,37 @@ function quitarAlumno(idAsignacion, nombreAlumno) {
 
 // ── Asignar alumno a espacio ───────────────────────────────────────────────
 var _CTRL_ASIG  = "../../controller/asignaciones/controller_asignaciones.php";
-var alumnosCache = [];
+var _CTRL_SOL   = "../../controller/solicitudes/controller_solicitudes.php";
+var alumnosCache  = [];
+var periodosCache = [];
 
 function resetAsignarAlumno() {
     $("#asig-buscar-alumno").val("");
     $("#asig-id-alumno").val("");
     $("#asig-lista-alumnos").hide().html("");
     $("#asig-alumno-seleccionado").hide().text("");
+    $("#asig-id-periodo").val("");
     $("#asig-fecha-inicio").val("");
     $("#asig-fecha-fin").val("");
     $("#asig-observaciones").val("");
     $("#asig-info-formula").hide().html("");
+}
+
+function cargarPeriodosDisponiblesAsig() {
+    $.ajax({
+        url: _CTRL_SOL, type: "POST", dataType: "JSON",
+        data: { action: 7 },
+        success: function (data) {
+            periodosCache = Array.isArray(data) ? data : [];
+            var opts = '<option value="">— Seleccionar —</option>';
+            $.each(periodosCache, function (i, p) {
+                opts += '<option value="' + p.id + '">' + p.nombre_periodo + ' ' + p.anio + '</option>';
+            });
+            var hayPeriodos = periodosCache.length > 0;
+            $("#asig-id-periodo").html(opts).prop("disabled", !hayPeriodos);
+            $("#asig-periodo-vacio").toggleClass("d-none", hayPeriodos);
+        }
+    });
 }
 
 function aplicarFechas(nivel, ingreso) {
@@ -313,7 +333,8 @@ function aplicarFechas(nivel, ingreso) {
         $("#asig-info-formula").hide().html("");
         return;
     }
-    var years = (String(nivel).toLowerCase().indexOf("maestr") !== -1) ? 3 : 5;
+    var nivelLower = String(nivel).toLowerCase();
+    var years = (nivelLower.indexOf("especialidad") !== -1) ? 1 : ((nivelLower.indexOf("maestr") !== -1) ? 3 : 5);
     var fechaFin = new Date(ingreso + "T00:00:00");
     fechaFin.setFullYear(fechaFin.getFullYear() + years);
     var fechaFinStr = fechaFin.getFullYear()
@@ -322,10 +343,11 @@ function aplicarFechas(nivel, ingreso) {
 
     $("#asig-fecha-inicio").val(ingreso);
     $("#asig-fecha-fin").val(fechaFinStr);
+    var nivelLabel = years === 1 ? 'Especialidad (1 año)' : (years === 3 ? 'Maestría (3 años)' : 'Doctorado (5 años)');
     $("#asig-info-formula")
         .show()
         .html('<i class="fas fa-info-circle mr-1"></i>'
-            + '<strong>' + (years === 3 ? 'Maestría (3 años)' : 'Doctorado (5 años)') + '</strong>'
+            + '<strong>' + nivelLabel + '</strong>'
             + ' &nbsp;·&nbsp; Ingreso: <strong>' + ingreso + '</strong>'
             + ' &nbsp;·&nbsp; Fecha límite: <strong>' + fechaFinStr + '</strong>');
 }
@@ -386,6 +408,8 @@ function abrirAsignarAlumno(idEspacio, nombreEspacio) {
         });
     }
 
+    cargarPeriodosDisponiblesAsig();
+
     $("#modalAsignarAlumno").modal("show");
     setTimeout(function () { $("#asig-buscar-alumno").focus(); }, 400);
 }
@@ -427,6 +451,7 @@ $("#form-asignar-alumno").on("submit", function (e) {
     e.preventDefault();
     var idEspacio  = $("#asig-id-espacio").val();
     var idAlumno   = $("#asig-id-alumno").val();
+    var idPeriodo   = $("#asig-id-periodo").val();
     var fechaInicio = $("#asig-fecha-inicio").val();
     var fechaFin    = $("#asig-fecha-fin").val();
     var obs         = $("#asig-observaciones").val();
@@ -437,6 +462,10 @@ $("#form-asignar-alumno").on("submit", function (e) {
             ? "Selecciona un alumno de la lista de resultados."
             : "Busca y selecciona un alumno.");
         $("#asig-buscar-alumno").focus();
+        return;
+    }
+    if (!idPeriodo) {
+        toastr.warning("Selecciona un periodo.");
         return;
     }
     if (!fechaInicio || !fechaFin) {
@@ -453,6 +482,7 @@ $("#form-asignar-alumno").on("submit", function (e) {
             action:         3,
             id_usuario:     idAlumno,
             id_espacio:     idEspacio,
+            id_periodo:     idPeriodo,
             id_aprobado_por: window.ID_ADMIN || 0,
             fecha_inicio:   fechaInicio,
             fecha_fin:      fechaFin,

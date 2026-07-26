@@ -1,16 +1,15 @@
 <?php
-require_once '../../model/asignaciones/model_asignaciones.php';
+require_once __DIR__ . '/../../vendor/autoload.php';
+require_once __DIR__ . '/../../model/asignaciones/model_asignaciones.php';
+
+\Auth::bootstrap();
+\Auth::requireLoginJson();
 
 class asignacionesController {
     private $model;
     public function __construct() { $this->model = new asignaciones(); }
 
     public function getMyAsignaciones() {
-        session_start();
-        if (!isset($_SESSION['id_usuario'])) {
-            echo json_encode(["error" => "No autenticado"]);
-            return;
-        }
         echo json_encode($this->model->getAsignacionesPorUsuario($_SESSION['id_usuario']));
     }
 
@@ -30,33 +29,33 @@ class asignacionesController {
             $_POST['horario_dias']   ?? '',
             $_POST['hora_inicio']    ?? null,
             $_POST['hora_fin']       ?? null,
-            $_POST['observaciones']  ?? ''
+            $_POST['observaciones']  ?? '',
+            $_POST['id_periodo']     ?? null
         ));
     }
 
     public function updateEstado() {
         echo json_encode($this->model->updateEstado($_POST['id_asignacion'], $_POST['estado']));
     }
+
 }
 
 $obj = new asignacionesController();
 
-if (isset($_GET["action"])) {
-    if (intval($_GET["action"]) === 8) {
-        $obj->getMyAsignaciones();
-        return;
-    }
+if (isset($_GET['action']) && intval($_GET['action']) === 8) {
+    $obj->getMyAsignaciones();
+    return;
 }
 
 if (isset($_POST['action'])) {
     switch (intval($_POST['action'])) {
-        case 1: $obj->listAsignaciones();        break;
-        case 2: $obj->getAsignacion();           break;
-        case 3: $obj->saveAsignacion();          break;
-        case 4: $obj->updateEstado();            break;
-        case 5: $obj->listUsuariosAlumnos();     break;
-        case 6: $obj->listEspaciosDisponibles(); break;
-        case 7: $obj->statsAsignaciones();       break;
+        case 1: $obj->listAsignaciones();          break;
+        case 2: $obj->getAsignacion();             break;
+        case 3: $obj->saveAsignacion();            break;
+        case 4: $obj->updateEstado();              break;
+        case 5: $obj->listUsuariosAlumnos();       break;
+        case 6: $obj->listEspaciosDisponibles();   break;
+        case 7: $obj->statsAsignaciones();         break;
     }
 }
 ?>

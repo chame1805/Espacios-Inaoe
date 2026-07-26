@@ -1,4 +1,4 @@
-var _CTRL_REP_ALU  = '../../controller/espacios/controller_espacios.php';
+var _CTRL_REP_ALU  = '../../controller/reporte_alumnos/controller_reporte_alumnos.php';
 var _datosReporte  = [];
 
 $(function () {
@@ -49,83 +49,71 @@ function guardarPeriodoSlot(slot) {
     });
 }
 
-// Marca "Sí" de un jalón a todos los alumnos que ya tienen espacio asignado, en el periodo
-// (activo o próximo) que se elija — para no marcar uno por uno cuando hay muchos alumnos.
-// El botón "Activar periodo" de la columna próxima solo se habilita cuando al periodo
-// activo le queda 1 día o menos — antes de eso se ve apagado con el motivo. Además, si
-// Enero-Julio ya se activó (clic en su "Activar periodo") y todavía le queda tiempo,
-// Agosto-Diciembre queda bloqueado también en el año (mismo bloqueo en espejo que
-// actualizarBloqueoActivo), hasta que a Enero-Julio le quede 1 día o menos.
-function actualizarBotonActivarProximo(diasRestantes, activoActivado) {
-    var $btn   = $('.btn-activar-periodo[data-slot="proximo"]');
-    var $input = $('.periodo-slot-anio[data-slot="proximo"]');
-    var falta  = diasRestantes !== null && diasRestantes !== undefined && parseInt(diasRestantes) > 1;
-    var yaSeActivo = activoActivado === 't' || activoActivado === true;
-    var bloqueadoPorActivo = yaSeActivo && falta;
-
-    if (bloqueadoPorActivo) {
-        $input.prop('disabled', true).attr('title', 'Este periodo ya se cerró.');
-    } else {
-        $input.prop('disabled', false).attr('title', 'Año');
-    }
-
-    if (bloqueadoPorActivo) {
-        $btn.prop('disabled', true).attr('title', 'Ya se activó Enero-Julio, este periodo quedó cerrado.').css({ opacity: '.4', cursor: 'not-allowed' });
-    } else if (falta) {
-        var msg = 'Se habilita 1 día antes de que termine el periodo activo (' + diasRestantes + ' días restantes).';
-        $btn.prop('disabled', true).attr('title', msg).css({ opacity: '.4', cursor: 'not-allowed' });
-    } else {
-        $btn.prop('disabled', false).attr('title', 'Marca Sí a los alumnos que tienen un espacio aprobado y vigente').css({ opacity: '1', cursor: 'pointer' });
-    }
+// Pone el foco en el campo de año para corregirlo (el propio input ya es editable,
+// esto solo hace más visible la acción desde el menú de tres puntos).
+function editarPeriodoSlot(slot) {
+    $('.periodo-slot-anio[data-slot="' + slot + '"]').focus().select();
 }
 
-// Una vez que se activa Agosto-Diciembre, Enero-Julio queda bloqueado (ya se pasó a
-// ese periodo): no se puede volver a activar ni cambiarle el año. Se vuelve a
-// desbloquear cuando a Agosto-Diciembre le queda 1 día o menos, para poder preparar
-// ya el siguiente Enero-Julio (mismo criterio que usa el bloqueo inverso).
-function actualizarBloqueoActivo(proximoActivado, diasRestantesProximo) {
-    var yaSeActivo = proximoActivado === 't' || proximoActivado === true;
-    var yaCasiAcaba = diasRestantesProximo !== null && diasRestantesProximo !== undefined && parseInt(diasRestantesProximo) <= 1;
-    var bloqueado = yaSeActivo && !yaCasiAcaba;
-    var $btn   = $('.btn-activar-periodo[data-slot="activo"]');
-    var $input = $('.periodo-slot-anio[data-slot="activo"]');
-    if (bloqueado) {
-        $btn.prop('disabled', true).attr('title', 'Ya se activó Agosto-Diciembre, este periodo quedó cerrado.').css({ opacity: '.4', cursor: 'not-allowed' });
-        $input.prop('disabled', true).attr('title', 'Este periodo ya se cerró.');
-    } else {
-        $btn.prop('disabled', false).attr('title', 'Marca Sí a los alumnos que tienen un espacio aprobado y vigente').css({ opacity: '1', cursor: 'pointer' });
-        $input.prop('disabled', false).attr('title', 'Año');
-    }
+// Refleja en el botón si el periodo de esa columna está habilitado para registro/renovación.
+function pintarBotonHabilitado(slot, habilitado) {
+    var $btn = $('.btn-periodo-toggle[data-slot="' + slot + '"]');
+    $btn.data('habilitado', habilitado ? '1' : '0');
+    $btn.toggleClass('is-on', !!habilitado).toggleClass('is-off', !habilitado);
+    $btn.text(habilitado ? 'Desactivar periodo' : 'Activar periodo');
 }
 
-function activarPeriodoMasivo(slot) {
-    if ($('.btn-activar-periodo[data-slot="' + slot + '"]').is(':disabled')) {
-        toastr.warning($('.btn-activar-periodo[data-slot="' + slot + '"]').attr('title'));
-        return;
-    }
-    var nombre = slot === 'proximo' ? 'Agosto-Diciembre' : 'Enero-Julio';
-    var mensaje = '¿Marcar "Sí" en <b>' + nombre + '</b> para todos los alumnos que tengan un espacio aprobado y vigente?';
-    bootbox.confirm({
-        title: 'Activar periodo',
-        message: mensaje,
-        buttons: {
-            cancel:  { label: 'Cancelar', className: 'btnCancel' },
-            confirm: { label: 'Activar', className: 'btn btn-dark' }
+// Único interruptor que decide si el periodo de esa columna aparece como opción al
+// solicitar/renovar espacio — ya no depende de fechas, solo de esta acción del admin.
+// Solo un periodo puede estar activo a la vez: al activar uno, el otro se desactiva solo
+// (por eso siempre se recarga el reporte para reflejar el estado real de ambas columnas).
+function togglePeriodoHabilitado(slot) {
+    var $btn = $('.btn-periodo-toggle[data-slot="' + slot + '"]');
+    var habilitadoActual = $btn.data('habilitado') === '1';
+    var nuevoValor = habilitadoActual ? 0 : 1;
+
+    $.ajax({
+        url: _CTRL_REP_ALU, type: 'POST', dataType: 'JSON',
+        data: { action: 22, slot: slot, habilitado: nuevoValor },
+        success: function (r) {
+            if (r && r.success) {
+                toastr.success(nuevoValor === 1 ? 'Periodo activado para registro/renovación.' : 'Periodo desactivado.');
+                cargarReporteAlumnos(false);
+            } else {
+                toastr.error(r && r.error ? r.error : 'No se pudo cambiar el estado del periodo.');
+            }
         },
-        callback: function (ok) {
-            if (!ok) return;
+        error: function () { toastr.error('Error de conexión al cambiar el estado del periodo.'); }
+    });
+}
+
+// Borra el periodo de esa columna por si se metió un año equivocado. También borra
+// la asistencia ya registrada de los alumnos en ese periodo (alumno_periodos).
+function eliminarPeriodoSlot(slot) {
+    var label = slot === 'proximo' ? 'Agosto-Diciembre' : 'Enero-Julio';
+    bootbox.confirm({
+        title: '<h5>Eliminar periodo</h5>',
+        message: '¿Eliminar el periodo <strong>' + label + '</strong>? También se borrará la asistencia ya registrada de los alumnos en ese periodo. Esta acción no se puede deshacer.',
+        buttons: {
+            cancel:  { label: 'No', className: 'btnCancel' },
+            confirm: { label: 'Sí, eliminar', className: 'btn btn-danger' }
+        },
+        closeButton: false,
+        callback: function (result) {
+            if (!result) return;
             $.ajax({
                 url: _CTRL_REP_ALU, type: 'POST', dataType: 'JSON',
-                data: { action: 22, slot: slot },
+                data: { action: 18, slot: slot },
                 success: function (r) {
                     if (r && r.success) {
-                        toastr.success('Se marcaron ' + r.total + ' alumnos en Sí para ' + r.periodo + '.');
+                        toastr.success('Periodo eliminado.');
+                        $('.periodo-slot-anio[data-slot="' + slot + '"]').val('');
                         cargarReporteAlumnos(false);
                     } else {
-                        toastr.error(r && r.error ? r.error : 'No se pudo activar el periodo.');
+                        toastr.error(r && r.error ? r.error : 'No se pudo eliminar el periodo.');
                     }
                 },
-                error: function () { toastr.error('Error al activar el periodo.'); }
+                error: function () { toastr.error('Error de conexión al eliminar el periodo.'); }
             });
         }
     });
@@ -136,7 +124,7 @@ function activarPeriodoMasivo(slot) {
 function cargarReporteAlumnos(mostrarSpinner) {
     if (mostrarSpinner !== false) {
         $('#tbody-reporte-alumnos').html(
-            '<tr><td colspan="14" class="text-center py-3"><i class="fas fa-spinner fa-spin mr-2"></i>Cargando...</td></tr>'
+            '<tr><td colspan="15" class="text-center py-3"><i class="fas fa-spinner fa-spin mr-2"></i>Cargando...</td></tr>'
         );
     }
     $.ajax({
@@ -148,12 +136,15 @@ function cargarReporteAlumnos(mostrarSpinner) {
                 var r0 = _datosReporte[0];
                 llenarAnioSiNoTieneFoco('activo',  r0.periodo_activo_anio);
                 llenarAnioSiNoTieneFoco('proximo', r0.periodo_proximo_anio);
+                pintarBotonHabilitado('activo',  r0.periodo_activo_habilitado  === true || r0.periodo_activo_habilitado  === '1' || r0.periodo_activo_habilitado  === 't');
+                pintarBotonHabilitado('proximo', r0.periodo_proximo_habilitado === true || r0.periodo_proximo_habilitado === '1' || r0.periodo_proximo_habilitado === 't');
                 if (r0.periodo_activo_nombre) {
                     $('#periodo-nombre-label').text(r0.periodo_activo_nombre + ' ' + r0.periodo_activo_anio);
                     $('#periodo-info-bar').show();
                 }
-                actualizarBotonActivarProximo(r0.periodo_activo_dias_restantes, r0.periodo_activo_activado);
-                actualizarBloqueoActivo(r0.periodo_proximo_activado, r0.periodo_proximo_dias_restantes);
+            } else {
+                pintarBotonHabilitado('activo', false);
+                pintarBotonHabilitado('proximo', false);
             }
             renderReporteAlumnos(_datosReporte);
         },
@@ -186,7 +177,7 @@ function renderReporteAlumnos(data) {
 
     if (!filtrados.length) {
         $('#tbody-reporte-alumnos').html(
-            '<tr><td colspan="14" class="text-center text-muted py-4">Sin registros</td></tr>'
+            '<tr><td colspan="15" class="text-center text-muted py-4">Sin registros</td></tr>'
         );
         return;
     }
@@ -238,10 +229,21 @@ function renderReporteAlumnos(data) {
                 ? '<span class="editable-cell" title="Clic para editar" onclick="abrirEditAlumnoRep('
                     + r.id_usuario + ',\'' + escJs(r.nombre_completo) + '\',\''
                     + escJs(r.estatus_estudiante || 'Activo') + '\','
-                    + r.id_asignacion + ',\'' + escJs(r.fecha_asignacion_espacio || '') + '\''
+                    + r.id_asignacion + ',\'' + escJs(r.fecha_asignacion_espacio || '') + '\',\''
+                    + escJs(r.fecha_entrega_llave || '') + '\',\'fecha_asignacion\''
                     + ')">' + (r.fecha_asignacion_espacio ? escHtml(formatFechaMX(r.fecha_asignacion_espacio)) : '—')
                     + ' <i class="fas fa-pencil-alt" style="font-size:10px;color:#aaa;"></i></span>'
                 : (r.fecha_asignacion_espacio ? formatFechaMX(r.fecha_asignacion_espacio) : '—')
+              )
+            + rTd(r.id_asignacion
+                ? '<span class="editable-cell" title="Clic para editar" onclick="abrirEditAlumnoRep('
+                    + r.id_usuario + ',\'' + escJs(r.nombre_completo) + '\',\''
+                    + escJs(r.estatus_estudiante || 'Activo') + '\','
+                    + r.id_asignacion + ',\'' + escJs(r.fecha_asignacion_espacio || '') + '\',\''
+                    + escJs(r.fecha_entrega_llave || '') + '\',\'fecha_llave\''
+                    + ')">' + (r.fecha_entrega_llave ? escHtml(formatFechaMX(r.fecha_entrega_llave)) : '—')
+                    + ' <i class="fas fa-pencil-alt" style="font-size:10px;color:#aaa;"></i></span>'
+                : (r.fecha_entrega_llave ? formatFechaMX(r.fecha_entrega_llave) : '—')
               )
             + rTd(diasHtml)
             + rTd(periodoActivoHtml)
@@ -249,7 +251,8 @@ function renderReporteAlumnos(data) {
             + rTd('<span class="editable-cell" title="Clic para editar" onclick="abrirEditAlumnoRep('
                 + r.id_usuario + ',\''
                 + escJs(r.nombre_completo) + '\',\'' + escJs(r.estatus_estudiante || 'Activo') + '\','
-                + (r.id_asignacion || 0) + ',\'' + escJs(r.fecha_asignacion_espacio || '') + '\''
+                + (r.id_asignacion || 0) + ',\'' + escJs(r.fecha_asignacion_espacio || '') + '\',\''
+                + escJs(r.fecha_entrega_llave || '') + '\',\'estatus\''
                 + ')"><span class="estatus-badge ' + estatusBadgeClass(r.estatus_estudiante) + '">'
                 + escHtml(r.estatus_estudiante || 'Activo') + '</span> <i class="fas fa-pencil-alt" style="font-size:10px;color:#aaa;"></i></span>')
             + rTd(btnHistorial)
@@ -267,9 +270,12 @@ function escHtml(s) {
     return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
 
-// Activo=verde, Semipresencial=verde oscuro, Permiso=rojo, Estancia=azul, Trabaja modalidad remota=amarillo claro.
+// Activo=verde, Semipresencial=verde oscuro, Permiso=rojo, Estancia=azul, Trabaja modalidad remota=amarillo claro,
+// Baja=rojo, Graduado=verde.
 function estatusBadgeClass(estatus) {
     var e = (estatus || '').toLowerCase();
+    if (e.indexOf('baja') !== -1)                                       return 'estatus-baja';
+    if (e.indexOf('graduado') !== -1)                                   return 'estatus-graduado';
     if (e.indexOf('permiso') !== -1)                                    return 'estatus-permiso';
     if (e.indexOf('semipresencial') !== -1)                             return 'estatus-semipresencial';
     if (e.indexOf('estancia') !== -1)                                   return 'estatus-estancia';
@@ -303,17 +309,27 @@ function toggleAsistioPeriodo(idUsuario, idPeriodo, nuevoValor) {
     });
 }
 
-function abrirEditAlumnoRep(idUsuario, nombre, estatusActual, idAsig, fechaAsignacion) {
+function abrirEditAlumnoRep(idUsuario, nombre, estatusActual, idAsig, fechaAsignacion, fechaLlave, modo) {
+    modo = modo || 'estatus';
     $('#rep-edit-id-usuario').val(idUsuario);
     $('#rep-edit-id-asignacion').val(idAsig || 0);
+    $('#rep-edit-modo').val(modo);
     $('#rep-edit-nombre-label').text(nombre);
     $('#rep-edit-estatus').val(estatusActual || 'Activo');
-    if (idAsig) {
-        $('#rep-edit-fecha-asignacion').val(fechaAsignacion || '');
-        $('#rep-edit-fecha-asignacion-wrap').show();
-    } else {
-        $('#rep-edit-fecha-asignacion-wrap').hide();
-    }
+    $('#rep-edit-fecha-asignacion').val(fechaAsignacion || '');
+    $('#rep-edit-fecha-llave').val(fechaLlave || '');
+
+    // Cada columna solo edita su propio dato: se muestra únicamente el campo que corresponde al modo.
+    var titulos = {
+        estatus:           'Editar estatus del estudiante',
+        fecha_asignacion:  'Editar fecha de asignación de espacio',
+        fecha_llave:       'Editar fecha de entrega de llave'
+    };
+    $('#rep-edit-modal-title').text(titulos[modo] || 'Editar datos del alumno');
+    $('#rep-edit-estatus-wrap').toggle(modo === 'estatus');
+    $('#rep-edit-fecha-asignacion-wrap').toggle(modo === 'fecha_asignacion' && !!idAsig);
+    $('#rep-edit-fecha-llave-wrap').toggle(modo === 'fecha_llave' && !!idAsig);
+
     $('#modalEditAlumnoRep').modal('show');
 }
 
@@ -321,6 +337,7 @@ function submitEditAlumnoRep(e) {
     e.preventDefault();
     var idUsuario = parseInt($('#rep-edit-id-usuario').val()) || 0;
     var idAsig     = parseInt($('#rep-edit-id-asignacion').val()) || 0;
+    var modo       = $('#rep-edit-modo').val() || 'estatus';
     var $btn       = $('#form-edit-alumno-rep').find('button[type=submit]').prop('disabled', true);
 
     function terminar() {
@@ -328,44 +345,57 @@ function submitEditAlumnoRep(e) {
         cargarReporteAlumnos(false);
     }
 
+    // Cada modo guarda únicamente el dato de su propia columna, sin tocar los otros dos.
+    if (modo === 'fecha_asignacion') {
+        $.ajax({
+            url: _CTRL_REP_ALU, type: 'POST', dataType: 'json',
+            data: { action: 21, id_asignacion: idAsig, fecha_inicio: $('#rep-edit-fecha-asignacion').val() },
+            success: function (r) {
+                if (r && r.success === false) {
+                    toastr.error(r.error || 'No se pudo guardar la fecha de asignación.');
+                } else {
+                    toastr.success('Fecha de asignación actualizada.');
+                    $('#modalEditAlumnoRep').modal('hide');
+                }
+            },
+            error: function () { toastr.error('Error de conexión al guardar la fecha de asignación.'); },
+            complete: terminar
+        });
+        return;
+    }
+
+    if (modo === 'fecha_llave') {
+        $.ajax({
+            url: _CTRL_REP_ALU, type: 'POST', dataType: 'json',
+            data: { action: 15, id_asignacion: idAsig, fecha_entrega_llave: $('#rep-edit-fecha-llave').val() },
+            success: function (r) {
+                if (r && r.success === false) {
+                    toastr.error(r.error || 'No se pudo guardar la fecha de entrega de llave.');
+                } else {
+                    toastr.success('Fecha de entrega de llave actualizada.');
+                    $('#modalEditAlumnoRep').modal('hide');
+                }
+            },
+            error: function () { toastr.error('Error de conexión al guardar la fecha de entrega de llave.'); },
+            complete: terminar
+        });
+        return;
+    }
+
+    // modo === 'estatus'
     $.ajax({
-        url:      _CTRL_REP_ALU,
-        type:     'POST',
-        dataType: 'json',
+        url: _CTRL_REP_ALU, type: 'POST', dataType: 'json',
         data: { action: 14, id_usuario: idUsuario, estatus_estudiante: $('#rep-edit-estatus').val() },
         success: function (r) {
             if (r && r.success === false) {
                 toastr.error(r.error || 'No se pudo guardar el estatus.');
-                terminar();
-                return;
-            }
-            if (idAsig <= 0) {
+            } else {
                 toastr.success('Estatus del alumno actualizado.');
                 $('#modalEditAlumnoRep').modal('hide');
-                terminar();
-                return;
             }
-            $.ajax({
-                url:      _CTRL_REP_ALU,
-                type:     'POST',
-                dataType: 'json',
-                data: { action: 21, id_asignacion: idAsig, fecha_inicio: $('#rep-edit-fecha-asignacion').val() },
-                success: function (r2) {
-                    if (r2 && r2.success === false) {
-                        toastr.error(r2.error || 'No se pudo guardar la fecha de asignación.');
-                    } else {
-                        toastr.success('Datos del alumno actualizados.');
-                        $('#modalEditAlumnoRep').modal('hide');
-                    }
-                },
-                error: function () { toastr.error('Error de conexión al guardar la fecha de asignación.'); },
-                complete: terminar
-            });
         },
-        error: function () {
-            toastr.error('Error de conexión al guardar.');
-            terminar();
-        }
+        error: function () { toastr.error('Error de conexión al guardar.'); },
+        complete: terminar
     });
 }
 
@@ -378,7 +408,7 @@ function exportarReporteCSV() {
         if (r0.periodo_proximo_nombre) labelProximo = 'Periodo ' + r0.periodo_proximo_nombre + ' ' + r0.periodo_proximo_anio;
     }
     var headers = ['Nombre','Estatus asignación','Espacio','Matrícula','Programa','Grado',
-        'Ingreso','Fecha Límite del prestamo de oficina','F. Asignación',
+        'Ingreso','Fecha Límite del prestamo de oficina','F. Asignación','Fecha entrega de llave',
         'Días restantes', labelActivo, labelProximo, 'Estatus estudiante'];
     var rows = [headers.join(',')];
     $.each(_datosReporte, function (_, r) {
@@ -386,6 +416,7 @@ function exportarReporteCSV() {
             repCsv(r.nombre_completo), repCsv(r.estatus_asignacion), repCsv(r.espacio_codigo),
             repCsv(r.matricula), repCsv(r.programa), repCsv(r.grado), repCsv(formatFechaMX(r.fecha_ingreso)),
             repCsv(formatFechaMX(r.fecha_limite_academico)), repCsv(formatFechaMX(r.fecha_asignacion_espacio)),
+            repCsv(formatFechaMX(r.fecha_entrega_llave)),
             repCsv(r.dias_restantes_limite),
             repCsv(r.periodo_activo_id  ? (r.periodo_activo_asistio  === '1' ? 'Sí' : 'No') : '—'),
             repCsv(r.periodo_proximo_id ? (r.periodo_proximo_asistio === '1' ? 'Sí' : 'No') : '—'),

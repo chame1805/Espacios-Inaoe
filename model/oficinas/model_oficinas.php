@@ -1,13 +1,10 @@
 <?php
 date_default_timezone_set("America/Mexico_City");
-require_once '../../model/db_connection.php';
 
-class oficinas {
+class oficinas extends \Model {
 
     public function listOficinas() {
-        $con = new DBconnection();
-        $con->openDB();
-        $res = $con->query(
+        $res = $this->query(
             "SELECT o.id_oficina, o.id_edificio, o.codigo_oficina, o.nombre_oficina, o.piso,
                 o.capacidad, o.descripcion, o.responsable, o.telefono_oficina, o.activo,
                 o.tiene_proyector, o.tiene_internet, o.tiene_ac, o.equipamiento_otro,
@@ -24,14 +21,11 @@ class oficinas {
         while ($row = pg_fetch_assoc($res)) {
             $data[] = $row;
         }
-        $con->closeDB();
         return $data;
     }
 
     public function getOficina($id) {
-        $con = new DBconnection();
-        $con->openDB();
-        $res = $con->queryParams(
+        $res = $this->queryParams(
             "SELECT o.*, ed.nombre_edificio, ed.clave_edificio
              FROM   oficinas o
              LEFT JOIN edificios ed ON o.id_edificio = ed.id_edificio
@@ -39,15 +33,12 @@ class oficinas {
             [intval($id)]
         );
         $row = pg_fetch_assoc($res);
-        $con->closeDB();
         return $row ?: [];
     }
 
     // FIX: recibe equipamiento como parámetros, ya no lee $_POST desde el modelo
     public function saveOficina($id_edificio, $codigo, $nombre, $piso, $capacidad, $descripcion, $responsable, $telefono, $proyector = false, $internet = false, $ac = false, $otros = null) {
-        $con = new DBconnection();
-        $con->openDB();
-        $res = $con->queryParams(
+        $res = $this->queryParams(
             "INSERT INTO oficinas (id_edificio, codigo_oficina, nombre_oficina, piso, capacidad, descripcion, responsable, telefono_oficina, tiene_proyector, tiene_internet, tiene_ac, equipamiento_otro)
              VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
              ON CONFLICT (codigo_oficina) DO UPDATE SET
@@ -81,20 +72,16 @@ class oficinas {
             ]
         );
         if (!$res) {
-            $err = $con->lastError();
-            $con->closeDB();
+            $err = $this->lastError();
             return ['success' => false, 'message' => $err ?: 'No se pudo crear la oficina.'];
         }
         $row = pg_fetch_assoc($res);
-        $con->closeDB();
         return $row ? ['success' => true, 'id' => $row['id_oficina']] : ['success' => false, 'message' => 'No se pudo crear la oficina.'];
     }
 
     // FIX: igual que saveOficina, recibe equipamiento como parámetros
     public function updateOficina($id, $id_edificio, $codigo, $nombre, $piso, $capacidad, $descripcion, $responsable, $telefono, $proyector = false, $internet = false, $ac = false, $otros = null) {
-        $con = new DBconnection();
-        $con->openDB();
-        $res = $con->queryParams(
+        $res = $this->queryParams(
             "UPDATE oficinas SET
                 id_edificio       = $2,
                 codigo_oficina    = $3,
@@ -127,31 +114,25 @@ class oficinas {
             ]
         );
         $ok = (pg_affected_rows($res) > 0);
-        $con->closeDB();
         return ['success' => $ok];
     }
 
     public function deleteOficina($id) {
-        $con = new DBconnection();
-        $con->openDB();
         // Desactivar todos los espacios de la oficina en cascada
-        $con->queryParams(
+        $this->queryParams(
             "UPDATE espacios SET activo = false WHERE id_oficina = $1",
             [intval($id)]
         );
-        $res = $con->queryParams(
+        $res = $this->queryParams(
             "UPDATE oficinas SET activo = false WHERE id_oficina = $1",
             [intval($id)]
         );
         $ok = (pg_affected_rows($res) > 0);
-        $con->closeDB();
         return ['success' => $ok];
     }
 
     public function listOficinasPorEdificio($id_edificio) {
-        $con = new DBconnection();
-        $con->openDB();
-        $res = $con->queryParams(
+        $res = $this->queryParams(
             "SELECT id_oficina, codigo_oficina, nombre_oficina, piso
              FROM   oficinas
              WHERE  id_edificio = $1 AND activo = true
@@ -162,14 +143,11 @@ class oficinas {
         while ($row = pg_fetch_assoc($res)) {
             $data[] = $row;
         }
-        $con->closeDB();
         return $data;
     }
 
     public function listOficinasConEspacios() {
-        $con = new DBconnection();
-        $con->openDB();
-        $res = $con->query(
+        $res = $this->query(
             "SELECT
                 o.id_oficina,
                 o.id_edificio,
@@ -217,14 +195,11 @@ class oficinas {
         while ($row = pg_fetch_assoc($res)) {
             $data[] = $row;
         }
-        $con->closeDB();
         return $data;
     }
 
     public function getEspaciosDeOficina($id_oficina) {
-        $con = new DBconnection();
-        $con->openDB();
-        $res = $con->queryParams(
+        $res = $this->queryParams(
             "SELECT e.id_espacio, e.codigo_espacio, e.nombre_espacio,
                     e.tipo_espacio, e.capacidad, e.estado_actual
              FROM   espacios e
@@ -236,7 +211,6 @@ class oficinas {
         while ($row = pg_fetch_assoc($res)) {
             $data[] = $row;
         }
-        $con->closeDB();
         return $data;
     }
 }

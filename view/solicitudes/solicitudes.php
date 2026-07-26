@@ -1,13 +1,11 @@
 <?php
 date_default_timezone_set("America/Mexico_City");
-session_start();
+require_once __DIR__ . '/../../vendor/autoload.php';
+\Auth::bootstrap();
 header("Cache-Control: no-cache, must-revalidate");
 header("Expires: Sat, 26 Jul 1997 05:00:00 GMT");
 
-if (!isset($_SESSION['username'])) {
-    header("Location: ../../index.php");
-    exit();
-}
+\Auth::requireLogin('../../index.php');
 
 $nombre = $_SESSION['name']  ?? 'Usuario';
 $rol    = $_SESSION['rol']   ?? '';
@@ -19,12 +17,12 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Solicitudes - INAOE</title>
-    <link rel="stylesheet" href="../../assets/css/bootstrap.min.css">
-    <link rel="stylesheet" href="../../assets/css/fontawesome.all.min.css">
+    <link rel="stylesheet" href="../../vendor/css/bootstrap.min.css">
+    <link rel="stylesheet" href="../../vendor/css/fontawesome.all.min.css">
     <link rel="stylesheet" href="../../assets/css/estilos.css">
     <link rel="stylesheet" href="../../assets/css/sidebar.css">
     <link rel="stylesheet" href="../../assets/css/navInaoe.css">
-    <link rel="stylesheet" href="../../assets/css/toastr.min.css">
+    <link rel="stylesheet" href="../../vendor/css/toastr.min.css">
     <style>
         .form-label-gov { font-size: 12px; font-weight: 600; color: #444; margin-bottom: 4px; display:block; }
         .btnCancel { background:#6d6e71; color:#fff; }
@@ -182,6 +180,15 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
                                 <option value="">— Seleccionar —</option>
                             </select>
                         </div>
+                        <div class="col-md-6 form-group">
+                            <label class="form-label-gov">Periodo <span class="text-danger">*</span></label>
+                            <select class="form-control form-control-sm sel-periodo" id="renov-id-periodo" required>
+                                <option value="">— Seleccionar —</option>
+                            </select>
+                            <small id="renov-periodo-vacio" class="text-danger d-none" style="font-size:11px;">
+                                El administrador aún no configuró un periodo disponible.
+                            </small>
+                        </div>
                         <div class="col-md-12 form-group">
                             <label class="form-label-gov">Motivo</label>
                             <textarea class="form-control form-control-sm" id="renov-motivo" rows="3"
@@ -240,6 +247,15 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
                             <select class="form-control form-control-sm sel-espacio-nuevo" id="nuevo-id-espacio" required>
                                 <option value="">— Seleccionar —</option>
                             </select>
+                        </div>
+                        <div class="col-md-6 form-group">
+                            <label class="form-label-gov">Periodo <span class="text-danger">*</span></label>
+                            <select class="form-control form-control-sm sel-periodo" id="nuevo-id-periodo" required>
+                                <option value="">— Seleccionar —</option>
+                            </select>
+                            <small id="nuevo-periodo-vacio" class="text-danger d-none" style="font-size:11px;">
+                                El administrador aún no configuró un periodo disponible.
+                            </small>
                         </div>
                     </div>
                     <?php include 'terminos.php'; ?>
@@ -355,13 +371,13 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
     </div>
 </div>
 
-<script src="../../assets/js/jquery-3.6.0.min.js"></script>
-<script src="../../assets/js/popper.min.js"></script>
-<script src="../../assets/js/bootstrap.min.js"></script>
-<script src="../../assets/js/bootbox.min.js"></script>
+<script src="../../vendor/js/jquery-3.6.0.min.js"></script>
+<script src="../../vendor/js/popper.min.js"></script>
+<script src="../../vendor/js/bootstrap.min.js"></script>
+<script src="../../vendor/js/bootbox.min.js"></script>
 <script src="../../assets/js/sidebar.js"></script>
 <script src="../../controller/signin/script_login.js"></script>
-<script src="../../assets/js/toastr.min.js"></script>
+<script src="../../vendor/js/toastr.min.js"></script>
 <script>
     window.ROL_ACTUAL = '<?= htmlspecialchars($rol, ENT_QUOTES, 'UTF-8') ?>';
 </script>

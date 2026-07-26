@@ -27,10 +27,8 @@ if (file_exists($envFile)) {
 
 require_once $root . '/model/db_connection.php';
 
-// PHPMailer
-require_once $root . '/services/PHPMailer/src/Exception.php';
-require_once $root . '/services/PHPMailer/src/PHPMailer.php';
-require_once $root . '/services/PHPMailer/src/SMTP.php';
+// PHPMailer (vía Composer)
+require_once $root . '/vendor/autoload.php';
 
 use PHPMailer\PHPMailer\PHPMailer;
 use PHPMailer\PHPMailer\Exception;
@@ -284,10 +282,13 @@ while ($row = pg_fetch_assoc($resVencidas)) {
 
 log_msg("--- PASO 3: Aviso de renovación de periodo ---");
 
+// Vigente = el que esté por terminar primero entre activo (Enero-Julio) y próximo
+// (Agosto-Diciembre), para que el aviso salga igual sin importar cuál de los dos es.
 $resPeriodo = $con->query(
     "SELECT id, nombre_periodo, anio, fecha_fin AS fecha_fin_periodo
      FROM   periodos
-     WHERE  activo = true
+     WHERE  (activo = true OR proximo = true)
+     ORDER BY fecha_fin ASC
      LIMIT  1"
 );
 
@@ -358,21 +359,8 @@ if ($periodo && $periodo['fecha_fin_periodo']) {
     log_msg("No hay periodo activo. Sin avisos de renovación.");
 }
 
-// ─────────────────────────────────────────────────────────────
-// PASO 4 — Desactivar periodos vencidos
-// ─────────────────────────────────────────────────────────────
-
-log_msg("--- PASO 4: Desactivar periodos vencidos ---");
-
-$resPerVencidos = $con->query(
-    "UPDATE periodos SET activo = false, proximo = false, updated_at = NOW()
-     WHERE activo = true AND fecha_fin < CURRENT_DATE
-     RETURNING id, nombre_periodo, anio"
-);
-
-while ($per = pg_fetch_assoc($resPerVencidos)) {
-    log_msg("Periodo desactivado: {$per['nombre_periodo']} {$per['anio']} (id #{$per['id']})");
-}
+// Los periodos ya NO se desactivan solos por fecha — ahora solo el admin los activa o
+// desactiva a mano desde el reporte de alumnos (botón Activar periodo).
 
 $con->closeDB();
 

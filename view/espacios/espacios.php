@@ -1,13 +1,11 @@
 <?php
 date_default_timezone_set("America/Mexico_City");
-session_start();
+require_once __DIR__ . '/../../vendor/autoload.php';
+\Auth::bootstrap();
 header("Cache-Control: no-cache, must-revalidate");
 header("Expires: Sat, 26 Jul 1997 05:00:00 GMT");
 
-if (!isset($_SESSION['username'])) {
-    header("Location: ../../index.php");
-    exit();
-}
+\Auth::requireLogin('../../index.php');
 
 $nombre = $_SESSION['name'] ?? 'Usuario';
 $rol    = $_SESSION['rol']  ?? '';
@@ -18,9 +16,9 @@ $rol    = $_SESSION['rol']  ?? '';
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Espacios - INAOE</title>
-    <link rel="stylesheet" href="../../assets/css/bootstrap.min.css">
-    <link rel="stylesheet" href="../../assets/css/fontawesome.all.min.css">
-    <link rel="stylesheet" href="../../assets/css/toastr.min.css">
+    <link rel="stylesheet" href="../../vendor/css/bootstrap.min.css">
+    <link rel="stylesheet" href="../../vendor/css/fontawesome.all.min.css">
+    <link rel="stylesheet" href="../../vendor/css/toastr.min.css">
     <link rel="stylesheet" href="../../assets/css/estilos.css">
     <link rel="stylesheet" href="../../assets/css/sidebar.css">
     <link rel="stylesheet" href="../../assets/css/navInaoe.css">
@@ -220,6 +218,15 @@ window.ID_ADMIN         = "<?= isset($_SESSION['id_usuario']) ? intval($_SESSION
                         <small id="asig-alumno-seleccionado" class="text-success font-weight-bold" style="display:none;"></small>
                     </div>
                     <div id="asig-info-formula" class="alert alert-info py-2 px-3 mb-3" style="font-size:13px;display:none;"></div>
+                    <div class="form-group">
+                        <label>Periodo <span class="text-danger">*</span></label>
+                        <select class="form-control" id="asig-id-periodo" required>
+                            <option value="">— Seleccionar —</option>
+                        </select>
+                        <small id="asig-periodo-vacio" class="text-danger d-none" style="font-size:12px;">
+                            El administrador aún no configuró un periodo disponible.
+                        </small>
+                    </div>
                     <div class="row">
                         <div class="col-md-6 form-group">
                             <label>Fecha de ingreso</label>
@@ -244,11 +251,11 @@ window.ID_ADMIN         = "<?= isset($_SESSION['id_usuario']) ? intval($_SESSION
     </div>
 </div>
 
-<script src="../../assets/js/jquery-3.6.0.min.js"></script>
-<script src="../../assets/js/popper.min.js"></script>
-<script src="../../assets/js/bootstrap.min.js"></script>
-<script src="../../assets/js/bootbox.min.js"></script>
-<script src="../../assets/js/toastr.min.js"></script>
+<script src="../../vendor/js/jquery-3.6.0.min.js"></script>
+<script src="../../vendor/js/popper.min.js"></script>
+<script src="../../vendor/js/bootstrap.min.js"></script>
+<script src="../../vendor/js/bootbox.min.js"></script>
+<script src="../../vendor/js/toastr.min.js"></script>
 <script src="../../assets/js/sidebar.js"></script>
 <script src="../../controller/espacios/script_espacios.js?v=<?= time() ?>"></script>
 </body>

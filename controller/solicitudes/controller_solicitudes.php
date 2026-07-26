@@ -1,6 +1,9 @@
 <?php
-session_start();
-require_once '../../model/solicitudes/model_solicitudes.php';
+require_once __DIR__ . '/../../vendor/autoload.php';
+require_once __DIR__ . '/../../model/solicitudes/model_solicitudes.php';
+
+\Auth::bootstrap();
+\Auth::requireLoginJson();
 
 class solicitudesController {
     private $model;
@@ -29,7 +32,8 @@ class solicitudesController {
             $_POST['hora_inicio']           ?? null,
             $_POST['hora_fin']              ?? null,
             $_POST['motivo']                ?? '',
-            $_POST['notas_adicionales']     ?? ''
+            $_POST['notas_adicionales']     ?? '',
+            $_POST['id_periodo']            ?? null
         );
 
         $emailData = $result['email_data'] ?? [];
@@ -122,6 +126,10 @@ class solicitudesController {
         echo json_encode($this->model->listEspaciosDisponibles());
     }
 
+    public function listPeriodosDisponibles() {
+        echo json_encode($this->model->listPeriodosDisponibles());
+    }
+
     public function listAsignacionesActivas() {
         $id_usuario = $_SESSION['id_usuario'] ?? 0;
         echo json_encode($this->model->listAsignacionesActivas($id_usuario));
@@ -193,17 +201,20 @@ class solicitudesController {
             }
         }
     }
+
 }
 
 $obj = new solicitudesController();
+
 if (isset($_POST['action'])) {
     switch (intval($_POST['action'])) {
-        case 1: $obj->saveSolicitud();          break;
-        case 2: $obj->listSolicitudes();        break;
-        case 3: $obj->updateEstado();           break;
-        case 4: $obj->listEspaciosDisponibles();break;
-        case 5: $obj->listAsignacionesActivas();break;
-        case 6: $obj->getNivelAcademico();      break;
+        case 1: $obj->saveSolicitud();            break;
+        case 2: $obj->listSolicitudes();           break;
+        case 3: $obj->updateEstado();              break;
+        case 4: $obj->listEspaciosDisponibles();   break;
+        case 5: $obj->listAsignacionesActivas();   break;
+        case 6: $obj->getNivelAcademico();         break;
+        case 7: $obj->listPeriodosDisponibles();   break;
     }
 }
 ?>

@@ -1,11 +1,12 @@
 <?php
 date_default_timezone_set("America/Mexico_City");
-session_start();
+require_once __DIR__ . '/../../vendor/autoload.php';
+\Auth::bootstrap();
 header("Cache-Control: no-cache, must-revalidate");
 header("Expires: Sat, 26 Jul 1997 05:00:00 GMT");
 
-if (!isset($_SESSION['username'])) { header("Location: ../../index.php"); exit(); }
-if ($_SESSION['rol'] !== 'admin')  { header("Location: ../home/home.php"); exit(); }
+\Auth::requireLogin('../../index.php');
+\Auth::requireRole('admin', '../home/home.php');
 
 $nombre = $_SESSION['name'] ?? 'Usuario';
 $rol    = $_SESSION['rol']  ?? '';
@@ -17,9 +18,9 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Edificios y Espacios - INAOE</title>
-    <link rel="stylesheet" href="../../assets/css/bootstrap.min.css">
-    <link rel="stylesheet" href="../../assets/css/fontawesome.all.min.css">
-    <link rel="stylesheet" href="../../assets/css/toastr.min.css">
+    <link rel="stylesheet" href="../../vendor/css/bootstrap.min.css">
+    <link rel="stylesheet" href="../../vendor/css/fontawesome.all.min.css">
+    <link rel="stylesheet" href="../../vendor/css/toastr.min.css">
     <link rel="stylesheet" href="../../assets/css/estilos.css">
     <link rel="stylesheet" href="../../assets/css/sidebar.css">
     <link rel="stylesheet" href="../../assets/css/navInaoe.css">
@@ -174,11 +175,11 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
     </div>
 </div>
 
-<script src="../../assets/js/jquery-3.6.0.min.js"></script>
-<script src="../../assets/js/popper.min.js"></script>
-<script src="../../assets/js/bootstrap.min.js"></script>
-<script src="../../assets/js/bootbox.min.js"></script>
-<script src="../../assets/js/toastr.min.js"></script>
+<script src="../../vendor/js/jquery-3.6.0.min.js"></script>
+<script src="../../vendor/js/popper.min.js"></script>
+<script src="../../vendor/js/bootstrap.min.js"></script>
+<script src="../../vendor/js/bootbox.min.js"></script>
+<script src="../../vendor/js/toastr.min.js"></script>
 <script src="../../assets/js/sidebar.js"></script>
 <script src="../../controller/edificios/script_edificios.js?v=<?= time() ?>"></script>
 </body>

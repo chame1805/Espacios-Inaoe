@@ -1,25 +1,26 @@
 <?php
 date_default_timezone_set("America/Mexico_City");
-require_once '../../model/db_connection.php';
 
-class asignaciones {
+class asignaciones extends \Model {
 
-    private function calcularFechaFinPorNivel($con, $id_usuario) {
-        $res = $con->queryParams(
+    private function calcularFechaFinPorNivel($id_usuario) {
+        $res = $this->queryParams(
             "SELECT nivel_academico::text AS nivel, fecha_ingreso FROM usuarios WHERE id_usuario = $1 LIMIT 1",
             [intval($id_usuario)]
         );
         $row = $res ? pg_fetch_assoc($res) : null;
         if (!$row || !$row['fecha_ingreso']) return null;
         $nivel = strtolower(trim($row['nivel'] ?? ''));
-        $years = ($nivel === 'maestria' || $nivel === 'maestría') ? 3 : 5;
+        if ($nivel === 'especialidad') {
+            $years = 1;
+        } else {
+            $years = ($nivel === 'maestria' || $nivel === 'maestría') ? 3 : 5;
+        }
         return date('Y-m-d', strtotime($row['fecha_ingreso'] . ' +' . $years . ' years'));
     }
 
     public function listAsignaciones() {
-        $con = new DBconnection();
-        $con->openDB();
-        $res = $con->query(
+        $res = $this->query(
             "SELECT a.id_asignacion,
                     u.nombre_completo    AS alumno,
                     u.correo_institucional,
@@ -47,14 +48,11 @@ class asignaciones {
         while ($row = pg_fetch_assoc($res)) {
             $data[] = $row;
         }
-        $con->closeDB();
         return $data;
     }
 
     public function getAsignacion($id) {
-        $con = new DBconnection();
-        $con->openDB();
-        $res = $con->queryParams(
+        $res = $this->queryParams(
             "SELECT a.*, u.nombre_completo AS alumno, e.codigo_espacio, e.nombre_espacio
              FROM   asignaciones_espacios a
              INNER JOIN usuarios u ON a.id_usuario = u.id_usuario
@@ -63,18 +61,14 @@ class asignaciones {
             [intval($id)]
         );
         $row = pg_fetch_assoc($res);
-        $con->closeDB();
         return $row ?: [];
     }
 
     public function saveAsignacion($id_usuario, $id_espacio, $id_aprobado_por,
                                    $fecha_inicio, $fecha_fin, $horario_dias,
-                                   $hora_inicio, $hora_fin, $observaciones) {
-        $con = new DBconnection();
-        $con->openDB();
-
+                                   $hora_inicio, $hora_fin, $observaciones, $id_periodo = null) {
         // Verificar si el alumno ya tiene una asignación activa en un espacio vigente
-        $dupRes = $con->queryParams(
+        $dupRes = $this->queryParams(
             "SELECT a.id_asignacion FROM asignaciones_espacios a
              INNER JOIN espacios e ON a.id_espacio = e.id_espacio
              WHERE a.id_usuario = $1 AND a.estado_asignacion = 'aprobado'
@@ -83,14 +77,23 @@ class asignaciones {
             [intval($id_usuario)]
         );
         if ($dupRes && pg_fetch_assoc($dupRes)) {
-            $con->closeDB();
             return ['success' => false, 'message' => 'El alumno ya tiene un espacio asignado activo.'];
         }
 
-        $fecha_fin = $this->calcularFechaFinPorNivel($con, $id_usuario);
+        $periodoRes = $this->queryParams(
+            "SELECT id FROM periodos WHERE id = $1 AND (activo = true OR proximo = true) LIMIT 1",
+            [intval($id_periodo)]
+        );
+        $periodoRow = $periodoRes ? pg_fetch_assoc($periodoRes) : null;
+        if (!$periodoRow) {
+            return ['success' => false, 'message' => 'Selecciona un periodo válido.'];
+        }
+        $idPeriodoValidado = intval($periodoRow['id']);
+
+        $fecha_fin = $this->calcularFechaFinPorNivel($id_usuario);
 
         // Crear solicitud ya aprobada (asignación directa por admin)
-        $solRes = $con->queryParams(
+        $solRes = $this->queryParams(
             "INSERT INTO solicitudes_espacios
                 (id_usuario, id_espacio_solicitado, tipo_solicitud,
                  fecha_inicio_solicitada, fecha_fin_solicitada,
@@ -111,12 +114,11 @@ class asignaciones {
             ]
         );
         if (!$solRes) {
-            $con->closeDB();
             return ['success' => false];
         }
 
         // Crear la asignación activa directamente
-        $con->queryParams(
+        $this->queryParams(
             "INSERT INTO asignaciones_espacios
                 (id_usuario, id_espacio, id_aprobado_por,
                  fecha_inicio, fecha_fin, fecha_entrega_llave,
@@ -131,22 +133,36 @@ class asignaciones {
         );
 
         // Marcar espacio como ocupado directamente
-        $con->queryParams(
+        $this->queryParams(
             "UPDATE espacios SET estado_actual = 'ocupado' WHERE id_espacio = $1",
             [intval($id_espacio)]
+        );
+
+        // Asignación directa por admin: se marca el "Sí" en el periodo que el admin eligió
+        // en el formulario, igual que cuando el alumno elige periodo al mandar su solicitud.
+        $this->queryParams(
+            "UPDATE alumno_periodos SET asistio = false
+             WHERE id_usuario = \$1 AND id_periodo <> \$2
+               AND id_periodo IN (SELECT id FROM periodos WHERE activo = true OR proximo = true)",
+            [intval($id_usuario), $idPeriodoValidado]
+        );
+        $this->queryParams(
+            "INSERT INTO alumno_periodos (id_usuario, id_periodo, asistio)
+             VALUES (\$1, \$2, true)
+             ON CONFLICT (id_usuario, id_periodo) DO UPDATE SET asistio = true",
+            [intval($id_usuario), $idPeriodoValidado]
         );
 
         $row = pg_fetch_assoc($solRes);
 
         // Enviar correo de notificación al alumno
-        $userRes = $con->queryParams(
+        $userRes = $this->queryParams(
             "SELECT u.correo_institucional, u.nombre_completo, e.nombre_espacio, e.codigo_espacio
              FROM   usuarios u, espacios e
              WHERE  u.id_usuario = $1 AND e.id_espacio = $2",
             [intval($id_usuario), intval($id_espacio)]
         );
         $userRow = pg_fetch_assoc($userRes);
-        $con->closeDB();
 
         if ($userRow) {
             require_once __DIR__ . '/../../services/auth_mailer.php';
@@ -168,17 +184,14 @@ class asignaciones {
     }
 
     public function updateEstado($id, $estado) {
-        $con = new DBconnection();
-        $con->openDB();
-
         // Obtener espacio y usuario de la asignacion antes de actualizar
-        $espRes = $con->queryParams(
+        $espRes = $this->queryParams(
             "SELECT id_espacio, id_usuario FROM asignaciones_espacios WHERE id_asignacion = $1",
             [intval($id)]
         );
         $espRow = pg_fetch_assoc($espRes);
 
-        $res = $con->queryParams(
+        $res = $this->queryParams(
             "UPDATE asignaciones_espacios SET estado_asignacion = $2, updated_at = NOW() WHERE id_asignacion = $1",
             [intval($id), $estado]
         );
@@ -186,12 +199,12 @@ class asignaciones {
 
         if ($ok && $estado === 'cancelado' && $espRow) {
             // Liberar el espacio
-            $con->queryParams(
+            $this->queryParams(
                 "UPDATE espacios SET estado_actual = 'disponible' WHERE id_espacio = $1",
                 [intval($espRow['id_espacio'])]
             );
             // Cancelar la solicitud aprobada asociada para que aparezca como cancelada
-            $con->queryParams(
+            $this->queryParams(
                 "UPDATE solicitudes_espacios
                  SET estado = 'cancelado', fecha_revision = NOW()
                  WHERE id_usuario = $1
@@ -201,7 +214,7 @@ class asignaciones {
             );
             // Ya no tiene espacio: se le quita el "Sí" del periodo (activo o próximo)
             // en el reporte de alumnos, para que no quede desincronizado.
-            $con->queryParams(
+            $this->queryParams(
                 "UPDATE alumno_periodos SET asistio = false
                  WHERE id_usuario = $1
                    AND id_periodo IN (SELECT id FROM periodos WHERE activo = true OR proximo = true)",
@@ -209,14 +222,11 @@ class asignaciones {
             );
         }
 
-        $con->closeDB();
         return ['success' => $ok];
     }
 
     public function listUsuariosAlumnos() {
-        $con = new DBconnection();
-        $con->openDB();
-        $res = $con->query(
+        $res = $this->query(
             "SELECT u.id_usuario, u.nombre_completo, u.correo_institucional, u.matricula,
                     u.nivel_academico::text AS nivel_academico, u.fecha_ingreso
              FROM   usuarios u
@@ -234,14 +244,11 @@ class asignaciones {
         while ($row = pg_fetch_assoc($res)) {
             $data[] = $row;
         }
-        $con->closeDB();
         return $data;
     }
 
     public function listEspaciosDisponibles() {
-        $con = new DBconnection();
-        $con->openDB();
-        $res = $con->query(
+        $res = $this->query(
             "SELECT e.id_espacio, e.codigo_espacio, e.nombre_espacio,
                     ed.nombre_edificio, e.tipo_espacio
              FROM   espacios e
@@ -253,14 +260,11 @@ class asignaciones {
         while ($row = pg_fetch_assoc($res)) {
             $data[] = $row;
         }
-        $con->closeDB();
         return $data;
     }
 
     public function getAsignacionesPorUsuario($id_usuario) {
-        $con = new DBconnection();
-        $con->openDB();
-        $res = $con->queryParams(
+        $res = $this->queryParams(
             "SELECT a.id_asignacion,
                     a.id_usuario,
                     a.id_espacio,
@@ -287,14 +291,11 @@ class asignaciones {
         while ($row = pg_fetch_assoc($res)) {
             $data[] = $row;
         }
-        $con->closeDB();
         return $data;
     }
 
     public function statsAsignaciones() {
-        $con = new DBconnection();
-        $con->openDB();
-        $res = $con->query(
+        $res = $this->query(
             "SELECT
                 COUNT(*)                                                 AS total,
                 COUNT(*) FILTER (WHERE estado_asignacion = 'aprobado'
@@ -304,7 +305,6 @@ class asignaciones {
              FROM asignaciones_espacios"
         );
         $row = pg_fetch_assoc($res);
-        $con->closeDB();
         return $row ?: [];
     }
 }

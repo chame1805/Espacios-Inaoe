@@ -1,15 +1,13 @@
 ﻿<?php
 date_default_timezone_set("America/Mexico_City");
-session_start();
+require_once dirname(__DIR__, 2) . '/vendor/autoload.php';
+\Auth::bootstrap();
 header("Cache-Control: no-cache, must-revalidate");
 header("Expires: Sat, 26 Jul 1997 05:00:00 GMT");
 
-if (!isset($_SESSION['username'])) {
-    header("Location: ../../index.php");
-    exit();
-}
+\Auth::requireLogin('../../index.php');
+\Auth::requireRole('admin', '../home/home.php');
 
-require_once dirname(__DIR__, 2) . '/vendor/autoload.php';
 Dotenv\Dotenv::createImmutable(dirname(__DIR__, 2))->safeLoad();
 $recaptchaSiteKey = $_ENV['RECAPTCHA_SITE_KEY'] ?? getenv('RECAPTCHA_SITE_KEY') ?: '';
 
@@ -23,9 +21,9 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Usuarios - INAOE</title>
-    <link rel="stylesheet" href="../../assets/css/bootstrap.min.css">
-    <link rel="stylesheet" href="../../assets/css/fontawesome.all.min.css">
-    <link rel="stylesheet" href="../../assets/css/toastr.min.css">
+    <link rel="stylesheet" href="../../vendor/css/bootstrap.min.css">
+    <link rel="stylesheet" href="../../vendor/css/fontawesome.all.min.css">
+    <link rel="stylesheet" href="../../vendor/css/toastr.min.css">
     <link rel="stylesheet" href="../../assets/css/estilos.css">
     <link rel="stylesheet" href="../../assets/css/sidebar.css">
     <link rel="stylesheet" href="../../assets/css/navInaoe.css">
@@ -265,11 +263,11 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
     </div>
 </div>
 
-<script src="../../assets/js/jquery-3.6.0.min.js"></script>
-<script src="../../assets/js/popper.min.js"></script>
-<script src="../../assets/js/bootstrap.min.js"></script>
-<script src="../../assets/js/bootbox.min.js"></script>
-<script src="../../assets/js/toastr.min.js"></script>
+<script src="../../vendor/js/jquery-3.6.0.min.js"></script>
+<script src="../../vendor/js/popper.min.js"></script>
+<script src="../../vendor/js/bootstrap.min.js"></script>
+<script src="../../vendor/js/bootbox.min.js"></script>
+<script src="../../vendor/js/toastr.min.js"></script>
 <script src="../../assets/js/sidebar.js"></script>
 <script src="https://www.google.com/recaptcha/api.js" async defer></script>
 <script src="../../controller/signin/script_login.js"></script>

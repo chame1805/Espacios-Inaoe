@@ -13,16 +13,8 @@ function _sidebarActive($dir, $file = null) {
 $_solicitudesPendientes = 0;
 if ($_rolActual === 'admin') {
     try {
-        $__root = dirname(__FILE__);
-        for ($__i = 0; $__i < 3; $__i++) $__root = dirname($__root);
-        $__dbFile = $__root . '/model/db_connection.php';
-        if (!class_exists('DBconnection') && file_exists($__dbFile)) require_once $__dbFile;
-        if (class_exists('DBconnection')) {
-            $__con = new DBconnection(); $__con->openDB();
-            $__res = $__con->query("SELECT COUNT(*) AS n FROM solicitudes_espacios WHERE estado = 'pendiente'");
-            if ($__res) { $__row = pg_fetch_assoc($__res); $_solicitudesPendientes = intval($__row['n'] ?? 0); }
-            $__con->closeDB();
-        }
+        require_once __DIR__ . '/../../../model/solicitudes/model_solicitudes.php';
+        $_solicitudesPendientes = (new solicitudes())->countPendientes();
     } catch (Exception $__e) {}
 }
 ?>

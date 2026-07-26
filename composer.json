@@ -2,5 +2,12 @@
     "require": {
         "phpmailer/phpmailer": "*",
         "vlucas/phpdotenv": "^5.6"
+    },
+    "autoload": {
+        "classmap": [
+            "model/db_connection.php",
+            "model/Model.php",
+            "services/Auth.php"
+        ]
     }
 }

@@ -1,13 +1,11 @@
 <?php
 date_default_timezone_set("America/Mexico_City");
-session_start();
+require_once __DIR__ . '/../../vendor/autoload.php';
+\Auth::bootstrap();
 header("Cache-Control: no-cache, must-revalidate");
 header("Expires: Sat, 26 Jul 1997 05:00:00 GMT");
 
-if (!isset($_SESSION['username'])) {
-    header("Location: ../../index.php");
-    exit();
-}
+\Auth::requireLogin('../../index.php');
 
 $nombre     = $_SESSION['name']       ?? 'Usuario';
 $rol        = $_SESSION['rol']        ?? '';
@@ -15,31 +13,7 @@ $id_usuario = $_SESSION['id_usuario'] ?? 0;
 
 $emailConfirmado = isset($_GET['email_confirmado']);
 $emailError      = $_GET['email_error'] ?? '';
-
-require_once '../../model/db_connection.php';
-$info = [];
-try {
-    $con = new DBconnection();
-    $con->openDB();
-    $res = $con->queryParams(
-        "SELECT u.id_usuario, u.nombre_completo, u.correo_institucional,
-                u.matricula, u.telefono, u.generacion,
-                u.nivel_academico, u.fecha_ingreso, u.id_programa,
-                r.nombre AS rol,
-                COALESCE(p.nombre_programa, '') AS programa,
-                DATE(u.fecha_registro) AS fecha_registro
-         FROM usuarios u
-         INNER JOIN roles r ON u.id_rol = r.id_rol
-         LEFT JOIN programas_academicos p ON u.id_programa = p.id_programa
-         WHERE u.id_usuario = \$1",
-        [$id_usuario]
-    );
-    if ($res) $info = pg_fetch_assoc($res) ?: [];
-
-    $pendingEmail = '';
-
-    $con->closeDB();
-} catch (Exception $e) {}
+$pendingEmail    = '';
 
 function h($v) { return htmlspecialchars($v ?? '', ENT_QUOTES, 'UTF-8'); }
 ?>
@@ -49,9 +23,9 @@ function h($v) { return htmlspecialchars($v ?? '', ENT_QUOTES, 'UTF-8'); }
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Mi Perfil - INAOE</title>
-    <link rel="stylesheet" href="../../assets/css/bootstrap.min.css">
-    <link rel="stylesheet" href="../../assets/css/fontawesome.all.min.css">
-    <link rel="stylesheet" href="../../assets/css/toastr.min.css">
+    <link rel="stylesheet" href="../../vendor/css/bootstrap.min.css">
+    <link rel="stylesheet" href="../../vendor/css/fontawesome.all.min.css">
+    <link rel="stylesheet" href="../../vendor/css/toastr.min.css">
     <link rel="stylesheet" href="../../assets/css/estilos.css">
     <link rel="stylesheet" href="../../assets/css/sidebar.css">
     <link rel="stylesheet" href="../../assets/css/navInaoe.css">
@@ -130,11 +104,9 @@ function h($v) { return htmlspecialchars($v ?? '', ENT_QUOTES, 'UTF-8'); }
                     <i class="fas fa-user"></i>
                 </div>
                 <div>
-                    <h4 style="font-weight:700;margin-bottom:4px;" id="header-nombre"><?= h($info['nombre_completo'] ?? $nombre) ?></h4>
-                    <span class="badge badge-secondary" style="font-size:13px;"><?= h(ucfirst($info['rol'] ?? $rol)) ?></span>
-                    <?php if (!empty($info['matricula'])): ?>
-                    <span class="ml-2" style="color:#888;font-size:13px;" id="header-matricula"><?= h($info['matricula']) ?></span>
-                    <?php endif; ?>
+                    <h4 style="font-weight:700;margin-bottom:4px;" id="header-nombre"><?= h($nombre) ?></h4>
+                    <span class="badge badge-secondary" id="header-rol" style="font-size:13px;"><?= h(ucfirst($rol)) ?></span>
+                    <span class="ml-2" id="header-matricula" style="color:#888;font-size:13px;display:none;"></span>
                 </div>
             </div>
 
@@ -147,31 +119,31 @@ function h($v) { return htmlspecialchars($v ?? '', ENT_QUOTES, 'UTF-8'); }
                             <div class="col-md-6 form-group">
                                 <label class="campo-label">Nombre completo <span class="text-danger">*</span></label>
                                 <input type="text" class="form-control" id="p-nombre"
-                                       value="<?= h($info['nombre_completo'] ?? '') ?>" required maxlength="150">
+                                       value="" required maxlength="150">
                             </div>
                             <div class="col-md-6 form-group">
                                 <label class="campo-label">Matrícula <span class="text-danger">*</span></label>
                                 <input type="text" class="form-control" id="p-matricula"
-                                       value="<?= h($info['matricula'] ?? '') ?>" required maxlength="20">
+                                       value="" required maxlength="20">
                             </div>
                             <div class="col-md-6 form-group">
                                 <label class="campo-label">Correo institucional <span class="text-danger">*</span></label>
                                 <input type="email" class="form-control" id="p-correo"
-                                       value="<?= h($info['correo_institucional'] ?? '') ?>" required>
+                                       value="" required>
                             </div>
                             <?php if ($rol !== 'admin'): ?>
                             <div class="col-md-6 form-group">
                                 <label class="campo-label">Teléfono</label>
                                 <input type="tel" class="form-control" id="p-telefono"
-                                       value="<?= h($info['telefono'] ?? '') ?>"
+                                       value=""
                                        placeholder="10 dígitos" maxlength="15">
                             </div>
                             <div class="col-md-6 form-group">
                                 <label class="campo-label">Grado en curso <span class="text-danger">*</span></label>
                                 <select class="form-control" id="p-grado">
                                     <option value="">Seleccione...</option>
-                                    <option value="maestria"   <?= ($info['nivel_academico'] ?? '') === 'maestria'   ? 'selected' : '' ?>>Maestría</option>
-                                    <option value="doctorado"  <?= ($info['nivel_academico'] ?? '') === 'doctorado'  ? 'selected' : '' ?>>Doctorado</option>
+                                    <option value="maestria">Maestría</option>
+                                    <option value="doctorado">Doctorado</option>
                                 </select>
                             </div>
                             <div class="col-md-6 form-group">
@@ -183,7 +155,7 @@ function h($v) { return htmlspecialchars($v ?? '', ENT_QUOTES, 'UTF-8'); }
                             <div class="col-md-6 form-group">
                                 <label class="campo-label">Fecha de ingreso <span class="text-danger">*</span></label>
                                 <input type="date" class="form-control" id="p-ingreso"
-                                       value="<?= h($info['fecha_ingreso'] ?? '') ?>">
+                                       value="">
                             </div>
                             <?php endif; ?>
                         </div>
@@ -247,10 +219,10 @@ function h($v) { return htmlspecialchars($v ?? '', ENT_QUOTES, 'UTF-8'); }
     </div>
 </div>
 
-<script src="../../assets/js/jquery-3.6.0.min.js"></script>
-<script src="../../assets/js/popper.min.js"></script>
-<script src="../../assets/js/bootstrap.min.js"></script>
-<script src="../../assets/js/toastr.min.js"></script>
+<script src="../../vendor/js/jquery-3.6.0.min.js"></script>
+<script src="../../vendor/js/popper.min.js"></script>
+<script src="../../vendor/js/bootstrap.min.js"></script>
+<script src="../../vendor/js/toastr.min.js"></script>
 <script src="../../assets/js/sidebar.js"></script>
 <script>
 var _ID_PROGRAMA_ACTUAL = "<?= h($info['id_programa'] ?? '') ?>";

@@ -1,6 +1,8 @@
 <?php
-session_start();
-require_once '../../model/usuarios/model_usuarios.php';
+require_once __DIR__ . '/../../vendor/autoload.php';
+require_once __DIR__ . '/../../model/usuarios/model_usuarios.php';
+
+\Auth::bootstrap();
 
 class usuariosController
 {
@@ -36,14 +38,25 @@ class usuariosController
 
     public function getUserInfoById()
     {
+        // Un usuario no-admin solo puede leer su propia información,
+        // sin importar qué id_usuario mande el cliente.
+        $id = (($_SESSION['rol'] ?? '') === 'admin')
+            ? intval($_POST['id_usuario'] ?? 0)
+            : intval($_SESSION['id_usuario'] ?? 0);
+
         $this->usuarios = new usuarios();
-        echo json_encode($this->usuarios->getUserInfoById($_POST['id_usuario']));
+        echo json_encode($this->usuarios->getUserInfoById($id));
     }
 
     public function updatePassword()
     {
+        // Cambiar la propia contraseña (con verificación de la actual) siempre es
+        // sobre la sesión activa, sin importar el rol ni el id_usuario que mande el cliente.
+        // Para que un admin cambie la contraseña de OTRO usuario existe updatePasswordWithoutCheck().
+        $id = intval($_SESSION['id_usuario'] ?? 0);
+
         $this->usuarios = new usuarios();
-        $ok = $this->usuarios->updatePassword($_POST["id_usuario"], $_POST["currentPassword"], $_POST["newPassword"]);
+        $ok = $this->usuarios->updatePassword($id, $_POST["currentPassword"], $_POST["newPassword"]);
         echo json_encode($ok ? ['success' => true] : ['success' => false, 'msg' => 'Contraseña actual incorrecta.']);
     }
 
@@ -154,12 +167,14 @@ class usuariosController
     }
 }
 
+// Enlace de confirmación de correo: llega desde el correo del usuario, sin sesión activa.
 if (isset($_GET['action']) && $_GET['action'] === 'confirm_email') {
-    session_start();
     $obj = new usuariosController();
     $obj->confirmEmailChange();
     return;
 }
+
+\Auth::requireLoginJson();
 
 $obj = new usuariosController();
 
@@ -170,8 +185,17 @@ if (isset($_GET["action"])) {
     }
 }
 
+// Acciones de administración de usuarios: solo admin.
+$adminOnlyActions = [1, 2, 5, 7, 8, 10, 12, 13];
+
 if (isset($_POST["action"])) {
-    switch (intval($_POST["action"])) {
+    $action = intval($_POST["action"]);
+
+    if (in_array($action, $adminOnlyActions, true)) {
+        \Auth::requireRoleJson('admin');
+    }
+
+    switch ($action) {
         case 1:  $obj->listUser();                break;
         case 2:  $obj->getUserInfo();              break;
         case 3:  $obj->updatePassword();           break;

@@ -101,17 +101,20 @@ function recalcularFechasAsignacion() {
     // fecha_fin = fecha_ingreso + años según nivel
     if (!ingreso) { $("#inp-ffin").val(''); $("#info-formula").hide().text(''); return; }
 
-    var years = (nivel === 'maestria' || nivel === 'maestría') ? 3 : 5;
+    var years = (nivel === 'especialidad') ? 1 : ((nivel === 'maestria' || nivel === 'maestría') ? 3 : 5);
     var fecha = new Date(ingreso + 'T00:00:00');
     fecha.setFullYear(fecha.getFullYear() + years);
     var yyyy = fecha.getFullYear();
     var mm   = String(fecha.getMonth() + 1).padStart(2, '0');
     var dd   = String(fecha.getDate()).padStart(2, '0');
     $("#inp-ffin").val(yyyy + '-' + mm + '-' + dd);
+    var nivelLabel = nivel === 'especialidad'
+        ? 'Especialidad (1 año)'
+        : ((nivel === 'maestria' || nivel === 'maestría') ? 'Maestría (3 años)' : 'Doctorado (5 años)');
     $("#info-formula")
         .show()
         .html('<i class="fas fa-info-circle mr-1"></i>'
-            + '<strong>' + (nivel === 'maestria' || nivel === 'maestría' ? 'Maestría (3 años)' : 'Doctorado (5 años)') + '</strong>'
+            + '<strong>' + nivelLabel + '</strong>'
             + ' &nbsp;·&nbsp; Ingreso: <strong>' + formatFechaMX(ingreso) + '</strong>'
             + ' &nbsp;·&nbsp; Fecha límite: <strong>' + formatFechaMX(yyyy + '-' + mm + '-' + dd) + '</strong>');
 }

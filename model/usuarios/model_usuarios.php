@@ -1,15 +1,7 @@
 <?php
 date_default_timezone_set("America/Mexico_City");
 
-if (file_exists('./model/db_connection.php')) {
-    require_once './model/db_connection.php';
-} else if (file_exists('../../model/db_connection.php')) {
-    require_once '../../model/db_connection.php';
-} else if (file_exists('../../../model/db_connection.php')) {
-    require_once '../../../model/db_connection.php';
-}
-
-class usuarios
+class usuarios extends \Model
 {
     private function sendActivationEmail($correo, $nombreCompleto, $token) {
         require_once __DIR__ . '/../../services/auth_mailer.php';
@@ -61,10 +53,7 @@ class usuarios
     /* ---- Listar todos los alumnos (activos e inactivos) ---- */
     public function listUser()
     {
-        $con = new DBconnection();
-        $con->openDB();
-
-        $res = $con->query("SELECT u.id_usuario, u.matricula, u.nombre_completo,
+        $res = $this->query("SELECT u.id_usuario, u.matricula, u.nombre_completo,
                                    u.correo_institucional, u.telefono, u.generacion,
                                    r.nombre AS rol,
                                    COALESCE(p.nombre_programa, 'N/A') AS programa,
@@ -81,16 +70,13 @@ class usuarios
         while ($row = pg_fetch_assoc($res)) {
             $data[] = $row;
         }
-        $con->closeDB();
         return $data;
     }
 
     /* ---- Activar cuenta manualmente (sin correo) ---- */
     public function activateUserByAdmin($id_usuario)
     {
-        $con = new DBconnection();
-        $con->openDB();
-        $res = $con->queryParams(
+        $res = $this->queryParams(
             "UPDATE usuarios
              SET activo                      = true,
                  email_verificado_at         = NOW(),
@@ -101,18 +87,15 @@ class usuarios
             [intval($id_usuario)]
         );
         $ok = $res && pg_affected_rows($res) > 0;
-        $con->closeDB();
         return ['success' => $ok];
     }
 
     /* ---- Info de un usuario (para cuenta) ---- */
     public function getUserInfo($id_usuario)
     {
-        $con = new DBconnection();
-        $con->openDB();
         $id = intval($id_usuario);
 
-        $res = $con->queryParams(
+        $res = $this->queryParams(
             "SELECT u.id_usuario, u.matricula, u.nombre_completo,
                     u.correo_institucional, u.telefono, u.generacion,
                     r.nombre AS rol,
@@ -129,18 +112,15 @@ class usuarios
             [$id]
         );
         $row = pg_fetch_assoc($res);
-        $con->closeDB();
         return $row ?: [];
     }
 
     /* ---- Obtener datos para editar ---- */
     public function getUserInfoById($id_usuario)
     {
-        $con = new DBconnection();
-        $con->openDB();
         $id = intval($id_usuario);
 
-        $res = $con->queryParams(
+        $res = $this->queryParams(
             "SELECT id_usuario, matricula, nombre_completo,
                     correo_institucional, telefono, generacion,
                     id_rol, id_programa,
@@ -151,7 +131,6 @@ class usuarios
             [$id]
         );
         $row = pg_fetch_assoc($res);
-        $con->closeDB();
         if ($row) {
             return ['status' => 200, 'data' => $row];
         }
@@ -161,21 +140,17 @@ class usuarios
     /* ---- Cambiar contraseña (verifica actual) ---- */
     public function updatePassword($id_usuario, $currentPassword, $newPassword)
     {
-        $con = new DBconnection();
-        $con->openDB();
         $id = intval($id_usuario);
 
-        $res = $con->queryParams("SELECT password_hash FROM usuarios WHERE id_usuario = $1", [$id]);
+        $res = $this->queryParams("SELECT password_hash FROM usuarios WHERE id_usuario = $1", [$id]);
         $row = pg_fetch_assoc($res);
         if (!$row || !password_verify($currentPassword, $row['password_hash'])) {
-            $con->closeDB();
             return false;
         }
 
         $newHash = password_hash($newPassword, PASSWORD_BCRYPT);
-        $con->queryParams("UPDATE usuarios SET password_hash = $1, updated_at = NOW() WHERE id_usuario = $2",
+        $this->queryParams("UPDATE usuarios SET password_hash = $1, updated_at = NOW() WHERE id_usuario = $2",
                           [$newHash, $id]);
-        $con->closeDB();
         return true;
     }
 
@@ -185,12 +160,10 @@ class usuarios
     {
         require_once __DIR__ . '/../../services/auth_mailer.php';
 
-        $con = new DBconnection();
-        $con->openDB();
         $id = intval($id_usuario);
 
         // Obtener correo actual
-        $rowActual = pg_fetch_assoc($con->queryParams(
+        $rowActual = pg_fetch_assoc($this->queryParams(
             "SELECT correo_institucional, nombre_completo FROM usuarios WHERE id_usuario = \$1", [$id]
         ));
         $correoActual = $rowActual['correo_institucional'] ?? '';
@@ -199,7 +172,7 @@ class usuarios
         $emailCambia  = $correoNuevo && strtolower($correoNuevo) !== strtolower($correoActual);
 
         // Actualizar todo excepto el correo (si cambia, queda pendiente)
-        $con->queryParams(
+        $this->queryParams(
             "UPDATE usuarios
              SET nombre_completo = \$1, matricula = \$2, telefono = \$3,
                  nivel_academico = \$4, id_programa = \$5, fecha_ingreso = \$6,
@@ -222,7 +195,7 @@ class usuarios
             $token   = bin2hex(random_bytes(32));
             $expiry  = date('Y-m-d H:i:s', strtotime('+24 hours'));
 
-            $con->queryParams(
+            $this->queryParams(
                 "UPDATE usuarios
                  SET pending_email = \$1, email_change_token = \$2,
                      email_change_token_expires_at = \$3
@@ -270,17 +243,13 @@ class usuarios
             $result['mensaje'] = 'Los demás datos se guardaron. Revisa <strong>' . htmlspecialchars($correoNuevo, ENT_QUOTES, 'UTF-8') . '</strong> para confirmar el cambio de correo.';
         }
 
-        $con->closeDB();
         return $result;
     }
 
     /* ---- Confirmar cambio de correo por token ---- */
     public function confirmEmailChange($token)
     {
-        $con = new DBconnection();
-        $con->openDB();
-
-        $res = $con->queryParams(
+        $res = $this->queryParams(
             "SELECT id_usuario, pending_email, email_change_token_expires_at
              FROM usuarios
              WHERE email_change_token = \$1 AND pending_email IS NOT NULL",
@@ -289,15 +258,13 @@ class usuarios
         $row = pg_fetch_assoc($res);
 
         if (!$row) {
-            $con->closeDB();
             return ['success' => false, 'message' => 'Token inválido.'];
         }
         if (strtotime($row['email_change_token_expires_at']) < time()) {
-            $con->closeDB();
             return ['success' => false, 'message' => 'El enlace de verificación ha vencido.'];
         }
 
-        $con->queryParams(
+        $this->queryParams(
             "UPDATE usuarios
              SET correo_institucional              = pending_email,
                  pending_email                    = NULL,
@@ -307,25 +274,20 @@ class usuarios
              WHERE id_usuario = \$1",
             [intval($row['id_usuario'])]
         );
-        $con->closeDB();
         return ['success' => true];
     }
 
     /* ---- Cambiar contraseña (sin verificar actual, admin) ---- */
     public function updatePasswordWithoutCheck($id_usuario, $newPassword)
     {
-        $con = new DBconnection();
-        $con->openDB();
         $id = intval($id_usuario);
 
         try {
             $newHash = password_hash($newPassword, PASSWORD_BCRYPT);
-            $con->queryParams("UPDATE usuarios SET password_hash = $1, updated_at = NOW() WHERE id_usuario = $2",
+            $this->queryParams("UPDATE usuarios SET password_hash = $1, updated_at = NOW() WHERE id_usuario = $2",
                               [$newHash, $id]);
-            $con->closeDB();
             return ['status' => 200, 'error' => null];
         } catch (Exception $e) {
-            $con->closeDB();
             return ['status' => 500, 'error' => $e->getMessage()];
         }
     }
@@ -333,13 +295,11 @@ class usuarios
     /* ---- Eliminar usuario (hard delete) ---- */
     public function deleteUser($id_usuario)
     {
-        $con = new DBconnection();
-        $con->openDB();
         $id = intval($id_usuario);
 
         try {
             // Liberar espacios activos del alumno
-            $con->queryParams(
+            $this->queryParams(
                 "UPDATE espacios SET estado_actual = 'disponible'
                  WHERE id_espacio IN (
                      SELECT id_espacio FROM asignaciones_espacios
@@ -349,31 +309,29 @@ class usuarios
             );
 
             // Desligar referencias FK en otras tablas
-            $con->queryParams("UPDATE asignaciones_espacios SET id_aprobado_por = NULL WHERE id_aprobado_por = $1", [$id]);
-            $con->queryParams("UPDATE solicitudes_espacios SET revisado_por = NULL WHERE revisado_por = $1", [$id]);
-            $con->queryParams("UPDATE historial_tramites SET cambiado_por = NULL WHERE cambiado_por = $1", [$id]);
-            $con->queryParams("UPDATE expedientes_grado SET id_tutor = NULL WHERE id_tutor = $1", [$id]);
-            $con->queryParams("UPDATE documentos_expediente SET revisado_por = NULL WHERE revisado_por = $1", [$id]);
-            $con->queryParams("UPDATE validaciones_expediente SET id_validador = NULL WHERE id_validador = $1", [$id]);
+            $this->queryParams("UPDATE asignaciones_espacios SET id_aprobado_por = NULL WHERE id_aprobado_por = $1", [$id]);
+            $this->queryParams("UPDATE solicitudes_espacios SET revisado_por = NULL WHERE revisado_por = $1", [$id]);
+            $this->queryParams("UPDATE historial_tramites SET cambiado_por = NULL WHERE cambiado_por = $1", [$id]);
+            $this->queryParams("UPDATE expedientes_grado SET id_tutor = NULL WHERE id_tutor = $1", [$id]);
+            $this->queryParams("UPDATE documentos_expediente SET revisado_por = NULL WHERE revisado_por = $1", [$id]);
+            $this->queryParams("UPDATE validaciones_expediente SET id_validador = NULL WHERE id_validador = $1", [$id]);
 
             // Eliminar registros propios del usuario
-            $con->queryParams("DELETE FROM notificaciones WHERE id_usuario = $1", [$id]);
-            $con->queryParams("DELETE FROM validaciones_expediente WHERE id_validador = $1", [$id]);
-            $con->queryParams("DELETE FROM documentos_expediente WHERE revisado_por = $1", [$id]);
-            $con->queryParams("DELETE FROM expedientes_grado WHERE id_alumno = $1", [$id]);
-            $con->queryParams("DELETE FROM reportes WHERE generado_por = $1", [$id]);
-            $con->queryParams("DELETE FROM asignaciones_espacios WHERE id_usuario = $1", [$id]);
-            $con->queryParams("DELETE FROM solicitudes_espacios WHERE id_usuario = $1", [$id]);
+            $this->queryParams("DELETE FROM notificaciones WHERE id_usuario = $1", [$id]);
+            $this->queryParams("DELETE FROM validaciones_expediente WHERE id_validador = $1", [$id]);
+            $this->queryParams("DELETE FROM documentos_expediente WHERE revisado_por = $1", [$id]);
+            $this->queryParams("DELETE FROM expedientes_grado WHERE id_alumno = $1", [$id]);
+            $this->queryParams("DELETE FROM reportes WHERE generado_por = $1", [$id]);
+            $this->queryParams("DELETE FROM asignaciones_espacios WHERE id_usuario = $1", [$id]);
+            $this->queryParams("DELETE FROM solicitudes_espacios WHERE id_usuario = $1", [$id]);
 
             // Eliminar el usuario completamente
-            $r = $con->queryParams("DELETE FROM usuarios WHERE id_usuario = $1", [$id]);
+            $r = $this->queryParams("DELETE FROM usuarios WHERE id_usuario = $1", [$id]);
             $ok = $r && pg_affected_rows($r) > 0;
-            $con->closeDB();
             return $ok
                 ? ['status' => 'success', 'message' => 'Usuario eliminado correctamente.']
                 : ['status' => 'error',   'message' => 'Error al eliminar usuario.'];
         } catch (Exception $e) {
-            $con->closeDB();
             return ['status' => 'error', 'message' => 'Error: ' . $e->getMessage()];
         }
     }
@@ -381,30 +339,24 @@ class usuarios
     /* ---- Listar roles ---- */
     public function listRoles()
     {
-        $con = new DBconnection();
-        $con->openDB();
-        $res = $con->query("SELECT id_rol, nombre FROM roles ORDER BY id_rol");
+        $res = $this->query("SELECT id_rol, nombre FROM roles ORDER BY id_rol");
         $data = [];
         while ($row = pg_fetch_assoc($res)) { $data[] = $row; }
-        $con->closeDB();
         return $data;
     }
 
     /* ---- Listar programas (opcionalmente filtrados por nivel) ---- */
     public function listProgramas($nivel = null)
     {
-        $con = new DBconnection();
-        $con->openDB();
         $sql = "SELECT id_programa, nombre_programa FROM programas_academicos WHERE activo = true";
         if ($nivel) {
-            $nivel_safe = $con->escape(strtolower(trim($nivel)));
+            $nivel_safe = $this->escape(strtolower(trim($nivel)));
             $sql .= " AND nivel = '$nivel_safe'";
         }
         $sql .= " ORDER BY nombre_programa";
-        $res = $con->query($sql);
+        $res = $this->query($sql);
         $data = [];
         while ($row = pg_fetch_assoc($res)) { $data[] = $row; }
-        $con->closeDB();
         return $data;
     }
 
@@ -412,44 +364,40 @@ class usuarios
     public function saveUser($nombre, $correo, $matricula, $id_rol, $id_programa, $telefono, $generacion, $password,
                              $nivel_academico = null, $fecha_ingreso = null, $semestre_actual = 1, $tutor_id = null)
     {
-        $con = new DBconnection();
-        $con->openDB();
-
         $hash = password_hash($password, PASSWORD_BCRYPT);
         $prog = $id_programa ? intval($id_programa) : null;
         $tutor = $tutor_id ? intval($tutor_id) : null;
 
         // Eliminar registros inactivos con el mismo correo o matrícula (restos de soft-delete antiguo)
-        $inactRes = $con->queryParams(
+        $inactRes = $this->queryParams(
             "SELECT id_usuario FROM usuarios
              WHERE (LOWER(correo_institucional) = LOWER($1) OR matricula = $2) AND activo = false",
             [$correo, $matricula]
         );
         while ($inactRow = pg_fetch_assoc($inactRes)) {
             $oldId = intval($inactRow['id_usuario']);
-            $con->queryParams("UPDATE asignaciones_espacios SET id_aprobado_por = NULL WHERE id_aprobado_por = $1", [$oldId]);
-            $con->queryParams("UPDATE solicitudes_espacios SET revisado_por = NULL WHERE revisado_por = $1", [$oldId]);
-            $con->queryParams("DELETE FROM asignaciones_espacios WHERE id_usuario = $1", [$oldId]);
-            $con->queryParams("DELETE FROM solicitudes_espacios WHERE id_usuario = $1", [$oldId]);
-            $con->queryParams("DELETE FROM usuarios WHERE id_usuario = $1", [$oldId]);
+            $this->queryParams("UPDATE asignaciones_espacios SET id_aprobado_por = NULL WHERE id_aprobado_por = $1", [$oldId]);
+            $this->queryParams("UPDATE solicitudes_espacios SET revisado_por = NULL WHERE revisado_por = $1", [$oldId]);
+            $this->queryParams("DELETE FROM asignaciones_espacios WHERE id_usuario = $1", [$oldId]);
+            $this->queryParams("DELETE FROM solicitudes_espacios WHERE id_usuario = $1", [$oldId]);
+            $this->queryParams("DELETE FROM usuarios WHERE id_usuario = $1", [$oldId]);
         }
 
         // Verificar duplicados activos antes de insertar
-        $dupRes = $con->queryParams(
+        $dupRes = $this->queryParams(
             "SELECT correo_institucional, matricula FROM usuarios
              WHERE (LOWER(correo_institucional) = LOWER($1) OR matricula = $2) AND activo = true
              LIMIT 1",
             [$correo, $matricula]
         );
         if ($dupRes && ($dupRow = pg_fetch_assoc($dupRes))) {
-            $con->closeDB();
             if (strtolower($dupRow['correo_institucional']) === strtolower($correo)) {
                 return ['success' => false, 'message' => 'El correo institucional ya está registrado en el sistema.'];
             }
             return ['success' => false, 'message' => 'La matrícula ya está registrada en el sistema.'];
         }
 
-        $res = $con->queryParams(
+        $res = $this->queryParams(
             "INSERT INTO usuarios (nombre_completo, correo_institucional, matricula, id_rol, id_programa,
                                    telefono, generacion, password_hash, nivel_academico, fecha_ingreso,
                                    semestre_actual, tutor_id, activo, email_verificado_at, activation_token, activation_token_expires_at, fecha_registro)
@@ -458,7 +406,6 @@ class usuarios
              $nivel_academico, $fecha_ingreso, $semestre_actual, $tutor]
         );
         $row = pg_fetch_assoc($res);
-        $con->closeDB();
         if (!$row) {
             return ['success' => false, 'message' => 'No se pudo crear el usuario.'];
         }
@@ -469,14 +416,12 @@ class usuarios
     public function updateUser($id_usuario, $nombre, $correo, $matricula, $id_rol, $id_programa, $telefono, $generacion,
                                $nivel_academico = null, $fecha_ingreso = null, $semestre_actual = 1, $tutor_id = null)
     {
-        $con = new DBconnection();
-        $con->openDB();
         $id   = intval($id_usuario);
         $prog = $id_programa ? intval($id_programa) : null;
         $tutor = $tutor_id ? intval($tutor_id) : null;
 
         try {
-            $r = $con->queryParams(
+            $r = $this->queryParams(
                 "UPDATE usuarios SET nombre_completo = $1, correo_institucional = $2, matricula = $3,
                         id_rol = $4, id_programa = $5, telefono = $6, generacion = $7,
                         nivel_academico = $8, fecha_ingreso = $9, semestre_actual = $10, tutor_id = $11,
@@ -485,12 +430,10 @@ class usuarios
                 [$nombre, $correo, $matricula, intval($id_rol), $prog, $telefono, $generacion,
                  $nivel_academico, $fecha_ingreso, $semestre_actual, $tutor, $id]
             );
-            $con->closeDB();
             return $r
                 ? ['status' => 200, 'message' => 'Usuario actualizado correctamente']
                 : ['status' => 500, 'message' => 'Fallo al actualizar usuario'];
         } catch (Exception $e) {
-            $con->closeDB();
             return ['status' => 500, 'message' => 'Error: ' . $e->getMessage()];
         }
     }

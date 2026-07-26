@@ -1,13 +1,10 @@
 <?php
 date_default_timezone_set("America/Mexico_City");
-require_once '../../model/db_connection.php';
 
-class edificios {
+class edificios extends \Model {
 
     public function listEdificios() {
-        $con = new DBconnection();
-        $con->openDB();
-        $res = $con->query(
+        $res = $this->query(
             "SELECT ed.id_edificio, ed.nombre_edificio, ed.clave_edificio,
                     ed.num_pisos, ed.descripcion, ed.ubicacion_referencia, ed.activo,
                     COUNT(e.id_espacio) AS total_espacios
@@ -21,30 +18,23 @@ class edificios {
         while ($row = pg_fetch_assoc($res)) {
             $data[] = $row;
         }
-        $con->closeDB();
         return $data;
     }
 
     public function getEdificio($id) {
-        $con = new DBconnection();
-        $con->openDB();
-        $res = $con->queryParams(
+        $res = $this->queryParams(
             "SELECT * FROM edificios WHERE id_edificio = $1",
             [intval($id)]
         );
         $row = pg_fetch_assoc($res);
-        $con->closeDB();
         return $row ?: [];
     }
 
     public function saveEdificio($nombre, $clave, $pisos, $descripcion, $ubicacion) {
-        $con = new DBconnection();
-        $con->openDB();
-
         $nombre = trim($nombre);
         $clave = trim($clave);
 
-        $existsByName = $con->queryParams(
+        $existsByName = $this->queryParams(
             "SELECT id_edificio, activo, clave_edificio
              FROM edificios
              WHERE LOWER(nombre_edificio) = LOWER($1)
@@ -55,11 +45,10 @@ class edificios {
 
         if ($rowByName) {
             if ($rowByName['activo'] === 't') {
-                $con->closeDB();
                 return ['success' => false, 'message' => 'Ya existe un edificio activo con ese nombre.'];
             }
 
-            $resReactivate = $con->queryParams(
+            $resReactivate = $this->queryParams(
                 "UPDATE edificios
                  SET activo = true,
                      nombre_edificio = $2,
@@ -71,31 +60,26 @@ class edificios {
                 [intval($rowByName['id_edificio']), $nombre, $clave, intval($pisos), trim($descripcion), trim($ubicacion)]
             );
             $ok = $resReactivate && pg_affected_rows($resReactivate) > 0;
-            $con->closeDB();
             return $ok
                 ? ['success' => true, 'id' => $rowByName['id_edificio'], 'message' => 'Edificio reactivado correctamente.']
                 : ['success' => false, 'message' => 'No se pudo reactivar el edificio.'];
         }
 
-        $res = $con->queryParams(
+        $res = $this->queryParams(
             "INSERT INTO edificios (nombre_edificio, clave_edificio, num_pisos, descripcion, ubicacion_referencia)
              VALUES ($1,$2,$3,$4,$5) RETURNING id_edificio",
             [$nombre, $clave, intval($pisos), trim($descripcion), trim($ubicacion)]
         );
         if (!$res) {
-            $err = $con->lastError();
-            $con->closeDB();
+            $err = $this->lastError();
             return ['success' => false, 'message' => $err ?: 'No se pudo crear el edificio.'];
         }
         $row = pg_fetch_assoc($res);
-        $con->closeDB();
         return $row ? ['success' => true, 'id' => $row['id_edificio']] : ['success' => false, 'message' => 'No se pudo crear el edificio.'];
     }
 
     public function updateEdificio($id, $nombre, $clave, $pisos, $descripcion, $ubicacion) {
-        $con = new DBconnection();
-        $con->openDB();
-        $res = $con->queryParams(
+        $res = $this->queryParams(
             "UPDATE edificios SET
                 nombre_edificio      = $2,
                 clave_edificio       = $3,
@@ -106,35 +90,29 @@ class edificios {
             [intval($id), trim($nombre), trim($clave), intval($pisos), trim($descripcion), trim($ubicacion)]
         );
         $ok = (pg_affected_rows($res) > 0);
-        $con->closeDB();
         return ['success' => $ok];
     }
 
     public function deleteEdificio($id) {
-        $con = new DBconnection();
-        $con->openDB();
         // Desactivar todos los espacios y oficinas del edificio en cascada
-        $con->queryParams(
+        $this->queryParams(
             "UPDATE espacios SET activo = false WHERE id_edificio = $1",
             [intval($id)]
         );
-        $con->queryParams(
+        $this->queryParams(
             "UPDATE oficinas SET activo = false WHERE id_edificio = $1",
             [intval($id)]
         );
-        $res = $con->queryParams(
+        $res = $this->queryParams(
             "UPDATE edificios SET activo = false WHERE id_edificio = $1",
             [intval($id)]
         );
         $ok = (pg_affected_rows($res) > 0);
-        $con->closeDB();
         return ['success' => $ok];
     }
 
     public function listEdificiosConEspacios() {
-        $con = new DBconnection();
-        $con->openDB();
-        $res = @$con->query(
+        $res = @$this->query(
             "SELECT
                 ed.id_edificio,
                 ed.nombre_edificio,
@@ -185,15 +163,13 @@ class edificios {
              ORDER  BY ed.nombre_edificio, e.codigo_espacio"
         );
         if (!$res) {
-            $err = $con->lastError();
-            $con->closeDB();
+            $err = $this->lastError();
             return ['error' => $err ?: 'Error al consultar edificios.'];
         }
         $data = [];
         while ($row = pg_fetch_assoc($res)) {
             $data[] = $row;
         }
-        $con->closeDB();
         return $data;
     }
 }

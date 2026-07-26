@@ -47,4 +47,17 @@ Warning: pg_connect(): Unable to connect to PostgreSQL server: connection to ser
 No se pudo conectar a la base de datos PostgreSQL.PHP Warning:  pg_connect(): Unable to connect to PostgreSQL server: connection to server at "localhost" (::1), port 5432 failed: FATAL:  role "postgres" does not exist in /Users/angeldejesuschamevera/Documents/inaoe/Inaoe_establecimientos/model/db_connection.php on line 50
 
 Warning: pg_connect(): Unable to connect to PostgreSQL server: connection to server at "localhost" (::1), port 5432 failed: FATAL:  role "postgres" does not exist in /Users/angeldejesuschamevera/Documents/inaoe/Inaoe_establecimientos/model/db_connection.php on line 50
-No se pudo conectar a la base de datos PostgreSQL.
+No se pudo conectar a la base de datos PostgreSQL.[2026-07-17 13:53:57] Conexión a BD establecida.
+[2026-07-17 13:53:57] --- PASO 1: Avisos de vencimiento próximo ---
+[2026-07-17 13:53:57] --- PASO 2: Cerrar asignaciones vencidas ---
+[2026-07-17 13:53:57] --- PASO 3: Aviso de renovación de periodo ---
+[2026-07-17 13:53:57] Periodo 'Enero-Julio 2026' termina mañana (2026-07-18). Enviando avisos...
+[2026-07-17 13:53:59] Aviso renovación → 1@gmail.com (espacio ESP-325962)
+[2026-07-17 13:54:01] Aviso renovación → angelchame1@gmail.com (espacio ESP-782311)
+[2026-07-17 13:54:03] Aviso renovación → angelchame18@gmail.com (espacio ESP-325122)
+[2026-07-17 13:54:03] --- PASO 4: Desactivar periodos vencidos ---
+[2026-07-17 13:54:03] --- RESUMEN ---
+[2026-07-17 13:54:03] Asignaciones cerradas : 0
+[2026-07-17 13:54:03] Avisos enviados       : 3
+[2026-07-17 13:54:03] Errores               : 0
+[2026-07-17 13:54:03] Proceso finalizado.

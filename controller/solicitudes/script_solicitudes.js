@@ -10,6 +10,7 @@ $(function () {
     cargarEspacios();
     cargarAsignaciones();
     cargarNivelAcademico();
+    cargarPeriodosDisponibles();
 
     setInterval(function () {
         if ($('.modal.show').length === 0) loadSolicitudes();
@@ -18,15 +19,6 @@ $(function () {
 
 var _LIMITE_VENCIDO       = false;
 var _TIENE_ASIGNACION     = false;  // true si el alumno tiene al menos una asignación activa
-var _FECHA_FIN_ACTIVO     = '';     // fecha_fin del periodo activo actual
-var _RENOVACION_PERMITIDA = false;  // true si faltan <=2 días para que termine el periodo, o ya no hay periodo
-
-function diasRestantesPeriodo() {
-    if (!_FECHA_FIN_ACTIVO) return null;
-    var hoy = new Date(); hoy.setHours(0,0,0,0);
-    var fin = new Date(_FECHA_FIN_ACTIVO + 'T00:00:00');
-    return Math.round((fin - hoy) / 86400000);
-}
 
 function cargarNivelAcademico() {
     $.ajax({
@@ -36,32 +28,14 @@ function cargarNivelAcademico() {
         data: { action: 6 },
         success: function (res) {
             _NIVEL_USUARIO    = String((res && res.nivel) ? res.nivel : '').toLowerCase();
-            _FECHA_FIN_ACTIVO = String((res && res.fecha_fin_activo) ? res.fecha_fin_activo : '');
 
             var fechaLimite = String((res && res.fecha_limite) ? res.fecha_limite : '');
             var hoy = new Date().toISOString().slice(0,10);
             _LIMITE_VENCIDO = fechaLimite && fechaLimite < hoy;
 
-            // Renovación permitida: faltan 2 días o menos para que termine el periodo activo,
-            // o ya no hay ningún periodo activo configurado.
-            var dias = diasRestantesPeriodo();
-            _RENOVACION_PERMITIDA = (dias === null) || (dias <= 2);
-
-            var $tabRenov = $('.nav-tab-gov[onclick*="renovacion"]');
-            if (!_RENOVACION_PERMITIDA) {
-                var finFmt = _FECHA_FIN_ACTIVO.split('-').reverse().join('/');
-                var msgRenov = 'La renovación solo está disponible cuando falten 2 días o menos para que termine '
-                    + 'el periodo. El periodo actual termina el ' + finFmt + ' (' + dias + ' días restantes).';
-                $tabRenov.attr('data-bloqueado', msgRenov).css({ opacity: '.45', cursor: 'not-allowed' });
-                $('#renov-limite-texto').text(msgRenov);
-                $('#renov-limite-aviso').show();
-            } else {
-                $tabRenov.removeAttr('data-bloqueado').css({ opacity: '1', cursor: 'pointer' });
-            }
-
             // Mostrar aviso si el límite académico ya venció
             if (_LIMITE_VENCIDO) {
-                var nivelLabel = (_NIVEL_USUARIO.indexOf('maestr') !== -1) ? 'Maestría (3 años)' : 'Doctorado (5 años)';
+                var nivelLabel = (_NIVEL_USUARIO.indexOf('especialidad') !== -1) ? 'Especialidad (1 año)' : ((_NIVEL_USUARIO.indexOf('maestr') !== -1) ? 'Maestría (3 años)' : 'Doctorado (5 años)');
                 var txt = 'Tu tiempo límite de ' + nivelLabel + ' venció el ' + fechaLimite + '. Ya no puedes solicitar ni renovar espacios.';
                 $('#nuevo-limite-texto').text(txt);
                 $('#nuevo-limite-aviso').show();
@@ -229,6 +203,23 @@ $(document).on('change', '.sel-edificio-nuevo', function () {
 });
 
 
+function cargarPeriodosDisponibles() {
+    $.ajax({
+        url: _CTRL, type: 'POST', dataType: 'JSON',
+        data: { action: 7 },
+        success: function (data) {
+            var periodos = data || [];
+            var opts = '<option value="">— Seleccionar —</option>';
+            $.each(periodos, function (i, p) {
+                opts += '<option value="' + p.id + '">' + p.nombre_periodo + ' ' + p.anio + '</option>';
+            });
+            var hayPeriodos = periodos.length > 0;
+            $('.sel-periodo').html(opts).prop('disabled', !hayPeriodos);
+            $('#nuevo-periodo-vacio, #renov-periodo-vacio').toggleClass('d-none', hayPeriodos);
+        }
+    });
+}
+
 function cargarAsignaciones() {
     $.ajax({
         url: _CTRL, type: 'POST', dataType: 'JSON',
@@ -260,25 +251,26 @@ function enviarSolicitud(tipo) {
     if (tipo === 'nueva_asignacion') {
         if (_LIMITE_VENCIDO) { toastr.error('Tu tiempo límite académico ha vencido. No puedes solicitar espacios.'); return; }
         data.id_espacio_solicitado = $('#nuevo-id-espacio').val();
+        data.id_periodo    = $('#nuevo-id-periodo').val();
         data.fecha_inicio  = new Date().toISOString().slice(0, 10);
-        data.fecha_fin     = '';
         data.hora_inicio   = null;
         data.hora_fin      = null;
         data.motivo        = '';
         if (!data.id_espacio_solicitado) { toastr.warning('Selecciona un espacio.'); return; }
+        if (!data.id_periodo) { toastr.warning('Selecciona un periodo.'); return; }
         if (!$('#nuevo-acepta').is(':checked')) { toastr.warning('Debe aceptar los términos.'); return; }
     } else if (tipo === 'renovacion') {
         if (_LIMITE_VENCIDO) { toastr.error('Tu tiempo límite académico ha vencido. No puedes renovar espacios.'); return; }
-        if (!_RENOVACION_PERMITIDA) { toastr.error('La renovación solo está disponible cuando falten 2 días o menos para que termine el periodo.'); return; }
         var sel = $('#renov-asignacion');
         data.id_asignacion_origen      = sel.val();
         data.id_espacio_solicitado     = sel.find(':selected').data('espacio');
+        data.id_periodo    = $('#renov-id-periodo').val();
         data.fecha_inicio  = new Date().toISOString().slice(0, 10);
-        data.fecha_fin     = '';
         data.hora_inicio   = null;
         data.hora_fin      = null;
         data.motivo        = $('#renov-motivo').val();
         if (!data.id_asignacion_origen) { toastr.warning('Selecciona la asignación a renovar.'); return; }
+        if (!data.id_periodo) { toastr.warning('Selecciona un periodo.'); return; }
         if (!$('#renov-acepta').is(':checked')) { toastr.warning('Debe aceptar los términos.'); return; }
     } else if (tipo === 'cancelacion') {
         var selC = $('#cancel-asignacion');

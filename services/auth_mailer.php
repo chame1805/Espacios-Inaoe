@@ -5,6 +5,11 @@ use PHPMailer\PHPMailer\Exception;
 require_once __DIR__ . '/../vendor/autoload.php';
 
 function auth_send_email($to, $subject, $bodyHtml, $bodyText = '') {
+    if (empty($_ENV['SMTP_PASS'])) {
+        error_log('SMTP_PASS no está configurada en .env; no se puede enviar correo.');
+        return ['success' => false, 'message' => 'Configuración SMTP incompleta.'];
+    }
+
     $mail = new PHPMailer(true);
     try {
         // Configuración exactamente igual que en el diagnóstico que funciona
@@ -17,7 +22,7 @@ function auth_send_email($to, $subject, $bodyHtml, $bodyText = '') {
         $mail->SMTPSecure = PHPMailer::ENCRYPTION_STARTTLS;
         $mail->SMTPAuth = true;
         $mail->Username = $_ENV['SMTP_USER'] ?? 'angelchame6@gmail.com';
-        $mail->Password = $_ENV['SMTP_PASS'] ?? 'mtpxfnciyeljyffi';
+        $mail->Password = $_ENV['SMTP_PASS'];
 
         // Configuración adicional para resolver problemas SSL en Windows
         $mail->SMTPOptions = array(

@@ -1,8 +1,7 @@
 <?php
 	date_default_timezone_set("America/Mexico_City");
-	require_once  '../../model/db_connection.php';
 
-	class login {
+	class login extends \Model {
 
 		private function validatePasswordPolicy($password) {
 			return preg_match('/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/', $password) === 1;
@@ -107,11 +106,9 @@
 
 		function loginUser($correo, $password) {
 			session_start();
-			$con    = new DBconnection();
-			$con->openDB();
 			$correo = strtolower(trim($correo));
 
-			$res = $con->queryParams(
+			$res = $this->queryParams(
 				"SELECT u.id_usuario, u.correo_institucional, u.nombre_completo,
 				        u.password_hash, u.activo, u.email_verificado_at, r.nombre AS rol_nombre, r.id_rol
 				 FROM   usuarios u
@@ -123,17 +120,14 @@
 			$row = pg_fetch_assoc($res);
 
 			if (!$row) {
-				$con->closeDB();
 				return json_encode(['success' => false, 'code' => 'USER_NOT_FOUND', 'message' => 'No existe una cuenta con ese correo institucional.']);
 			}
 
 			if (!password_verify($password, $row['password_hash'])) {
-				$con->closeDB();
 				return json_encode(['success' => false, 'code' => 'INVALID_PASSWORD', 'message' => 'La contraseña es incorrecta.']);
 			}
 
 			if (empty($row['email_verificado_at'])) {
-				$con->closeDB();
 				return json_encode(['success' => false, 'code' => 'EMAIL_NOT_VERIFIED', 'message' => 'Debes verificar tu correo institucional antes de iniciar sesión. Revisa tu bandeja de entrada.']);
 			}
 
@@ -144,15 +138,11 @@
 			$_SESSION['id_rol']     = $row['id_rol'];
 
 			$id = intval($row['id_usuario']);
-			$con->query("UPDATE usuarios SET ultimo_acceso = NOW() WHERE id_usuario = $id");
-			$con->closeDB();
+			$this->query("UPDATE usuarios SET ultimo_acceso = NOW() WHERE id_usuario = $id");
 			return json_encode(['success' => true, 'rol' => $row['rol_nombre']]);
 		}
 
 		public function registerAlumno($nombre, $apellidos, $correo, $matricula, $gradoEnCurso, $programa, $ingreso, $password, $telefono = '') {
-			$con = new DBconnection();
-			$con->openDB();
-
 			$nombreCompleto = trim($nombre . ' ' . $apellidos);
 			$correo         = strtolower(trim($correo));
 			$matricula      = trim($matricula);
@@ -162,52 +152,47 @@
 			$telefono       = trim($telefono);
 
 			if ($nombreCompleto === '' || $correo === '' || $matricula === '' || $programa === '' || $fechaIngreso === '' || $grado === '' || $password === '' || $telefono === '') {
-				$con->closeDB();
 				return ['success' => false, 'message' => 'Faltan campos obligatorios.'];
 			}
 
 			if (!filter_var($correo, FILTER_VALIDATE_EMAIL)) {
-				$con->closeDB();
 				return ['success' => false, 'message' => 'Correo institucional inválido.'];
 			}
 
 			if (!$this->validatePasswordPolicy($password)) {
-				$con->closeDB();
 				return ['success' => false, 'message' => 'La contraseña no cumple con el formato requerido (mín. 8 caracteres, 1 mayúscula, 1 minúscula, 1 número).'];
 			}
 
 			$gradosPermitidos = ['maestria', 'doctorado', 'especialidad'];
 			if (!in_array($grado, $gradosPermitidos, true)) {
-				$con->closeDB();
 				return ['success' => false, 'message' => 'Grado inválido.'];
 			}
 
 			// Validar que el programa exista en BD y corresponda al grado seleccionado
-			$progValidRes = $con->queryParams(
+			$progValidRes = $this->queryParams(
 				"SELECT id_programa FROM programas_academicos WHERE nombre_programa = \$1 AND nivel = \$2::nivel_academico AND activo = true LIMIT 1",
 				[$programa, $grado]
 			);
 			if (!$progValidRes || !pg_fetch_assoc($progValidRes)) {
-				$con->closeDB();
 				return ['success' => false, 'message' => 'El programa seleccionado no corresponde al grado indicado.'];
 			}
 
 			// Eliminar usuarios inactivos con el mismo correo o matrícula (restos de soft-delete)
-			$inactRes = $con->queryParams(
+			$inactRes = $this->queryParams(
 				"SELECT id_usuario FROM usuarios
 				 WHERE (LOWER(correo_institucional) = \$1 OR matricula = \$2) AND activo = false",
 				[$correo, $matricula]
 			);
 			while ($inactRow = $inactRes ? pg_fetch_assoc($inactRes) : null) {
 				$oldId = intval($inactRow['id_usuario']);
-				$con->queryParams("UPDATE asignaciones_espacios SET id_aprobado_por = NULL WHERE id_aprobado_por = \$1", [$oldId]);
-				$con->queryParams("UPDATE solicitudes_espacios SET revisado_por = NULL WHERE revisado_por = \$1", [$oldId]);
-				$con->queryParams("DELETE FROM asignaciones_espacios WHERE id_usuario = \$1", [$oldId]);
-				$con->queryParams("DELETE FROM solicitudes_espacios WHERE id_usuario = \$1", [$oldId]);
-				$con->queryParams("DELETE FROM usuarios WHERE id_usuario = \$1", [$oldId]);
+				$this->queryParams("UPDATE asignaciones_espacios SET id_aprobado_por = NULL WHERE id_aprobado_por = \$1", [$oldId]);
+				$this->queryParams("UPDATE solicitudes_espacios SET revisado_por = NULL WHERE revisado_por = \$1", [$oldId]);
+				$this->queryParams("DELETE FROM asignaciones_espacios WHERE id_usuario = \$1", [$oldId]);
+				$this->queryParams("DELETE FROM solicitudes_espacios WHERE id_usuario = \$1", [$oldId]);
+				$this->queryParams("DELETE FROM usuarios WHERE id_usuario = \$1", [$oldId]);
 			}
 
-			$dup = $con->queryParams(
+			$dup = $this->queryParams(
 				"SELECT 1 FROM usuarios
 				 WHERE (LOWER(correo_institucional) = $1 OR matricula = $2)
 				   AND (activo = true OR activation_token_expires_at >= NOW())
@@ -215,18 +200,16 @@
 				[$correo, $matricula]
 			);
 			if ($dup && pg_fetch_assoc($dup)) {
-				$con->closeDB();
 				return ['success' => false, 'message' => 'El correo o la matrícula ya están registrados.'];
 			}
 
-			$rolRes = $con->queryParams("SELECT id_rol FROM roles WHERE nombre = 'alumno' LIMIT 1", []);
+			$rolRes = $this->queryParams("SELECT id_rol FROM roles WHERE nombre = 'alumno' LIMIT 1", []);
 			$rolRow = $rolRes ? pg_fetch_assoc($rolRes) : null;
 			if (!$rolRow) {
-				$con->closeDB();
 				return ['success' => false, 'message' => 'No existe el rol alumno en el sistema.'];
 			}
 
-			$progRes = $con->queryParams(
+			$progRes = $this->queryParams(
 				"SELECT id_programa FROM programas_academicos WHERE nombre_programa = $1 LIMIT 1",
 				[$programa]
 			);
@@ -234,15 +217,14 @@
 			if ($progRow) {
 				$idPrograma = intval($progRow['id_programa']);
 			} else {
-				$insProg = $con->queryParams(
+				$insProg = $this->queryParams(
 					"INSERT INTO programas_academicos (nombre_programa, nivel, activo)
 					 VALUES ($1, $2::nivel_academico, true)
 					 RETURNING id_programa",
 					[$programa, $grado]
 				);
 				if (!$insProg) {
-					$dbError = $con->lastError();
-					$con->closeDB();
+					$dbError = $this->lastError();
 					return ['success' => false, 'message' => $dbError ?: 'No se pudo registrar el programa académico.'];
 				}
 				$progNew    = pg_fetch_assoc($insProg);
@@ -253,7 +235,7 @@
 			$activationToken = bin2hex(random_bytes(32));
 			$hash            = password_hash($password, PASSWORD_BCRYPT);
 
-			$ins = @$con->queryParams(
+			$ins = @$this->queryParams(
 				"INSERT INTO usuarios
 					(matricula, nombre_completo, correo_institucional, password_hash,
 					 id_rol, id_programa, nivel_academico, fecha_ingreso, semestre_actual,
@@ -274,13 +256,11 @@
 			);
 
 			if (!$ins) {
-				$dbError = $con->lastError();
-				$con->closeDB();
+				$dbError = $this->lastError();
 				return ['success' => false, 'message' => $dbError ?: 'No se pudo crear el alumno.'];
 			}
 
 			$row = pg_fetch_assoc($ins);
-			$con->closeDB();
 
 			$mailResult = $this->sendActivationEmail($correo, $nombreCompleto, $activationToken);
 
@@ -303,18 +283,15 @@
 		}
 
 		public function activateAccount($token) {
-			$con   = new DBconnection();
-			$con->openDB();
 			$token = trim($token);
 
 			if ($token === '') {
-				$con->closeDB();
 				return ['success' => false, 'message' => 'Token inválido.'];
 			}
 
 			// Buscar por token sin filtrar por activo ni expiración todavía
 			// (Gmail puede pre-escanear el link y activar la cuenta antes que el usuario)
-			$res = $con->queryParams(
+			$res = $this->queryParams(
 				"SELECT id_usuario, activo, email_verificado_at, activation_token_expires_at
 				 FROM usuarios
 				 WHERE activation_token = $1
@@ -324,7 +301,6 @@
 			$row = $res ? pg_fetch_assoc($res) : null;
 
 			if (!$row) {
-				$con->closeDB();
 				return ['success' => false, 'message' => 'El enlace de activación es inválido o expiró.'];
 			}
 
@@ -333,24 +309,22 @@
 			$yaActivo = ($row['activo'] === true || $row['activo'] === 't');
 			if ($yaActivo) {
 				if (empty($row['email_verificado_at'])) {
-					$con->queryParams(
+					$this->queryParams(
 						"UPDATE usuarios SET email_verificado_at = NOW(), updated_at = NOW() WHERE id_usuario = $1",
 						[intval($row['id_usuario'])]
 					);
 				}
-				$con->closeDB();
 				return ['success' => true, 'message' => 'Tu cuenta ya está activa. Puedes iniciar sesión.'];
 			}
 
 			// Verificar que el token no haya expirado
 			if (!$row['activation_token_expires_at'] || strtotime($row['activation_token_expires_at']) < time()) {
-				$con->closeDB();
 				return ['success' => false, 'message' => 'El enlace de activación expiró.'];
 			}
 
 			// Activar la cuenta; mantener el token por 7 días para que clics repetidos
 			// del usuario también devuelvan éxito (activo=true lo maneja el bloque de arriba)
-			$con->queryParams(
+			$this->queryParams(
 				"UPDATE usuarios
 				 SET activo                       = true,
 				     email_verificado_at          = NOW(),
@@ -360,21 +334,17 @@
 				[intval($row['id_usuario'])]
 			);
 
-			$con->closeDB();
 			return ['success' => true, 'message' => 'Cuenta activada correctamente. Ya puedes iniciar sesión.'];
 		}
 
 		public function requestPasswordReset($correo) {
-			$con    = new DBconnection();
-			$con->openDB();
 			$correo = strtolower(trim($correo));
 
 			if (!filter_var($correo, FILTER_VALIDATE_EMAIL)) {
-				$con->closeDB();
 				return ['success' => true, 'message' => 'Si el correo existe, recibirás instrucciones.'];
 			}
 
-			$res = $con->queryParams(
+			$res = $this->queryParams(
 				"SELECT id_usuario, nombre_completo, correo_institucional
 				 FROM usuarios
 				 WHERE LOWER(correo_institucional) = $1
@@ -384,12 +354,11 @@
 			$row = $res ? pg_fetch_assoc($res) : null;
 
 			if (!$row) {
-				$con->closeDB();
 				return ['success' => true, 'message' => 'Si el correo existe, recibirás instrucciones.'];
 			}
 
 			$resetToken = bin2hex(random_bytes(32));
-			$con->queryParams(
+			$this->queryParams(
 				"UPDATE usuarios
 				 SET reset_token             = $1,
 				     reset_token_expires_at  = NOW() + INTERVAL '60 minute',
@@ -399,21 +368,17 @@
 			);
 
 			$this->sendResetEmail($row['correo_institucional'], $row['nombre_completo'], $resetToken);
-			$con->closeDB();
 			return ['success' => true, 'message' => 'Si el correo existe, recibirás instrucciones.'];
 		}
 
 		public function resetPassword($token, $newPassword) {
-			$con   = new DBconnection();
-			$con->openDB();
 			$token = trim($token);
 
 			if ($token === '' || !$this->validatePasswordPolicy($newPassword)) {
-				$con->closeDB();
 				return ['success' => false, 'message' => 'Token o contraseña inválidos.'];
 			}
 
-			$res = $con->queryParams(
+			$res = $this->queryParams(
 				"SELECT id_usuario
 				 FROM usuarios
 				 WHERE reset_token = $1
@@ -424,12 +389,11 @@
 			$row = $res ? pg_fetch_assoc($res) : null;
 
 			if (!$row) {
-				$con->closeDB();
 				return ['success' => false, 'message' => 'El enlace de recuperación es inválido o expiró.'];
 			}
 
 			$hash = password_hash($newPassword, PASSWORD_BCRYPT);
-			$con->queryParams(
+			$this->queryParams(
 				"UPDATE usuarios
 				 SET password_hash           = $1,
 				     reset_token             = NULL,
@@ -439,7 +403,6 @@
 				[$hash, intval($row['id_usuario'])]
 			);
 
-			$con->closeDB();
 			return ['success' => true, 'message' => 'Contraseña actualizada correctamente.'];
 		}
 	}

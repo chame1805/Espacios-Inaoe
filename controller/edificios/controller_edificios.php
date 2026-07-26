@@ -1,7 +1,12 @@
 <?php
 ini_set('display_errors', '0');
 error_reporting(0);
-require_once '../../model/edificios/model_edificios.php';
+require_once __DIR__ . '/../../vendor/autoload.php';
+require_once __DIR__ . '/../../model/edificios/model_edificios.php';
+
+\Auth::bootstrap();
+\Auth::requireLoginJson();
+\Auth::requireRoleJson('admin');
 
 class edificiosController {
     private $model;
@@ -34,17 +39,19 @@ class edificiosController {
     public function listEdificiosConEspacios() {
         echo json_encode($this->model->listEdificiosConEspacios());
     }
+
 }
 
 $obj = new edificiosController();
+
 if (isset($_POST['action'])) {
     switch (intval($_POST['action'])) {
         case 1: $obj->listEdificios();            break;
-        case 2: $obj->getEdificio();              break;
-        case 3: $obj->saveEdificio();             break;
-        case 4: $obj->updateEdificio();           break;
-        case 5: $obj->deleteEdificio();           break;
-        case 6: $obj->listEdificiosConEspacios(); break;
+        case 2: $obj->getEdificio();               break;
+        case 3: $obj->saveEdificio();              break;
+        case 4: $obj->updateEdificio();            break;
+        case 5: $obj->deleteEdificio();            break;
+        case 6: $obj->listEdificiosConEspacios();  break;
     }
 }
 ?>

@@ -1,0 +1,181 @@
+<mxfile host="app.diagrams.net" modified="2026-07-25T00:00:00.000Z" agent="claude-code" version="24.0.0" type="device">
+  <diagram name="Arquitectura de componentes" id="arq-espacios-inaoe">
+    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1000" pageHeight="1700" math="0" shadow="0" background="#163a5c">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <!-- ===================== BANDAS (agrupadores visuales) ===================== -->
+        <mxCell id="band0" value="CLASES BASE" style="rounded=1;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#5c7896;dashed=1;verticalAlign=top;align=left;spacingLeft=10;spacingTop=6;fontColor=#c3d6e6;fontSize=13;fontStyle=1" vertex="1" parent="1">
+          <mxGeometry x="20" y="20" width="920" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="band1" value="ACCESO — signin" style="rounded=1;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#5c7896;dashed=1;verticalAlign=top;align=left;spacingLeft=10;spacingTop=6;fontColor=#c3d6e6;fontSize=13;fontStyle=1" vertex="1" parent="1">
+          <mxGeometry x="20" y="190" width="920" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="band2" value="USUARIOS" style="rounded=1;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#5c7896;dashed=1;verticalAlign=top;align=left;spacingLeft=10;spacingTop=6;fontColor=#c3d6e6;fontSize=13;fontStyle=1" vertex="1" parent="1">
+          <mxGeometry x="20" y="360" width="920" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="band3" value="EDIFICIOS" style="rounded=1;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#5c7896;dashed=1;verticalAlign=top;align=left;spacingLeft=10;spacingTop=6;fontColor=#c3d6e6;fontSize=13;fontStyle=1" vertex="1" parent="1">
+          <mxGeometry x="20" y="530" width="920" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="band4" value="OFICINAS" style="rounded=1;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#5c7896;dashed=1;verticalAlign=top;align=left;spacingLeft=10;spacingTop=6;fontColor=#c3d6e6;fontSize=13;fontStyle=1" vertex="1" parent="1">
+          <mxGeometry x="20" y="700" width="920" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="band5" value="ESPACIOS + REPORTE DE ALUMNOS — comparten Controller y Model" style="rounded=1;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#5c7896;dashed=1;verticalAlign=top;align=left;spacingLeft=10;spacingTop=6;fontColor=#c3d6e6;fontSize=13;fontStyle=1" vertex="1" parent="1">
+          <mxGeometry x="20" y="870" width="920" height="230" as="geometry" />
+        </mxCell>
+        <mxCell id="band6" value="ASIGNACIONES" style="rounded=1;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#5c7896;dashed=1;verticalAlign=top;align=left;spacingLeft=10;spacingTop=6;fontColor=#c3d6e6;fontSize=13;fontStyle=1" vertex="1" parent="1">
+          <mxGeometry x="20" y="1120" width="920" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="band7" value="SOLICITUDES" style="rounded=1;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#5c7896;dashed=1;verticalAlign=top;align=left;spacingLeft=10;spacingTop=6;fontColor=#c3d6e6;fontSize=13;fontStyle=1" vertex="1" parent="1">
+          <mxGeometry x="20" y="1290" width="920" height="150" as="geometry" />
+        </mxCell>
+
+        <!-- ===================== BASE ===================== -->
+        <mxCell id="base_auth" value="Auth.php&lt;br&gt;requireLogin()&lt;br&gt;requireRole()" style="rounded=1;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#9db8cf;dashed=1;fontColor=#dfeaf5;fontSize=12;align=center;verticalAlign=middle" vertex="1" parent="1">
+          <mxGeometry x="60" y="60" width="220" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="base_ctrl" value="abstract JsonController&lt;br&gt;dispatch(actionMap)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#9db8cf;dashed=1;fontColor=#dfeaf5;fontSize=12;align=center;verticalAlign=middle" vertex="1" parent="1">
+          <mxGeometry x="320" y="60" width="280" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="base_model" value="abstract Model&lt;br&gt;query() / queryParams()" style="rounded=1;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#9db8cf;dashed=1;fontColor=#dfeaf5;fontSize=12;align=center;verticalAlign=middle" vertex="1" parent="1">
+          <mxGeometry x="640" y="60" width="280" height="90" as="geometry" />
+        </mxCell>
+
+        <!-- ===================== ACCESO ===================== -->
+        <mxCell id="acc_view" value="View&lt;br&gt;index.php&lt;br&gt;script_login.js" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#2c5075;strokeColor=#dfeaf5;fontColor=#eaf3fb;fontSize=12;align=center;verticalAlign=middle" vertex="1" parent="1">
+          <mxGeometry x="60" y="230" width="220" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="acc_ctrl" value="controller_login.php&lt;br&gt;(NO extiende JsonController)&lt;br&gt;if/else propio&lt;br&gt;1 loginUser · 2 logOut · 3 registerAlumno&lt;br&gt;GET4 activateAccount · 5/6 reset password" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e2607e;strokeColor=#e2607e;fontColor=#3a0f1c;fontSize=11;align=center;verticalAlign=middle" vertex="1" parent="1">
+          <mxGeometry x="320" y="230" width="280" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="acc_model" value="model_login.php&lt;br&gt;usuarios, roles&lt;br&gt;programas_academicos&lt;br&gt;asignaciones_espacios" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#3f6f9c;strokeColor=#dfeaf5;fontColor=#eaf3fb;fontSize=12;align=center;verticalAlign=middle" vertex="1" parent="1">
+          <mxGeometry x="640" y="230" width="280" height="90" as="geometry" />
+        </mxCell>
+
+        <!-- ===================== USUARIOS ===================== -->
+        <mxCell id="usu_view" value="View&lt;br&gt;usuarios.php&lt;br&gt;cuenta.php / perfil.php" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#2c5075;strokeColor=#dfeaf5;fontColor=#eaf3fb;fontSize=12;align=center;verticalAlign=middle" vertex="1" parent="1">
+          <mxGeometry x="60" y="400" width="220" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="usu_ctrl" value="controller_usuarios.php&lt;br&gt;(NO extiende JsonController)&lt;br&gt;switch propio, 14 acciones&lt;br&gt;listUser, saveUser, updateUser&lt;br&gt;activateUserByAdmin, updateMisDatos" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e2607e;strokeColor=#e2607e;fontColor=#3a0f1c;fontSize=11;align=center;verticalAlign=middle" vertex="1" parent="1">
+          <mxGeometry x="320" y="400" width="280" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="usu_model" value="model_usuarios.php&lt;br&gt;usuarios, roles, programas_academicos&lt;br&gt;expedientes_grado, documentos_expediente&lt;br&gt;validaciones_expediente, historial_tramites&lt;br&gt;notificaciones, reportes" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#3f6f9c;strokeColor=#dfeaf5;fontColor=#eaf3fb;fontSize=11;align=center;verticalAlign=middle" vertex="1" parent="1">
+          <mxGeometry x="640" y="400" width="280" height="90" as="geometry" />
+        </mxCell>
+
+        <!-- ===================== EDIFICIOS ===================== -->
+        <mxCell id="edi_view" value="View&lt;br&gt;edificios.php (admin)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#2c5075;strokeColor=#dfeaf5;fontColor=#eaf3fb;fontSize=12;align=center;verticalAlign=middle" vertex="1" parent="1">
+          <mxGeometry x="60" y="570" width="220" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="edi_ctrl" value="controller_edificios.php&lt;br&gt;extends JsonController&lt;br&gt;acciones 1-6&lt;br&gt;listEdificios, saveEdificio&lt;br&gt;deleteEdificio, listEdificiosConEspacios" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#35608a;strokeColor=#dfeaf5;fontColor=#eaf3fb;fontSize=11;align=center;verticalAlign=middle" vertex="1" parent="1">
+          <mxGeometry x="320" y="570" width="280" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="edi_model" value="model_edificios.php&lt;br&gt;edificios, espacios&lt;br&gt;oficinas, asignaciones_espacios" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#3f6f9c;strokeColor=#dfeaf5;fontColor=#eaf3fb;fontSize=12;align=center;verticalAlign=middle" vertex="1" parent="1">
+          <mxGeometry x="640" y="570" width="280" height="90" as="geometry" />
+        </mxCell>
+
+        <!-- ===================== OFICINAS ===================== -->
+        <mxCell id="ofi_view" value="View&lt;br&gt;oficinas.php (admin)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#2c5075;strokeColor=#dfeaf5;fontColor=#eaf3fb;fontSize=12;align=center;verticalAlign=middle" vertex="1" parent="1">
+          <mxGeometry x="60" y="740" width="220" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="ofi_ctrl" value="controller_oficinas.php&lt;br&gt;extends JsonController&lt;br&gt;acciones 1-8&lt;br&gt;listOficinas, saveOficina&lt;br&gt;getEspaciosDeOficina" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#35608a;strokeColor=#dfeaf5;fontColor=#eaf3fb;fontSize=11;align=center;verticalAlign=middle" vertex="1" parent="1">
+          <mxGeometry x="320" y="740" width="280" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="ofi_model" value="model_oficinas.php&lt;br&gt;oficinas, espacios&lt;br&gt;asignaciones_espacios" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#3f6f9c;strokeColor=#dfeaf5;fontColor=#eaf3fb;fontSize=12;align=center;verticalAlign=middle" vertex="1" parent="1">
+          <mxGeometry x="640" y="740" width="280" height="90" as="geometry" />
+        </mxCell>
+
+        <!-- ===================== ESPACIOS + REPORTE ===================== -->
+        <mxCell id="esp_view1" value="View&lt;br&gt;espacios.php (catálogo)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#2c5075;strokeColor=#dfeaf5;fontColor=#eaf3fb;fontSize=12;align=center;verticalAlign=middle" vertex="1" parent="1">
+          <mxGeometry x="60" y="900" width="220" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="esp_view2" value="View&lt;br&gt;reporte_alumnos.php (admin)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#2c5075;strokeColor=#dfeaf5;fontColor=#eaf3fb;fontSize=12;align=center;verticalAlign=middle" vertex="1" parent="1">
+          <mxGeometry x="60" y="985" width="220" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="esp_ctrl" value="controller_espacios.php&lt;br&gt;extends JsonController&lt;br&gt;acciones 1-11 catálogo&lt;br&gt;acciones 13-22 reporte y periodos&lt;br&gt;listEspacios, saveEspacio&lt;br&gt;listReporteAlumnos, setPeriodoHabilitado" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#35608a;strokeColor=#dfeaf5;fontColor=#eaf3fb;fontSize=11;align=center;verticalAlign=middle" vertex="1" parent="1">
+          <mxGeometry x="320" y="920" width="280" height="170" as="geometry" />
+        </mxCell>
+        <mxCell id="esp_model" value="model_espacios.php&lt;br&gt;espacios, edificios, oficinas&lt;br&gt;asignaciones_espacios&lt;br&gt;periodos, alumno_periodos, usuarios" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#3f6f9c;strokeColor=#dfeaf5;fontColor=#eaf3fb;fontSize=12;align=center;verticalAlign=middle" vertex="1" parent="1">
+          <mxGeometry x="640" y="920" width="280" height="170" as="geometry" />
+        </mxCell>
+
+        <!-- ===================== ASIGNACIONES ===================== -->
+        <mxCell id="asi_view" value="View&lt;br&gt;asignaciones.php" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#2c5075;strokeColor=#dfeaf5;fontColor=#eaf3fb;fontSize=12;align=center;verticalAlign=middle" vertex="1" parent="1">
+          <mxGeometry x="60" y="1160" width="220" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="asi_ctrl" value="controller_asignaciones.php&lt;br&gt;extends JsonController&lt;br&gt;acciones 1-7&lt;br&gt;listAsignaciones, saveAsignacion&lt;br&gt;updateEstado, statsAsignaciones" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#35608a;strokeColor=#dfeaf5;fontColor=#eaf3fb;fontSize=11;align=center;verticalAlign=middle" vertex="1" parent="1">
+          <mxGeometry x="320" y="1160" width="280" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="asi_model" value="model_asignaciones.php&lt;br&gt;asignaciones_espacios, espacios&lt;br&gt;usuarios, periodos&lt;br&gt;alumno_periodos, solicitudes_espacios" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#3f6f9c;strokeColor=#dfeaf5;fontColor=#eaf3fb;fontSize=11;align=center;verticalAlign=middle" vertex="1" parent="1">
+          <mxGeometry x="640" y="1160" width="280" height="90" as="geometry" />
+        </mxCell>
+
+        <!-- ===================== SOLICITUDES ===================== -->
+        <mxCell id="sol_view" value="View&lt;br&gt;solicitudes.php" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#2c5075;strokeColor=#dfeaf5;fontColor=#eaf3fb;fontSize=12;align=center;verticalAlign=middle" vertex="1" parent="1">
+          <mxGeometry x="60" y="1330" width="220" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="sol_ctrl" value="controller_solicitudes.php&lt;br&gt;extends JsonController&lt;br&gt;acciones 1-7&lt;br&gt;saveSolicitud, listSolicitudes&lt;br&gt;updateEstado, listPeriodosDisponibles" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#35608a;strokeColor=#dfeaf5;fontColor=#eaf3fb;fontSize=11;align=center;verticalAlign=middle" vertex="1" parent="1">
+          <mxGeometry x="320" y="1330" width="280" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="sol_model" value="model_solicitudes.php&lt;br&gt;solicitudes_espacios&lt;br&gt;asignaciones_espacios, espacios&lt;br&gt;usuarios, periodos, alumno_periodos" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#3f6f9c;strokeColor=#dfeaf5;fontColor=#eaf3fb;fontSize=11;align=center;verticalAlign=middle" vertex="1" parent="1">
+          <mxGeometry x="640" y="1330" width="280" height="90" as="geometry" />
+        </mxCell>
+
+        <!-- ===================== BASE DE DATOS ===================== -->
+        <mxCell id="db_node" value="PostgreSQL&lt;br&gt;usuarios, roles, programas_academicos&lt;br&gt;edificios, oficinas, espacios&lt;br&gt;asignaciones_espacios, solicitudes_espacios&lt;br&gt;periodos, alumno_periodos&lt;br&gt;expedientes_grado, documentos_expediente&lt;br&gt;validaciones_expediente, historial_tramites&lt;br&gt;notificaciones, reportes" style="shape=cylinder3;whiteSpace=wrap;html=1;fillColor=#dfeaf5;strokeColor=#0f2740;fontColor=#0f2740;fontSize=12;fontStyle=1;align=center;verticalAlign=middle;boundedLbl=1" vertex="1" parent="1">
+          <mxGeometry x="320" y="1460" width="600" height="190" as="geometry" />
+        </mxCell>
+
+        <!-- ===================== FLECHAS View -> Controller -> Model -> DB ===================== -->
+        <mxCell id="e_acc1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#dfeaf5;strokeWidth=1.5;endArrow=block;" edge="1" parent="1" source="acc_view" target="acc_ctrl"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e_acc2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#dfeaf5;strokeWidth=1.5;endArrow=block;" edge="1" parent="1" source="acc_ctrl" target="acc_model"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e_acc3" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#dfeaf5;strokeWidth=1.5;endArrow=block;" edge="1" parent="1" source="acc_model" target="db_node"><mxGeometry relative="1" as="geometry" /></mxCell>
+
+        <mxCell id="e_usu1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#dfeaf5;strokeWidth=1.5;endArrow=block;" edge="1" parent="1" source="usu_view" target="usu_ctrl"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e_usu2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#dfeaf5;strokeWidth=1.5;endArrow=block;" edge="1" parent="1" source="usu_ctrl" target="usu_model"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e_usu3" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#dfeaf5;strokeWidth=1.5;endArrow=block;" edge="1" parent="1" source="usu_model" target="db_node"><mxGeometry relative="1" as="geometry" /></mxCell>
+
+        <mxCell id="e_edi1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#dfeaf5;strokeWidth=1.5;endArrow=block;" edge="1" parent="1" source="edi_view" target="edi_ctrl"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e_edi2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#dfeaf5;strokeWidth=1.5;endArrow=block;" edge="1" parent="1" source="edi_ctrl" target="edi_model"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e_edi3" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#dfeaf5;strokeWidth=1.5;endArrow=block;" edge="1" parent="1" source="edi_model" target="db_node"><mxGeometry relative="1" as="geometry" /></mxCell>
+
+        <mxCell id="e_ofi1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#dfeaf5;strokeWidth=1.5;endArrow=block;" edge="1" parent="1" source="ofi_view" target="ofi_ctrl"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e_ofi2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#dfeaf5;strokeWidth=1.5;endArrow=block;" edge="1" parent="1" source="ofi_ctrl" target="ofi_model"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e_ofi3" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#dfeaf5;strokeWidth=1.5;endArrow=block;" edge="1" parent="1" source="ofi_model" target="db_node"><mxGeometry relative="1" as="geometry" /></mxCell>
+
+        <mxCell id="e_esp1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#dfeaf5;strokeWidth=1.5;endArrow=block;" edge="1" parent="1" source="esp_view1" target="esp_ctrl"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e_esp2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#dfeaf5;strokeWidth=1.5;endArrow=block;" edge="1" parent="1" source="esp_view2" target="esp_ctrl"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e_esp3" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#dfeaf5;strokeWidth=1.5;endArrow=block;" edge="1" parent="1" source="esp_ctrl" target="esp_model"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e_esp4" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#dfeaf5;strokeWidth=1.5;endArrow=block;" edge="1" parent="1" source="esp_model" target="db_node"><mxGeometry relative="1" as="geometry" /></mxCell>
+
+        <mxCell id="e_asi1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#dfeaf5;strokeWidth=1.5;endArrow=block;" edge="1" parent="1" source="asi_view" target="asi_ctrl"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e_asi2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#dfeaf5;strokeWidth=1.5;endArrow=block;" edge="1" parent="1" source="asi_ctrl" target="asi_model"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e_asi3" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#dfeaf5;strokeWidth=1.5;endArrow=block;" edge="1" parent="1" source="asi_model" target="db_node"><mxGeometry relative="1" as="geometry" /></mxCell>
+
+        <mxCell id="e_sol1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#dfeaf5;strokeWidth=1.5;endArrow=block;" edge="1" parent="1" source="sol_view" target="sol_ctrl"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e_sol2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#dfeaf5;strokeWidth=1.5;endArrow=block;" edge="1" parent="1" source="sol_ctrl" target="sol_model"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e_sol3" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#dfeaf5;strokeWidth=1.5;endArrow=block;" edge="1" parent="1" source="sol_model" target="db_node"><mxGeometry relative="1" as="geometry" /></mxCell>
+
+        <!-- ===================== ACOPLAMIENTO ENTRE MODULOS (punteado, rojo) ===================== -->
+        <mxCell id="e_cross1" value="aprobar solicitud escribe en" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#e2607e;strokeWidth=2;dashed=1;endArrow=block;fontColor=#e2607e;fontSize=11;fontStyle=1;labelBackgroundColor=#163a5c;" edge="1" parent="1" source="sol_model" target="asi_model">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="960" y="1375" />
+              <mxPoint x="960" y="1205" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e_cross2" value="setPeriodoHabilitado() filtra" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#e2607e;strokeWidth=2;dashed=1;endArrow=block;fontColor=#e2607e;fontSize=11;fontStyle=1;labelBackgroundColor=#163a5c;" edge="1" parent="1" source="esp_ctrl" target="sol_ctrl">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="240" y="1005" />
+              <mxPoint x="240" y="1375" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
