@@ -35,3 +35,12 @@ function formatFechaMX(fecha) {
     if (partes.length !== 3) return fecha;
     return partes[2] + '/' + partes[1] + '/' + partes[0];
 }
+
+// Alterna un input type="password" a texto plano y viceversa, cambiando también el ícono del ojo.
+// Compartida por todas las vistas con campos de contraseña (cuenta, perfil, usuarios).
+function togglePass(id) {
+    var inp = document.getElementById(id);
+    var ico = document.getElementById('eye-' + id);
+    if (inp.type === 'password') { inp.type = 'text'; ico.classList.replace('fa-eye', 'fa-eye-slash'); }
+    else { inp.type = 'password'; ico.classList.replace('fa-eye-slash', 'fa-eye'); }
+}

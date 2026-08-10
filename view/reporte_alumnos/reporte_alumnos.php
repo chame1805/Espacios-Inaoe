@@ -1,16 +1,9 @@
 <?php
-date_default_timezone_set("America/Mexico_City");
-require_once __DIR__ . '/../../vendor/autoload.php';
-\Auth::bootstrap();
-header("Cache-Control: no-cache, must-revalidate");
-header("Expires: Sat, 26 Jul 1997 05:00:00 GMT");
-
-\Auth::requireLogin('../../index.php');
-\Auth::requireRole('admin', '../home/home.php');
-
-$nombre = $_SESSION['name'] ?? 'Usuario';
-$rol    = $_SESSION['rol']  ?? '';
-$corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
+require_once __DIR__ . '/../components/guard.php';
+$ctx    = view_guard('admin');
+$nombre = $ctx['nombre'];
+$rol    = $ctx['rol'];
+$corto  = $ctx['corto'];
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -223,7 +216,6 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
                                         </div>
                                     </th>
                                     <th>Estatus del estudiante</th>
-                                    <th class="text-center">Historial</th>
                                 </tr>
                             </thead>
                             <tbody id="tbody-reporte-alumnos"></tbody>
@@ -288,45 +280,13 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
     </div>
 </div>
 
-<!-- MODAL HISTORIAL DE PERIODOS POR ALUMNO -->
-<div class="modal fade" id="modalHistorialPeriodos" tabindex="-1" role="dialog">
-    <div class="modal-dialog modal-dialog-centered modal-lg" role="document">
-        <div class="modal-content">
-            <div class="modal-header" style="background:#1a1a2e;color:#fff;">
-                <h5 class="modal-title"><i class="fas fa-history mr-2"></i>Historial de Periodos — <span id="hist-nombre-alumno"></span></h5>
-                <button type="button" class="close text-white" data-dismiss="modal"><span>&times;</span></button>
-            </div>
-            <div class="modal-body">
-                <div id="hist-resumen" class="alert alert-secondary py-2 px-3 mb-3" style="font-size:13px;"></div>
-                <div class="table-responsive">
-                    <table class="table table-bordered table-sm mb-0">
-                        <thead style="background:#691C32;color:#fff;">
-                            <tr>
-                                <th>Periodo</th>
-                                <th class="text-center">Año</th>
-                                <th class="text-center">Estado periodo</th>
-                                <th class="text-center">Renovó</th>
-                            </tr>
-                        </thead>
-                        <tbody id="tbody-historial-periodos">
-                            <tr><td colspan="4" class="text-center text-muted">Cargando...</td></tr>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btnCancel" data-dismiss="modal">Cerrar</button>
-            </div>
-        </div>
-    </div>
-</div>
-
 <script src="../../vendor/js/jquery-3.6.0.min.js"></script>
 <script src="../../vendor/js/popper.min.js"></script>
 <script src="../../vendor/js/bootstrap.min.js"></script>
 <script src="../../vendor/js/bootbox.min.js"></script>
 <script src="../../vendor/js/toastr.min.js"></script>
 <script src="../../assets/js/sidebar.js"></script>
+<script src="../../assets/js/render/reporte_alumnos.js?v=<?= time() ?>"></script>
 <script src="../../controller/reporte_alumnos/script_reporte_alumnos.js?v=<?= time() ?>"></script>
 </body>
 </html>

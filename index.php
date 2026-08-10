@@ -1,12 +1,10 @@
-<?php 
-require_once 'vendor/autoload.php';
-$dotenv = Dotenv\Dotenv::createImmutable(__DIR__);
-$dotenv->load();
+<?php
+require_once __DIR__ . '/bootstrap.php';
 
 \Auth::bootstrap();
 if(isset($_SESSION['username']) && !isset($_GET['activation']))
 {
-	header("Location: view/home/home.php");
+	header("Location: view/inicio/inicio.php");
 	exit();
 }
 ?>
@@ -21,7 +19,7 @@ if(isset($_SESSION['username']) && !isset($_GET['activation']))
 	<link rel="stylesheet" href="./assets/css/navLogin.css">
 	<link rel="stylesheet" href="vendor/css/fontawesome.all.min.css" />
 </head>
-<body>
+<body data-activation="<?= htmlspecialchars($_GET['activation'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
 
 <nav class="navbar">
         <div class="container-fluid">
@@ -60,6 +58,7 @@ if(isset($_SESSION['username']) && !isset($_GET['activation']))
 <div class="containerLogin">
 			<div style="width: 50%; margin: auto; margin-top: 10vh;">
 				<form id="login-form" style="background-color: with; border: 2px solid black;">
+						<input type="hidden" id="csrf_token" value="<?= htmlspecialchars(\Auth::csrfToken(), ENT_QUOTES, 'UTF-8') ?>">
 					<h4 class="text-center" style="background:  with; color: black; padding: 10px;">Inicio de sesión</h4>
 
 					<div align="center" style="padding-top: 10px;">
@@ -173,7 +172,7 @@ if(isset($_SESSION['username']) && !isset($_GET['activation']))
 						</div>
 					</div>
 					<div class="form-group d-flex justify-content-center">
-						<div class="g-recaptcha" data-sitekey="<?= htmlspecialchars($_ENV['RECAPTCHA_SITE_KEY'] ?? getenv('RECAPTCHA_SITE_KEY') ?: '', ENT_QUOTES, 'UTF-8') ?>"></div>
+						<div class="g-recaptcha" data-sitekey="<?= htmlspecialchars(env_get('RECAPTCHA_SITE_KEY', ''), ENT_QUOTES, 'UTF-8') ?>"></div>
 					</div>
 				</div>
 				<div class="modal-footer">
@@ -244,54 +243,14 @@ if(isset($_SESSION['username']) && !isset($_GET['activation']))
 <?php endif; ?>
 
 <!-- Scripts al final del body, jQuery UNA SOLA VEZ -->
-<script src="vendor/js/jquery-3.6.0.min.js"></script></script>
+<script src="vendor/js/jquery-3.6.0.min.js"></script>
 <script src="vendor/js/popper.min.js"></script>
 <script src="vendor/js/bootstrap.min.js"></script>
 <script src="vendor/js/bootbox.min.js"></script>
+<script src="vendor/js/fontawesome.all.min.js"></script>
+<script src="assets/js/sidebar.js"></script>
 <script src="https://www.google.com/recaptcha/api.js" async defer></script>
+<script src="assets/js/render/login.js?v=<?= time() ?>"></script>
 <script src="controller/signin/script_login.js?v=<?= time() ?>"></script>
-<script src="vendor/js/fontawesome.all.min.js"></script></script>
-
-<script>
-	$(document).ready(function() {
-		var activation = '<?= htmlspecialchars($_GET['activation'] ?? '', ENT_QUOTES, 'UTF-8') ?>';
-		if (activation === 'success') {
-			bootbox.alert({
-				closeButton: false,
-				title: 'Cuenta activada',
-				message: 'Tu cuenta se activó correctamente. Ya puedes iniciar sesión.',
-				buttons: { ok: { label: 'ok', className: 'btn-success' } }
-			});
-		}
-		if (activation === 'error') {
-			bootbox.alert({
-				closeButton: false,
-				title: 'Enlace inválido',
-				message: 'El enlace de activación es inválido o expiró.',
-				buttons: { ok: { label: 'ok', className: 'btn-danger' } }
-			});
-		}
-
-		var resetToken = $('#reset-token').val();
-		if (resetToken) {
-			$('#modalResetPassword').modal('show');
-		}
-
-		window.togglePass = function(id) {
-			var inp = document.getElementById(id);
-			var ico = document.getElementById('eye-' + id);
-			if (inp.type === 'password') { inp.type = 'text'; ico.classList.replace('fa-eye', 'fa-eye-slash'); }
-			else { inp.type = 'password'; ico.classList.replace('fa-eye-slash', 'fa-eye'); }
-		};
-
-		function disableBack() {
-			window.history.forward();
-		}
-		window.onload = disableBack();
-		window.onpageshow = function(e) {
-			if (e.persisted) disableBack();
-		}
-	});
-</script>
 </body>
 </html>

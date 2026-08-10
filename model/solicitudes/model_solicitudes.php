@@ -1,14 +1,56 @@
 <?php
-date_default_timezone_set("America/Mexico_City");
+date_default_timezone_set("America/Mexico_City"); // fija la zona horaria de PHP para que coincida con la de la BD
 
-class solicitudes extends \Model {
+// Modelo de acceso a datos del módulo "solicitudes": flujo alumno-pide / admin-aprueba para nueva
+// asignación, renovación y cancelación de un espacio. Aquí vive toda la lógica de negocio de qué
+// pasa con asignaciones, espacios y periodos cuando una solicitud se aprueba, rechaza o cancela.
+class solicitudes
+{
+    private ?\DBconnection $connection = null; // conexión a BD, se crea perezosamente en el primer uso
 
+    // Abre la conexión a BD la primera vez que se necesita, y reutiliza la misma instancia después.
+    private function db(): \DBconnection
+    {
+        if ($this->connection === null) {
+            $this->connection = new \DBconnection();
+            $this->connection->openDB();
+        }
+        return $this->connection;
+    }
+
+    // Atajo protegido para ejecutar SQL sin parámetros.
+    protected function query(string $sql)
+    {
+        return $this->db()->query($sql);
+    }
+
+    // Atajo protegido para ejecutar SQL parametrizado ($1, $2, ...).
+    protected function queryParams(string $sql, array $params)
+    {
+        return $this->db()->queryParams($sql, $params);
+    }
+
+    // Atajo protegido para escapar un string antes de interpolarlo a mano en SQL.
+    protected function escape(string $value): string
+    {
+        return $this->db()->escape($value);
+    }
+
+    // Atajo protegido para leer el último error de Postgres.
+    protected function lastError(): string
+    {
+        return $this->db()->lastError();
+    }
+
+    // Cuenta cuántas solicitudes están en estado 'pendiente' (para el badge de notificaciones del admin).
     public function countPendientes() {
         $res = $this->query("SELECT COUNT(*) AS n FROM solicitudes_espacios WHERE estado = 'pendiente'");
         $row = $res ? pg_fetch_assoc($res) : false;
         return $row ? intval($row['n']) : 0;
     }
 
+    // Trae el periodo que debe usarse para nuevas solicitudes/renovaciones: prioriza el "próximo" si
+    // existe (el alumno renueva pensando en el siguiente periodo), si no cae al "activo".
     private function getPeriodoActivoInfo() {
         // Si hay un periodo próximo, úsalo para renovaciones (el alumno renueva para el siguiente)
         // Si no, usa el activo actual
@@ -20,24 +62,26 @@ class solicitudes extends \Model {
              LIMIT 1"
         );
         $row = $res ? pg_fetch_assoc($res) : null;
-        if (!$row) return null;
+        if (!$row) return null; // no hay ningún periodo configurado
         return [
             'id'             => intval($row['id']),
             'nombre_periodo' => $row['nombre_periodo'],
             'anio'           => intval($row['anio']),
             'fecha_inicio'   => $row['fecha_inicio'],
             'fecha_fin'      => $row['fecha_fin'],
-            'es_proximo'     => $row['proximo'] === 't',
+            'es_proximo'     => $row['proximo'] === 't', // normaliza el boolean de Postgres
         ];
     }
 
+    // Calcula la fecha límite académica de un alumno según su nivel y en qué mitad del año ingresó:
+    // especialidad = 2 periodos, maestría = 7 periodos, doctorado (default) = 10 periodos.
     private function calcularFechaLimiteAcademico($fechaIngreso, $nivel) {
-        if (!$fechaIngreso) return null;
+        if (!$fechaIngreso) return null; // sin fecha de ingreso no se puede calcular
         $nivelLower      = strtolower($nivel);
         $isEspecialidad  = strpos($nivelLower, 'especialidad') !== false;
-        $isMaestria      = strpos($nivelLower, 'maestr') !== false;
-        $month = (int) date('m', strtotime($fechaIngreso));
-        $year  = (int) date('Y', strtotime($fechaIngreso));
+        $isMaestria      = strpos($nivelLower, 'maestr') !== false; // cubre "maestria" y "maestría"
+        $month = (int) date('m', strtotime($fechaIngreso)); // mes de ingreso
+        $year  = (int) date('Y', strtotime($fechaIngreso)); // año de ingreso
         if ($isEspecialidad) {
             // 2 periodos (1 año): si empieza Ene-Jul, el 2° termina Dic 31 del mismo año
             // si empieza Ago-Dic, el 2° termina Jul 31 del año+1
@@ -53,6 +97,8 @@ class solicitudes extends \Model {
         }
     }
 
+	// Trae toda la info académica de un usuario necesaria para el flujo de solicitudes: nivel, fecha
+	// límite, periodo vigente y sus fechas — usado para pintar el formulario de solicitud del alumno.
 	public function getNivelAcademicoUsuario($id_usuario) {
 		$res = $this->queryParams(
 			"SELECT nivel_academico::text AS nivel, fecha_ingreso FROM usuarios WHERE id_usuario = $1 LIMIT 1",
@@ -61,10 +107,10 @@ class solicitudes extends \Model {
 		$row = $res ? pg_fetch_assoc($res) : null;
         $nivel        = strtolower(trim($row['nivel'] ?? ''));
         $fechaIngreso = $row['fecha_ingreso'] ?? null;
-        $maxPeriodos  = strpos($nivel, 'especialidad') !== false ? 2 : ((strpos($nivel, 'maestr') !== false) ? 7 : 10);
+        $maxPeriodos  = strpos($nivel, 'especialidad') !== false ? 2 : ((strpos($nivel, 'maestr') !== false) ? 7 : 10); // tope de periodos según nivel
         $fechaLimite  = $this->calcularFechaLimiteAcademico($fechaIngreso, $nivel);
 
-        $periodo = $this->getPeriodoActivoInfo();
+        $periodo = $this->getPeriodoActivoInfo(); // periodo vigente (próximo o activo)
 
         // Fecha de fin del periodo vigente (el que esté por terminar primero entre activo
         // y próximo) — para validar ventana de renovación igual sin importar cuál de los
@@ -90,6 +136,9 @@ class solicitudes extends \Model {
 	}
 
 
+    // Vence automáticamente las asignaciones cuya fecha_fin ya pasó: las marca 'vencido', vence la
+    // solicitud aprobada correspondiente, libera el espacio y le quita el "Sí" del periodo al alumno.
+    // Se ejecuta en cada carga de página como respaldo al cron (scripts/procesar_vencimientos.php).
     public function limpiarAsignacionesVencidas() {
         // Los periodos ya NO se desactivan solos por fecha — eso ahora solo lo hace el
         // admin a mano con el botón Activar/Desactivar periodo (ver setPeriodoHabilitado).
@@ -103,14 +152,14 @@ class solicitudes extends \Model {
              WHERE a.estado_asignacion = 'aprobado'
                AND a.fecha_fin < CURRENT_DATE"
         );
-        $espacios  = [];
-        $usuarios  = [];
-        while ($row = pg_fetch_assoc($res)) {
+        $espacios  = []; // ids de espacios a liberar
+        $usuarios  = []; // ids de usuarios a los que quitarles el "Sí" del periodo
+        while ($row = pg_fetch_assoc($res)) { // recolecta todos antes de modificar nada
             $espacios[] = intval($row['id_espacio']);
             $usuarios[] = intval($row['id_usuario']);
         }
 
-        if (!empty($espacios)) {
+        if (!empty($espacios)) { // solo hace el trabajo si hay algo vencido
             // Paso 3: marcar asignaciones como vencidas
             $this->query(
                 "UPDATE asignaciones_espacios
@@ -130,14 +179,14 @@ class solicitudes extends \Model {
                    )"
             );
             // Paso 5: liberar espacios
-            foreach ($espacios as $espId) {
+            foreach ($espacios as $espId) { // uno por uno, ya que cada uno necesita su propio parámetro
                 $this->queryParams(
                     "UPDATE espacios SET estado_actual = 'disponible' WHERE id_espacio = \$1",
                     [$espId]
                 );
             }
             // Paso 6: ya no tienen espacio, se les quita el "Sí" del periodo.
-            foreach (array_unique($usuarios) as $idUsr) {
+            foreach (array_unique($usuarios) as $idUsr) { // unique para no repetir el mismo usuario dos veces
                 $this->queryParams(
                     "UPDATE alumno_periodos SET asistio = false
                      WHERE id_usuario = \$1
@@ -148,6 +197,8 @@ class solicitudes extends \Model {
         }
     }
 
+    // Trae y marca como "enviados" los avisos de vencimiento de UN alumno específico (asignaciones
+    // que vencen hoy o mañana). Usado cuando el alumno abre su sesión (respaldo del aviso por correo).
     public function getAvisosRenovacion($id_usuario) {
         // Crear columna de control si no existe (idempotente)
         $this->query(
@@ -205,7 +256,7 @@ class solicitudes extends \Model {
         );
         $periodo = $resPeriodo ? pg_fetch_assoc($resPeriodo) : null;
 
-        if (!$periodo) {
+        if (!$periodo) { // no hay ningún periodo por vencer que necesite aviso
             return [];
         }
 
@@ -231,7 +282,7 @@ class solicitudes extends \Model {
 
         $avisos = [];
         while ($row = pg_fetch_assoc($res)) {
-            $row['fecha_fin']      = $periodo['fecha_fin'];
+            $row['fecha_fin']      = $periodo['fecha_fin']; // sobreescribe con la fecha del periodo (no la del espacio)
             $row['nombre_periodo'] = $periodo['nombre_periodo'] . ' ' . $periodo['anio'];
             $avisos[] = $row;
         }
@@ -239,6 +290,7 @@ class solicitudes extends \Model {
         return $avisos;
     }
 
+    // Lista solicitudes: si el rol es "alumno" solo trae las suyas, si no (admin) trae todas.
     public function listSolicitudes($id_usuario = 0, $rol = '') {
         $baseSelect = "SELECT s.id_solicitud,
                         s.tipo_solicitud,
@@ -265,12 +317,12 @@ class solicitudes extends \Model {
                  LEFT JOIN oficinas o   ON o.id_oficina  = e.id_oficina
                  LEFT JOIN usuarios r   ON r.id_usuario  = s.revisado_por";
 
-        if ($rol === 'alumno') {
+        if ($rol === 'alumno') { // el alumno solo ve sus propias solicitudes
             $res = $this->queryParams(
                 $baseSelect . " WHERE s.id_usuario = \$1 ORDER BY s.created_at DESC",
                 [intval($id_usuario)]
             );
-        } else {
+        } else { // admin: ve todas las solicitudes de todos
             $res = $this->query($baseSelect . " ORDER BY s.created_at DESC");
         }
         $data = [];
@@ -280,18 +332,20 @@ class solicitudes extends \Model {
         return $data;
     }
 
+    // Crea una solicitud nueva (nueva_asignacion, renovacion o cancelacion), validando límite
+    // académico y que no haya duplicados pendientes/aprobados para el mismo alumno/espacio/periodo.
     public function saveSolicitud($id_usuario, $id_espacio, $id_asignacion_origen,
                                    $tipo, $fecha_inicio, $fecha_fin,
                                    $hora_inicio, $hora_fin, $motivo, $notas, $id_periodo = null) {
-        $this->query("ALTER TABLE solicitudes_espacios ADD COLUMN IF NOT EXISTS id_periodo INTEGER REFERENCES periodos(id)");
-        $this->query("ALTER TABLE periodos ADD COLUMN IF NOT EXISTS habilitado BOOLEAN DEFAULT FALSE");
+        $this->query("ALTER TABLE solicitudes_espacios ADD COLUMN IF NOT EXISTS id_periodo INTEGER REFERENCES periodos(id)"); // migración perezosa
+        $this->query("ALTER TABLE periodos ADD COLUMN IF NOT EXISTS habilitado BOOLEAN DEFAULT FALSE"); // migración perezosa
 
         // Ya no hay validación de fechas para poder registrarse o renovar: la única
         // condición es que el periodo elegido esté habilitado por el admin (ver
         // setPeriodoHabilitado / botón Activar periodo en el reporte de alumnos).
 
         // Validar límite académico por periodos (Maestría=6, Doctorado=10)
-        if (in_array($tipo, ['nueva_asignacion', 'renovacion'])) {
+        if (in_array($tipo, ['nueva_asignacion', 'renovacion'])) { // la cancelación no tiene límite académico que validar
             $userRes = $this->queryParams(
                 "SELECT nivel_academico::text AS nivel, fecha_ingreso FROM usuarios WHERE id_usuario = \$1 LIMIT 1",
                 [intval($id_usuario)]
@@ -302,7 +356,7 @@ class solicitudes extends \Model {
                 $maxPeriodos = strpos($nivel, 'especialidad') !== false ? 2 : ((strpos($nivel, 'maestr') !== false) ? 7 : 10);
                 $fechaLimite = $this->calcularFechaLimiteAcademico($userRow['fecha_ingreso'], $nivel);
                 $nivelLabel  = $maxPeriodos === 2 ? 'Especialidad (2 periodos)' : ($maxPeriodos === 7 ? 'Maestría (7 periodos)' : 'Doctorado (10 periodos)');
-                if ($fechaLimite && $fechaLimite < date('Y-m-d')) {
+                if ($fechaLimite && $fechaLimite < date('Y-m-d')) { // el alumno ya rebasó su límite académico
                     return ['success' => false, 'message' => "Tu límite académico de $nivelLabel venció el $fechaLimite. Ya no puedes solicitar ni renovar espacios."];
                 }
             }
@@ -319,7 +373,7 @@ class solicitudes extends \Model {
                  LIMIT 1",
                 [intval($id_usuario)]
             );
-            if ($dupAsig && pg_fetch_assoc($dupAsig)) {
+            if ($dupAsig && pg_fetch_assoc($dupAsig)) { // ya tiene un espacio vigente
                 return ['success' => false, 'message' => 'Ya tienes un espacio asignado activo. No puedes solicitar otro.'];
             }
 
@@ -333,7 +387,7 @@ class solicitudes extends \Model {
                  LIMIT 1",
                 [intval($id_usuario), intval($id_espacio)]
             );
-            if ($dupSol && pg_fetch_assoc($dupSol)) {
+            if ($dupSol && pg_fetch_assoc($dupSol)) { // ya mandó una solicitud igual que sigue pendiente
                 return ['success' => false, 'message' => 'Ya tienes una solicitud pendiente para ese espacio. Espera a que sea aprobada o rechazada.'];
             }
         }
@@ -349,7 +403,7 @@ class solicitudes extends \Model {
                  LIMIT 1",
                 [intval($id_usuario), intval($id_asignacion_origen)]
             );
-            if ($dupRenov && pg_fetch_assoc($dupRenov)) {
+            if ($dupRenov && pg_fetch_assoc($dupRenov)) { // ya hay una renovación pendiente para esa misma asignación
                 return ['success' => false, 'message' => 'Ya tienes una solicitud de renovación pendiente para ese espacio. Espera a que sea procesada.'];
             }
         }
@@ -365,23 +419,35 @@ class solicitudes extends \Model {
                  LIMIT 1",
                 [intval($id_usuario), intval($id_asignacion_origen)]
             );
-            if ($dupCan && pg_fetch_assoc($dupCan)) {
+            if ($dupCan && pg_fetch_assoc($dupCan)) { // ya hay una cancelación pendiente para esa misma asignación
                 return ['success' => false, 'message' => 'Ya tienes una solicitud de cancelación pendiente para ese espacio. Espera a que sea procesada.'];
             }
         }
 
 		$idPeriodoValidado = null;
-		if ($tipo === 'nueva_asignacion' || $tipo === 'renovacion') {
+		if ($tipo === 'nueva_asignacion' || $tipo === 'renovacion') { // la cancelación no necesita periodo
 			$periodoRes = $this->queryParams(
 				"SELECT id, fecha_fin FROM periodos WHERE id = $1 AND (activo = true OR proximo = true) AND habilitado = true LIMIT 1",
 				[intval($id_periodo)]
 			);
 			$periodoRow = $periodoRes ? pg_fetch_assoc($periodoRes) : null;
-			if (!$periodoRow) {
+			if (!$periodoRow) { // el periodo elegido no existe, no está vigente, o el admin no lo habilitó
 				return ['success' => false, 'message' => 'Selecciona un periodo válido. El administrador debe activarlo primero.'];
 			}
 			$idPeriodoValidado = intval($periodoRow['id']);
-			$fecha_fin = $periodoRow['fecha_fin'];
+			$fecha_fin = $periodoRow['fecha_fin']; // la fecha_fin real la determina el periodo, no lo que mandó el frontend
+
+			// Bloquear si el alumno ya tiene una asignación/renovación APROBADA para ese
+			// mismo periodo. El chequeo de "pendiente/en_revision" de arriba no alcanza a
+			// cubrir este caso: una vez aprobada, la solicitud original ya no está pendiente,
+			// así que sin esto se podía volver a renovar el mismo periodo ya renovado.
+			$yaAsistioRes = $this->queryParams(
+				"SELECT 1 FROM alumno_periodos WHERE id_usuario = $1 AND id_periodo = $2 AND asistio = true LIMIT 1",
+				[intval($id_usuario), $idPeriodoValidado]
+			);
+			if ($yaAsistioRes && pg_fetch_assoc($yaAsistioRes)) { // ya tiene marcado "Sí" en ese periodo
+				return ['success' => false, 'message' => 'Ya tienes una asignación o renovación aprobada para ese periodo. No puedes solicitarlo de nuevo.'];
+			}
 		}
         $res = $this->queryParams(
             "INSERT INTO solicitudes_espacios
@@ -392,21 +458,21 @@ class solicitudes extends \Model {
              VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,true,$11)
              RETURNING id_solicitud",
             [
-                intval($id_usuario),
-                $id_espacio    ? intval($id_espacio)         : null,
-                $id_asignacion_origen ? intval($id_asignacion_origen) : null,
-                $tipo,
-                $fecha_inicio ?: null,
-                $fecha_fin    ?: null,
-                $hora_inicio  ?: null,
-                $hora_fin     ?: null,
-                mb_strtoupper(trim($motivo ?? ''), 'UTF-8'),
-                trim($notas   ?? ''),
-                $idPeriodoValidado
+                intval($id_usuario), // $1
+                $id_espacio    ? intval($id_espacio)         : null, // $2: opcional (cancelación puede no traer espacio nuevo)
+                $id_asignacion_origen ? intval($id_asignacion_origen) : null, // $3: solo aplica a renovación/cancelación
+                $tipo, // $4
+                $fecha_inicio ?: null, // $5
+                $fecha_fin    ?: null, // $6
+                $hora_inicio  ?: null, // $7
+                $hora_fin     ?: null, // $8
+                mb_strtoupper(trim($motivo ?? ''), 'UTF-8'), // $9: motivo normalizado a mayúsculas
+                trim($notas   ?? ''), // $10
+                $idPeriodoValidado // $11
             ]
         );
-        if ($res) {
-            $row = pg_fetch_assoc($res);
+        if ($res) { // la inserción tuvo éxito
+            $row = pg_fetch_assoc($res); // fila con el id de la solicitud creada
 
             // Obtener datos para el correo (se envía en el controlador, después de responder al browser)
             $infoRes = $this->queryParams(
@@ -425,7 +491,7 @@ class solicitudes extends \Model {
             return [
                 'success'    => true,
                 'id'         => $row['id_solicitud'],
-                'email_data' => [
+                'email_data' => [ // datos ya armados para que el controller mande el correo de confirmación
                     'correo'    => $info['correo_institucional'] ?? '',
                     'nombre'    => $info['nombre_completo']      ?? '',
                     'espacio'   => $info['nombre_espacio']       ?? '',
@@ -436,9 +502,11 @@ class solicitudes extends \Model {
                 ],
             ];
         }
-        return ['success' => false];
+        return ['success' => false]; // falló la inserción
     }
 
+    // Verifica que una solicitud pertenezca a ese usuario y esté en el estado esperado (guarda de
+    // seguridad antes de dejar que un alumno, p. ej., cancele su propia solicitud pendiente).
     public function perteneceAlUsuario($id_solicitud, $id_usuario, $estado_requerido) {
         $res = $this->queryParams(
             "SELECT 1 FROM solicitudes_espacios
@@ -448,6 +516,9 @@ class solicitudes extends \Model {
         return ($res && pg_num_rows($res) > 0);
     }
 
+    // Cambia el estado de una solicitud (aprobado/rechazado/cancelado) y aplica todos los efectos en
+    // cascada: crear/extender/cancelar la asignación real, liberar u ocupar el espacio, cancelar
+    // solicitudes que quedan obsoletas, marcar el periodo, y notificar al alumno por correo.
     public function updateEstado($id, $estado, $revisado_por, $comentarios) {
         // Obtener datos de la solicitud antes de actualizar (incluyendo estado actual)
         $solRes = $this->queryParams(
@@ -457,13 +528,13 @@ class solicitudes extends \Model {
              FROM   solicitudes_espacios WHERE id_solicitud = $1",
             [intval($id)]
         );
-        $sol = pg_fetch_assoc($solRes);
+        $sol = pg_fetch_assoc($solRes); // snapshot de la solicitud antes del cambio
         $estadoAnterior = $sol['estado'] ?? '';
         $tipoSolicitud  = $sol['tipo_solicitud'] ?? '';
 
         // Aprobar una cancelación significa procesarla: el estado final de la solicitud es 'cancelado'
         $estadoFinal = $estado;
-        if ($estado === 'aprobado' && $tipoSolicitud === 'cancelacion') {
+        if ($estado === 'aprobado' && $tipoSolicitud === 'cancelacion') { // caso especial: "aprobar" una cancelación se guarda como 'cancelado', no 'aprobado'
             $estadoFinal = 'cancelado';
         }
 
@@ -479,7 +550,7 @@ class solicitudes extends \Model {
         );
         $ok = (pg_affected_rows($res) > 0);
 
-        if ($ok && $sol) {
+        if ($ok && $sol) { // la actualización tuvo éxito y sí había una solicitud
             $tipo      = $sol['tipo_solicitud'];
             $idEspacio = intval($sol['id_espacio_solicitado']);
             $idAsig    = intval($sol['id_asignacion_origen']);
@@ -654,13 +725,13 @@ class solicitudes extends \Model {
             // depende de que el admin lo active a mano.
             if ($estado === 'aprobado' && in_array($tipo, ['nueva_asignacion', 'renovacion'], true) && !empty($sol['id_periodo'])) {
                 $idPeriodoElegido = intval($sol['id_periodo']);
-                $this->queryParams(
+                $this->queryParams( // limpia el "Sí" de cualquier otro periodo vigente del alumno
                     "UPDATE alumno_periodos SET asistio = false
                      WHERE id_usuario = \$1 AND id_periodo <> \$2
                        AND id_periodo IN (SELECT id FROM periodos WHERE activo = true OR proximo = true)",
                     [$idUsuario, $idPeriodoElegido]
                 );
-                $this->queryParams(
+                $this->queryParams( // marca "Sí" en el periodo elegido
                     "INSERT INTO alumno_periodos (id_usuario, id_periodo, asistio)
                      VALUES (\$1, \$2, true)
                      ON CONFLICT (id_usuario, id_periodo) DO UPDATE SET asistio = true",
@@ -680,38 +751,25 @@ class solicitudes extends \Model {
                 [intval($sol['id_usuario']), intval($sol['id_espacio_solicitado'])]
             );
             $notifRow = pg_fetch_assoc($notifRes);
-            if ($notifRow) {
-                require_once __DIR__ . '/../../services/auth_mailer.php';
-                $nombre  = htmlspecialchars($notifRow['nombre_completo'], ENT_QUOTES, 'UTF-8');
-                $espacio = $notifRow['nombre_espacio']
-                    ? htmlspecialchars($notifRow['nombre_espacio'] . ' (' . $notifRow['codigo_espacio'] . ')', ENT_QUOTES, 'UTF-8')
-                    : '—';
-                if ($estado === 'aprobado') {
-                    $subject = 'Solicitud aprobada - Sistema INAOE';
-                    $html = "<p>Hola $nombre,</p>"
-                          . "<p>Tu solicitud de espacio ha sido <strong>aprobada</strong>.</p>"
-                          . "<table style='border-collapse:collapse'>"
-                          . "<tr><td style='padding:4px 12px 4px 0'><strong>Espacio:</strong></td><td>$espacio</td></tr>"
-                          . "<tr><td style='padding:4px 12px 4px 0'><strong>Fecha inicio:</strong></td><td>" . htmlspecialchars($sol['fecha_inicio_solicitada'] ?? '', ENT_QUOTES, 'UTF-8') . "</td></tr>"
-                          . "<tr><td style='padding:4px 12px 4px 0'><strong>Fecha fin:</strong></td><td>" . htmlspecialchars($sol['fecha_fin_solicitada'] ?? '', ENT_QUOTES, 'UTF-8') . "</td></tr>"
-                          . "</table>"
-                          . ($comentarios ? "<p><strong>Comentarios:</strong> " . htmlspecialchars($comentarios, ENT_QUOTES, 'UTF-8') . "</p>" : '')
-                          . "<p>Puedes iniciar sesión para consultar los detalles de tu asignación.</p>";
-                } else {
-                    $subject = 'Solicitud rechazada - Sistema INAOE';
-                    $html = "<p>Hola $nombre,</p>"
-                          . "<p>Lamentamos informarte que tu solicitud de espacio ha sido <strong>rechazada</strong>.</p>"
-                          . ($espacio !== '—' ? "<p><strong>Espacio solicitado:</strong> $espacio</p>" : '')
-                          . ($comentarios ? "<p><strong>Motivo:</strong> " . htmlspecialchars($comentarios, ENT_QUOTES, 'UTF-8') . "</p>" : '')
-                          . "<p>Si tienes dudas, comunícate con la administración.</p>";
-                }
-                auth_send_email($notifRow['correo_institucional'], $subject, $html);
+            if ($notifRow) { // se encontraron los datos del alumno para notificar
+                require_once __DIR__ . '/../mailer.php'; // la plantilla HTML vive ahí, no en el modelo
+                auth_send_solicitud_resultado_email(
+                    $notifRow['correo_institucional'],
+                    $notifRow['nombre_completo'],
+                    $estado === 'aprobado',
+                    $notifRow['nombre_espacio'],
+                    $notifRow['codigo_espacio'],
+                    $sol['fecha_inicio_solicitada'] ?? '',
+                    $sol['fecha_fin_solicitada'] ?? '',
+                    $comentarios
+                );
             }
         }
 
         return ['success' => $ok];
     }
 
+    // Lista espacios activos y disponibles (para el select del formulario de nueva solicitud).
     public function listEspaciosDisponibles() {
         $res = $this->query(
                         "SELECT e.id_espacio, e.id_edificio, e.id_oficina,
@@ -734,7 +792,7 @@ class solicitudes extends \Model {
     // Solo se listan los periodos que el admin haya activado a mano con el botón
     // Activar periodo — sin importar cuántos días falten para que terminen.
     public function listPeriodosDisponibles() {
-        $this->query("ALTER TABLE periodos ADD COLUMN IF NOT EXISTS habilitado BOOLEAN DEFAULT FALSE");
+        $this->query("ALTER TABLE periodos ADD COLUMN IF NOT EXISTS habilitado BOOLEAN DEFAULT FALSE"); // migración perezosa
         $res = $this->query(
             "SELECT id, nombre_periodo, anio, fecha_fin, activo, proximo
              FROM periodos
@@ -748,6 +806,8 @@ class solicitudes extends \Model {
         return $data;
     }
 
+    // Lista las asignaciones activas o vencidas de un alumno, una fila por espacio (la más reciente
+    // si tuvo varias) — usado para el formulario de renovación/cancelación.
     public function listAsignacionesActivas($id_usuario) {
         // DISTINCT ON id_espacio: solo la asignación más reciente por espacio
         $res = $this->queryParams(

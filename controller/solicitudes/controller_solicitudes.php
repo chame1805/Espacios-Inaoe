@@ -1,23 +1,26 @@
 <?php
-require_once __DIR__ . '/../../vendor/autoload.php';
-require_once __DIR__ . '/../../model/solicitudes/model_solicitudes.php';
+require_once __DIR__ . '/../../bootstrap.php'; // autoload + variables de entorno
+require_once __DIR__ . '/../../model/solicitudes/model_solicitudes.php'; // clase de acceso a datos de solicitudes
 
-\Auth::bootstrap();
-\Auth::requireLoginJson();
+\Auth::bootstrap(); // asegura que la sesión esté iniciada
+\Auth::requireLoginJson(); // corta con 401 si no hay sesión activa (alumno y admin comparten este endpoint)
 
+// Controlador HTTP del módulo "solicitudes": flujo de alumno pide / admin aprueba-rechaza.
 class solicitudesController {
-    private $model;
+    private $model; // instancia del modelo de solicitudes
     public function __construct() { $this->model = new solicitudes(); }
 
+    // action=2: lista solicitudes; el alumno solo ve las suyas, el admin las ve todas.
     public function listSolicitudes() {
         $id_usuario = $_SESSION['id_usuario'] ?? 0;
         $rol = $_SESSION['rol'] ?? '';
         echo json_encode($this->model->listSolicitudes($id_usuario, $rol));
     }
 
+    // action=1: crea una solicitud nueva del alumno en sesión y notifica por correo (fuera del ciclo de respuesta).
     public function saveSolicitud() {
         $id_usuario = $_SESSION['id_usuario'] ?? 0;
-        if (!$id_usuario) {
+        if (!$id_usuario) { // por si acaso llega sin sesión (Auth::requireLoginJson ya debería evitarlo)
             echo json_encode(['success' => false, 'message' => 'No autenticado']);
             return;
         }
@@ -36,65 +39,27 @@ class solicitudesController {
             $_POST['id_periodo']            ?? null
         );
 
-        $emailData = $result['email_data'] ?? [];
-        unset($result['email_data']);
+        $emailData = $result['email_data'] ?? []; // datos para el correo de confirmación, separados de la respuesta al browser
+        unset($result['email_data']); // no se manda al frontend
 
         // Enviar respuesta al browser ANTES de intentar el correo
         $body = json_encode($result);
-        ignore_user_abort(true);
+        ignore_user_abort(true); // sigue ejecutando aunque el usuario cierre la pestaña
         header('Content-Type: application/json; charset=utf-8');
-        header('Content-Length: ' . strlen($body));
-        header('Connection: close');
+        header('Content-Length: ' . strlen($body)); // necesario para que el browser sepa que la respuesta ya terminó
+        header('Connection: close'); // le dice al servidor que cierre la conexión con el cliente ya
         echo $body;
-        if (ob_get_level() > 0) { ob_end_flush(); }
-        flush();
+        if (ob_get_level() > 0) { ob_end_flush(); } // vacía el buffer de salida hacia el cliente
+        flush(); // fuerza el envío inmediato de lo que ya se armó
 
         // Ahora mandamos el correo sin bloquear al usuario
-        if ($result['success'] && !empty($emailData['correo'])) {
-            require_once '../../services/auth_mailer.php';
-            $tipoLabel = [
-                'nueva_asignacion' => 'Nueva asignación de espacio',
-                'renovacion'       => 'Renovación de espacio',
-                'cancelacion'      => 'Cancelación de espacio',
-            ][$emailData['tipo']] ?? $emailData['tipo'];
-            $partes = [];
-            if (!empty($emailData['edificio'])) $partes[] = htmlspecialchars($emailData['edificio'], ENT_QUOTES, 'UTF-8');
-            if (!empty($emailData['oficina']))  $partes[] = htmlspecialchars($emailData['oficina'],  ENT_QUOTES, 'UTF-8');
-            if (!empty($emailData['espacio']))  $partes[] = htmlspecialchars($emailData['espacio'],  ENT_QUOTES, 'UTF-8')
-                                                          . ' (' . htmlspecialchars($emailData['codigo'], ENT_QUOTES, 'UTF-8') . ')';
-            $espNombre = $partes ? implode(' / ', $partes) : 'Por asignar';
-            $html = '
-            <div style="font-family:Arial,sans-serif;max-width:520px;margin:0 auto;border:1px solid #e0e0e0;border-radius:10px;overflow:hidden;">
-                <div style="background:#691C32;padding:24px;text-align:center;">
-                    <h2 style="color:#fff;margin:0;font-size:20px;">Sistema INAOE — Espacios</h2>
-                </div>
-                <div style="padding:28px 32px;">
-                    <p style="font-size:15px;color:#333;">Hola, <strong>' . htmlspecialchars($emailData['nombre'], ENT_QUOTES, 'UTF-8') . '</strong></p>
-                    <p style="font-size:15px;color:#333;">Tu solicitud de <strong>' . htmlspecialchars($tipoLabel, ENT_QUOTES, 'UTF-8') . '</strong> ha sido recibida correctamente.</p>
-                    <div style="background:#f8f9fa;border-left:4px solid #691C32;border-radius:6px;padding:16px 20px;margin:20px 0;">
-                        <p style="margin:0 0 6px;font-size:13px;color:#888;">Espacio solicitado</p>
-                        <p style="margin:0;font-size:16px;font-weight:bold;color:#333;">' . $espNombre . '</p>
-                    </div>
-                    <div style="background:#fff3cd;border-radius:6px;padding:14px 18px;margin:16px 0;">
-                        <p style="margin:0;font-size:14px;color:#856404;">
-                            <strong>Estado:</strong> Tu solicitud queda <strong>en espera de confirmación</strong> por parte del administrador.<br>
-                            Recibirás otro correo cuando sea aprobada o rechazada.
-                        </p>
-                    </div>
-                    <p style="font-size:13px;color:#999;margin-top:24px;">Este es un mensaje automático, no respondas a este correo.</p>
-                </div>
-                <div style="background:#f0f0f0;padding:14px;text-align:center;">
-                    <p style="margin:0;font-size:12px;color:#888;">INAOE — Instituto Nacional de Astrofísica, Óptica y Electrónica</p>
-                </div>
-            </div>';
-            auth_send_email(
-                $emailData['correo'],
-                'Solicitud recibida — ' . $tipoLabel . ' | INAOE',
-                $html
-            );
+        if ($result['success'] && !empty($emailData['correo'])) { // el cliente ya recibió su respuesta; esto corre después, en segundo plano
+            require_once __DIR__ . '/../../model/mailer.php';
+            auth_send_solicitud_recibida_email($emailData);
         }
     }
 
+    // action=3: cambia el estado de una solicitud; el alumno solo puede cancelar las suyas propias y pendientes.
     public function updateEstado() {
         $revisado_por = $_SESSION['id_usuario'] ?? 0;
         $rol          = $_SESSION['rol']        ?? '';
@@ -102,12 +67,12 @@ class solicitudesController {
         $estado       = $_POST['estado'] ?? '';
 
         // El alumno solo puede cancelar (retirar) sus propias solicitudes pendientes
-        if ($rol === 'alumno') {
-            if ($estado !== 'cancelado') {
+        if ($rol === 'alumno') { // el admin no pasa por estas restricciones
+            if ($estado !== 'cancelado') { // un alumno no puede aprobar/rechazar, solo cancelar
                 echo json_encode(['success' => false, 'message' => 'No autorizado.']);
                 return;
             }
-            $check = $this->model->perteneceAlUsuario($id_solicitud, $revisado_por, 'pendiente');
+            $check = $this->model->perteneceAlUsuario($id_solicitud, $revisado_por, 'pendiente'); // confirma dueño + estado antes de dejarlo actuar
             if (!$check) {
                 echo json_encode(['success' => false, 'message' => 'Solo puedes retirar tus propias solicitudes pendientes.']);
                 return;
@@ -122,19 +87,24 @@ class solicitudesController {
         ));
     }
 
+    // action=4: lista espacios disponibles (para el formulario de nueva solicitud).
     public function listEspaciosDisponibles() {
         echo json_encode($this->model->listEspaciosDisponibles());
     }
 
+    // action=7: lista los periodos habilitados por el admin (opciones válidas para solicitar).
     public function listPeriodosDisponibles() {
         echo json_encode($this->model->listPeriodosDisponibles());
     }
 
+    // action=5: lista las asignaciones activas/vencidas del alumno en sesión (para renovar/cancelar).
     public function listAsignacionesActivas() {
         $id_usuario = $_SESSION['id_usuario'] ?? 0;
         echo json_encode($this->model->listAsignacionesActivas($id_usuario));
     }
 
+    // action=6: trae info académica del alumno para el formulario, y dispara efectos de fondo
+    // (avisos de vencimiento y limpieza de asignaciones vencidas) sin bloquear la respuesta.
     public function getNivelAcademico() {
         $id_usuario = $_SESSION['id_usuario'] ?? 0;
 
@@ -157,56 +127,19 @@ class solicitudesController {
         flush();
 
         // Enviar aviso de fin de periodo (respaldo al cron — se dispara en cada carga de página)
-        if (!empty($avisos)) {
-            require_once '../../services/auth_mailer.php';
+        if (!empty($avisos)) { // el cliente ya recibió su respuesta; esto corre después, en segundo plano
+            require_once __DIR__ . '/../../model/mailer.php';
             foreach ($avisos as $aviso) {
-                $nombre      = htmlspecialchars($aviso['nombre_completo'],  ENT_QUOTES, 'UTF-8');
-                $periodo     = htmlspecialchars($aviso['nombre_periodo'],   ENT_QUOTES, 'UTF-8');
-                $fechaFin    = date('d/m/Y', strtotime($aviso['fecha_fin']));
-                $partes      = [];
-                if (!empty($aviso['nombre_edificio'])) $partes[] = htmlspecialchars($aviso['nombre_edificio'], ENT_QUOTES, 'UTF-8');
-                if (!empty($aviso['nombre_oficina']))  $partes[] = htmlspecialchars($aviso['nombre_oficina'],  ENT_QUOTES, 'UTF-8');
-                if (!empty($aviso['nombre_espacio']))  $partes[] = htmlspecialchars($aviso['nombre_espacio'],  ENT_QUOTES, 'UTF-8')
-                                                                 . ' (' . htmlspecialchars($aviso['codigo_espacio'], ENT_QUOTES, 'UTF-8') . ')';
-                $espNombre = $partes ? implode(' / ', $partes) : '—';
-                $html = '
-                <div style="font-family:Arial,sans-serif;max-width:520px;margin:0 auto;border:1px solid #e0e0e0;border-radius:10px;overflow:hidden;">
-                    <div style="background:#691C32;padding:24px;text-align:center;">
-                        <h2 style="color:#fff;margin:0;font-size:20px;">Sistema INAOE — Espacios</h2>
-                    </div>
-                    <div style="padding:28px 32px;">
-                        <p style="font-size:15px;color:#333;">Hola, <strong>' . $nombre . '</strong></p>
-                        <p style="font-size:15px;color:#333;">El periodo <strong>' . $periodo . '</strong> termina mañana (<strong>' . $fechaFin . '</strong>).</p>
-                        <div style="background:#f8f9fa;border-left:4px solid #691C32;border-radius:6px;padding:16px 20px;margin:20px 0;">
-                            <p style="margin:0 0 6px;font-size:13px;color:#888;">Tu espacio asignado</p>
-                            <p style="margin:0;font-size:16px;font-weight:bold;color:#333;">' . $espNombre . '</p>
-                        </div>
-                        <div style="background:#fff3cd;border-radius:6px;padding:14px 18px;margin:16px 0;">
-                            <p style="margin:0;font-size:14px;color:#856404;">
-                                Si deseas conservar este espacio el próximo periodo, inicia sesión y envía una solicitud de <strong>Renovación</strong> antes de que termine el periodo.<br><br>
-                                Si no renuevas, el espacio quedará disponible para otros alumnos.
-                            </p>
-                        </div>
-                        <p style="font-size:13px;color:#999;margin-top:24px;">Este es un mensaje automático, no respondas a este correo.</p>
-                    </div>
-                    <div style="background:#f0f0f0;padding:14px;text-align:center;">
-                        <p style="margin:0;font-size:12px;color:#888;">INAOE — Instituto Nacional de Astrofísica, Óptica y Electrónica</p>
-                    </div>
-                </div>';
-                auth_send_email(
-                    $aviso['correo_institucional'],
-                    'Aviso: el periodo ' . $aviso['nombre_periodo'] . ' termina mañana — INAOE',
-                    $html
-                );
+                auth_send_aviso_renovacion_email($aviso);
             }
         }
     }
 
 }
 
-$obj = new solicitudesController();
+$obj = new solicitudesController(); // instancia el controller
 
-if (isset($_POST['action'])) {
+if (isset($_POST['action'])) { // enrutamiento manual por número de acción
     switch (intval($_POST['action'])) {
         case 1: $obj->saveSolicitud();            break;
         case 2: $obj->listSolicitudes();           break;

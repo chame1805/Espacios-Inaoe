@@ -1,21 +1,13 @@
 <?php
-date_default_timezone_set("America/Mexico_City");
-require_once __DIR__ . '/../../vendor/autoload.php';
-\Auth::bootstrap();
-header("Cache-Control: no-cache, must-revalidate");
-header("Expires: Sat, 26 Jul 1997 05:00:00 GMT");
-
-\Auth::requireLogin('../../index.php');
-
-$nombre     = $_SESSION['name']       ?? 'Usuario';
-$rol        = $_SESSION['rol']        ?? '';
-$id_usuario = $_SESSION['id_usuario'] ?? 0;
+require_once __DIR__ . '/../components/guard.php';
+$ctx        = view_guard();
+$nombre     = $ctx['nombre'];
+$rol        = $ctx['rol'];
+$id_usuario = $ctx['id_usuario'];
 
 $emailConfirmado = isset($_GET['email_confirmado']);
 $emailError      = $_GET['email_error'] ?? '';
 $pendingEmail    = '';
-
-function h($v) { return htmlspecialchars($v ?? '', ENT_QUOTES, 'UTF-8'); }
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -49,7 +41,7 @@ function h($v) { return htmlspecialchars($v ?? '', ENT_QUOTES, 'UTF-8'); }
         }
     </style>
 </head>
-<body>
+<body data-rol="<?= h($rol) ?>" data-id-usuario="<?= intval($id_usuario) ?>" data-id-programa="<?= h($info['id_programa'] ?? '') ?>">
 
 <div class="loader"></div>
 
@@ -144,6 +136,7 @@ function h($v) { return htmlspecialchars($v ?? '', ENT_QUOTES, 'UTF-8'); }
                                     <option value="">Seleccione...</option>
                                     <option value="maestria">Maestría</option>
                                     <option value="doctorado">Doctorado</option>
+                                    <option value="especialidad">Especialidad</option>
                                 </select>
                             </div>
                             <div class="col-md-6 form-group">
@@ -224,138 +217,7 @@ function h($v) { return htmlspecialchars($v ?? '', ENT_QUOTES, 'UTF-8'); }
 <script src="../../vendor/js/bootstrap.min.js"></script>
 <script src="../../vendor/js/toastr.min.js"></script>
 <script src="../../assets/js/sidebar.js"></script>
-<script>
-var _ID_PROGRAMA_ACTUAL = "<?= h($info['id_programa'] ?? '') ?>";
-var _ROL_ACTUAL = "<?= h($rol) ?>";
-
-$(function () {
-    $(".loader").fadeOut("slow");
-
-    // Solo para alumnos: cargar programas al entrar
-    if (_ROL_ACTUAL !== 'admin') {
-        var nivelInicial = $("#p-grado").val();
-        if (nivelInicial) {
-            cargarProgramas(nivelInicial, _ID_PROGRAMA_ACTUAL);
-        } else {
-            $("#p-programa").html('<option value="">Primero seleccione el grado</option>');
-        }
-
-        $("#p-grado").on("change", function () {
-            cargarProgramas($(this).val(), "");
-        });
-    }
-
-    // Guardar datos del perfil
-    $("#form-perfil").on("submit", function (e) {
-        e.preventDefault();
-        var nombre    = $("#p-nombre").val().trim();
-        var matricula = $("#p-matricula").val().trim();
-        var correo    = $("#p-correo").val().trim();
-
-        if (!nombre || !correo || !matricula) {
-            toastr.warning("Nombre, matrícula y correo son obligatorios.");
-            return;
-        }
-
-        var payload = {
-            action: 14,
-            nombre: nombre, matricula: matricula, correo: correo
-        };
-
-        if (_ROL_ACTUAL !== 'admin') {
-            payload.telefono       = $("#p-telefono").val().trim();
-            payload.nivel_academico = $("#p-grado").val();
-            payload.id_programa    = $("#p-programa").val();
-            payload.fecha_ingreso  = $("#p-ingreso").val();
-        }
-
-        var $btn = $(this).find("button[type=submit]").prop("disabled", true);
-        $.ajax({
-            url: "../../controller/usuarios/controller_usuarios.php",
-            type: "POST", dataType: "JSON",
-            data: payload,
-            success: function (r) {
-                if (r && r.success) {
-                    $("#header-nombre").text(nombre);
-                    $("#header-matricula").text(matricula);
-                    toastr.success("Perfil actualizado correctamente.");
-                } else {
-                    toastr.error("No se pudieron guardar los cambios.");
-                }
-            },
-            error: function () { toastr.error("Error al guardar."); },
-            complete: function () { $btn.prop("disabled", false); }
-        });
-    });
-
-    // Cambiar contraseña
-    $("#form-password").on("submit", function (e) {
-        e.preventDefault();
-        var actual    = $("#p-pass-actual").val();
-        var nueva     = $("#p-pass-nueva").val();
-        var confirmar = $("#p-pass-confirmar").val();
-
-        if (nueva !== confirmar) { toastr.warning("Las contraseñas nuevas no coinciden."); return; }
-        if (!/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/.test(nueva)) {
-            toastr.warning("Mín. 8 caracteres, 1 mayúscula, 1 minúscula y 1 número.");
-            return;
-        }
-
-        var $btn = $(this).find("button[type=submit]").prop("disabled", true);
-        $.ajax({
-            url: "../../controller/usuarios/controller_usuarios.php",
-            type: "POST", dataType: "JSON",
-            data: { action: 3, id_usuario: <?= intval($id_usuario) ?>, currentPassword: actual, newPassword: nueva },
-            success: function (r) {
-                if (r && r.success) {
-                    toastr.success("Contraseña actualizada.");
-                    $("#form-password")[0].reset();
-                } else {
-                    toastr.error(r.msg || "Contraseña actual incorrecta.");
-                }
-            },
-            error: function () { toastr.error("Error al actualizar contraseña."); },
-            complete: function () { $btn.prop("disabled", false); }
-        });
-    });
-
-    // Logout
-    $("#btnLogout").click(function () {
-        if (!confirm("¿Deseas cerrar sesión?")) return;
-        $.ajax({
-            url: "../../controller/signin/controller_login.php",
-            type: "POST", data: { action: 2 },
-            success: function () { location.href = "../../index.php"; }
-        });
-    });
-});
-
-function cargarProgramas(nivel, selectedId) {
-    if (!nivel) {
-        $("#p-programa").html('<option value="">Primero seleccione el grado</option>');
-        return;
-    }
-    $.ajax({
-        url: "../../controller/usuarios/controller_usuarios.php",
-        type: "POST", dataType: "JSON",
-        data: { action: 9, nivel: nivel },
-        success: function (r) {
-            var opts = '<option value="">Seleccione...</option>';
-            $.each(r, function (i, v) {
-                var sel = (String(v.id_programa) === String(selectedId)) ? ' selected' : '';
-                opts += '<option value="' + v.id_programa + '"' + sel + '>' + v.nombre_programa + '</option>';
-            });
-            $("#p-programa").html(opts);
-        }
-    });
-}
-
-function togglePass(id) {
-    var inp = document.getElementById(id);
-    var ico = document.getElementById('eye-' + id);
-    if (inp.type === 'password') { inp.type = 'text'; ico.classList.replace('fa-eye', 'fa-eye-slash'); }
-    else { inp.type = 'password'; ico.classList.replace('fa-eye-slash', 'fa-eye'); }
-}
-</script>
+<script src="../../assets/js/render/perfil.js"></script>
+<script src="../../controller/perfil/script_perfil.js"></script>
 </body>
 </html>

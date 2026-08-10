@@ -1,16 +1,10 @@
 <?php
-date_default_timezone_set("America/Mexico_City");
-require_once dirname(__DIR__, 2) . '/vendor/autoload.php';
-\Auth::bootstrap();
-header("Cache-Control: no-cache, must-revalidate");
-header("Expires: Sat, 26 Jul 1997 05:00:00 GMT");
-
-\Auth::requireLogin('../../index.php');
-
-$nombre     = $_SESSION['name']       ?? 'Usuario';
-$rol        = $_SESSION['rol']        ?? '';
-$id_usuario = $_SESSION['id_usuario'] ?? 0;
-$corto      = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
+require_once __DIR__ . '/../components/guard.php';
+$ctx        = view_guard();
+$nombre     = $ctx['nombre'];
+$rol        = $ctx['rol'];
+$id_usuario = $ctx['id_usuario'];
+$corto      = $ctx['corto'];
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -36,7 +30,7 @@ $corto      = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
         .btnCancel { background:#6d6e71; color:#fff; }
     </style>
 </head>
-<body>
+<body data-rol="<?= h($rol) ?>" data-id-usuario="<?= intval($id_usuario) ?>">
 
 <div class="loader"></div>
 
@@ -124,10 +118,6 @@ $corto      = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
                 <div class="info-row">
                     <div class="icon-box"><i class="fas fa-phone"></i></div>
                     <div><div class="label">Tel&eacute;fono</div><div class="value" id="mi-telefono">&mdash;</div></div>
-                </div>
-                <div class="info-row">
-                    <div class="icon-box"><i class="fas fa-calendar"></i></div>
-                    <div><div class="label">Generaci&oacute;n</div><div class="value" id="mi-generacion">&mdash;</div></div>
                 </div>
                 <div class="info-row">
                     <div class="icon-box"><i class="fas fa-calendar-alt"></i></div>
@@ -396,32 +386,14 @@ $corto      = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
 <script src="../../vendor/js/bootbox.min.js"></script>
 <script src="../../vendor/js/toastr.min.js"></script>
 <script src="../../assets/js/sidebar.js"></script>
+<script src="../../assets/js/render/login.js"></script>
 <script src="../../controller/signin/script_login.js"></script>
+<script src="../../assets/js/render/usuarios.js"></script>
 <script src="../../controller/usuarios/script_usuarios.js"></script>
 <?php if ($rol === 'alumno'): ?>
-<script>
-    window.ROL_ACTUAL = '<?= htmlspecialchars($rol, ENT_QUOTES, 'UTF-8') ?>';
-</script>
+<script src="../../assets/js/render/solicitudes.js?v=<?= time() ?>"></script>
 <script src="../../controller/solicitudes/script_solicitudes.js?v=<?= time() ?>"></script>
 <?php endif; ?>
-<script>
-    $(function () {
-        $(".loader").fadeOut("slow");
-        loadMiCuenta(<?= intval($id_usuario) ?>);
-    });
-
-    $("#modalPassword").on("hidden.bs.modal", function () {
-        $(this).find("input[type='password']").val("");
-        $(this).find("input[type='text']").attr("type", "password");
-        $(this).find("[id^='eye-']").removeClass('fa-eye-slash').addClass('fa-eye');
-    });
-
-    function togglePass(id) {
-        var inp = document.getElementById(id);
-        var ico = document.getElementById('eye-' + id);
-        if (inp.type === 'password') { inp.type = 'text'; ico.classList.replace('fa-eye', 'fa-eye-slash'); }
-        else { inp.type = 'password'; ico.classList.replace('fa-eye-slash', 'fa-eye'); }
-    }
-</script>
+<script src="../../controller/usuarios/script_cuenta.js"></script>
 </body>
 </html>

@@ -1,5 +1,5 @@
 var _CTRL = '../../controller/solicitudes/controller_solicitudes.php';
-var _ROL_ACTUAL = (window.ROL_ACTUAL || '').toLowerCase();
+var _ROL_ACTUAL = (document.body.dataset.rol || '').toLowerCase();
 var _ESPACIOS_DISPONIBLES = [];
 var _NIVEL_USUARIO = '';
 
@@ -46,25 +46,6 @@ function cargarNivelAcademico() {
     });
 }
 
-// ── Tipos ──────────────────────────────────────────────────────────────────
-var tipoConfig = {
-    nueva_asignacion: { label: 'Nuevo espacio',  bg: '#1a1a2e', text: '#fff' },
-    renovacion:       { label: 'Renovación',     bg: '#003876', text: '#fff' },
-    cancelacion:      { label: 'Cancelación',    bg: '#691C32', text: '#fff' },
-    cambio_espacio:   { label: 'Cambio espacio', bg: '#A57F2C', text: '#fff' }
-};
-
-var estadoConfig = {
-    pendiente:          { label: 'Pendiente',         bg: '#fff',     text: '#fd7e14', border: '#fd7e14' },
-    en_revision:        { label: 'En revisión',       bg: '#fff',     text: '#003876', border: '#003876' },
-    aprobado:           { label: 'Aprobada',          bg: '#1a1a2e',  text: '#fff',    border: '#1a1a2e' },
-    rechazado:          { label: 'Rechazada',         bg: '#691C32',  text: '#fff',    border: '#691C32' },
-    completado:         { label: 'Completado',        bg: '#28a745',  text: '#fff',    border: '#28a745' },
-    cancelado:          { label: 'Cancelado',         bg: '#6c757d',  text: '#fff',    border: '#6c757d' },
-    vencido:            { label: 'Vencida',           bg: '#495057',  text: '#fff',    border: '#495057' },
-    con_observaciones:  { label: 'Con observaciones', bg: '#fff',     text: '#A57F2C', border: '#A57F2C' }
-};
-
 // ── Filtro activo ───────────────────────────────────────────────────────────
 var _filtroActivo = 'todos';
 
@@ -79,57 +60,7 @@ var _datosSolicitudes = [];
 
 function renderSolicitudes(data) {
     var filtrados = _filtroActivo === 'todos' ? data : data.filter(function(s) { return s.estado === _filtroActivo; });
-    var html = '';
-    if (!filtrados || filtrados.length === 0) {
-        html = '<tr><td colspan="9" class="text-center text-muted py-3">Sin solicitudes registradas</td></tr>';
-    }
-    $.each(filtrados, function (i, s) {
-        var tc  = tipoConfig[s.tipo_solicitud]  || { label: s.tipo_solicitud, bg: '#6c757d', text: '#fff' };
-        var ec  = estadoConfig[s.estado]        || { label: s.estado, bg: '#6c757d', text: '#fff', border: '#6c757d' };
-        var partes = [];
-        if (s.nombre_edificio) partes.push(s.nombre_edificio);
-        if (s.nombre_oficina)  partes.push(s.nombre_oficina);
-        if (s.nombre_espacio)  partes.push(String(s.nombre_espacio).toUpperCase());
-        var esp = partes.length ? partes.join(' / ') : '—';
-        var fechaS = s.fecha_solicitud ? formatFechaMX(s.fecha_solicitud) : '—';
-        var acciones = '';
-        if (_ROL_ACTUAL !== 'alumno' && (s.estado === 'pendiente' || s.estado === 'en_revision')) {
-            acciones =
-                '<button class="btn btn-sm mr-1" style="background:#1a1a2e;color:#fff;" '
-                + 'onclick="cambiarEstado(' + s.id_solicitud + ',\'aprobado\')" title="Aprobar">'
-                + '<i class="fas fa-check"></i> Aprobar</button>'
-                + '<button class="btn btn-sm" style="background:#691C32;color:#fff;" '
-                + 'onclick="cambiarEstado(' + s.id_solicitud + ',\'cancelado\')" title="Cancelar">'
-                + '<i class="fas fa-times"></i> Cancelar</button>';
-        } else if (_ROL_ACTUAL !== 'alumno' && s.estado === 'aprobado') {
-            acciones =
-                '<button class="btn btn-sm" style="background:#691C32;color:#fff;" '
-                + 'onclick="cambiarEstado(' + s.id_solicitud + ',\'cancelado\')" title="Cancelar aprobación">'
-                + '<i class="fas fa-times"></i> Cancelar</button>';
-        } else if (_ROL_ACTUAL === 'alumno' && s.estado === 'pendiente') {
-            acciones =
-                '<button class="btn btn-sm" style="background:#6c757d;color:#fff;" '
-                + 'onclick="cancelarSolicitudPropia(' + s.id_solicitud + ')" title="Retirar solicitud">'
-                + '<i class="fas fa-times mr-1"></i> Retirar</button>';
-        }
-        var tdBase  = 'style="padding:10px 16px;vertical-align:middle;"';
-        var tdCtr   = 'style="padding:10px 16px;vertical-align:middle;text-align:center;white-space:nowrap;"';
-        var tdNowrap= 'style="padding:10px 16px;vertical-align:middle;white-space:nowrap;"';
-        var rowBg   = (i % 2 === 0) ? '#fff' : '#fafafa';
-        html += '<tr style="border-bottom:1px solid #ececec;background:' + rowBg + ';">'
-            + '<td ' + tdNowrap + '><span style="background:' + tc.bg + ';color:' + tc.text + ';'
-            + 'padding:3px 9px;border-radius:4px;font-size:11px;font-weight:600;">' + tc.label + '</span></td>'
-            + '<td ' + tdBase + '>' + (s.solicitante || '—') + '</td>'
-            + '<td ' + tdBase + '>' + esp + '</td>'
-            + '<td ' + tdCtr + '>' + (s.fecha_inicio_solicitada ? formatFechaMX(s.fecha_inicio_solicitada) : '—') + '</td>'
-            + '<td ' + tdCtr + '>' + (s.fecha_fin_solicitada ? formatFechaMX(s.fecha_fin_solicitada) : '—') + '</td>'
-            + '<td ' + tdBase + '><span style="background:' + ec.bg + ';color:' + ec.text + ';border:1px solid ' + ec.border + ';'
-            + 'padding:3px 9px;border-radius:4px;font-size:11px;font-weight:600;">' + ec.label + '</span></td>'
-            + '<td ' + tdCtr + '>' + fechaS + '</td>'
-            + '<td ' + tdCtr + '>' + acciones + '</td>'
-            + '</tr>';
-    });
-    $('#tbody-solicitudes').html(html);
+    $('#tbody-solicitudes').html(renderTablaSolicitudes(filtrados, _ROL_ACTUAL));
 }
 
 // ── Carga tabla ────────────────────────────────────────────────────────────
@@ -177,29 +108,15 @@ function cargarEspacios() {
                 }
             });
 
-            var optsEd = '<option value="">— Seleccionar edificio —</option>';
-            $.each(Object.keys(edificios), function(i, idEd) {
-                optsEd += '<option value="' + idEd + '">' + edificios[idEd] + '</option>';
-            });
-            $('.sel-edificio-nuevo').html(optsEd);
-            $('.sel-espacio-nuevo').html('<option value="">— Seleccionar espacio —</option>');
+            $('.sel-edificio-nuevo').html(renderOpcionesEdificiosSolicitud(edificios));
+            $('.sel-espacio-nuevo').html(optPlaceholderEspacio());
         }
     });
 }
 
 $(document).on('change', '.sel-edificio-nuevo', function () {
     var idEdificio = $(this).val();
-    var opts = '<option value="">— Seleccionar espacio —</option>';
-    $.each(_ESPACIOS_DISPONIBLES, function (i, e) {
-        if (String(e.id_edificio) === String(idEdificio)) {
-            opts += '<option value="' + e.id_espacio + '">'
-                + (e.nombre_edificio ? (e.nombre_edificio + ' / ') : '')
-                + (e.nombre_oficina ? (e.nombre_oficina + ' / ') : '')
-                + String(e.nombre_espacio).toUpperCase()
-                + '</option>';
-        }
-    });
-    $('.sel-espacio-nuevo').html(opts);
+    $('.sel-espacio-nuevo').html(renderOpcionesEspaciosPorEdificio(_ESPACIOS_DISPONIBLES, idEdificio));
 });
 
 
@@ -209,12 +126,8 @@ function cargarPeriodosDisponibles() {
         data: { action: 7 },
         success: function (data) {
             var periodos = data || [];
-            var opts = '<option value="">— Seleccionar —</option>';
-            $.each(periodos, function (i, p) {
-                opts += '<option value="' + p.id + '">' + p.nombre_periodo + ' ' + p.anio + '</option>';
-            });
             var hayPeriodos = periodos.length > 0;
-            $('.sel-periodo').html(opts).prop('disabled', !hayPeriodos);
+            $('.sel-periodo').html(renderOpcionesPeriodosSolicitud(periodos)).prop('disabled', !hayPeriodos);
             $('#nuevo-periodo-vacio, #renov-periodo-vacio').toggleClass('d-none', hayPeriodos);
         }
     });
@@ -225,21 +138,10 @@ function cargarAsignaciones() {
         url: _CTRL, type: 'POST', dataType: 'JSON',
         data: { action: 5 },
         success: function (data) {
-            var opts = '<option value="">— Seleccionar asignación —</option>';
-            $.each(data, function (i, a) {
-                if (a.estado_asignacion === 'vencido') {
-                    return; // no mostrar vencidas en el dropdown
-                }
-                var partes = [];
-                if (a.nombre_edificio) partes.push(a.nombre_edificio);
-                if (a.nombre_oficina)  partes.push(a.nombre_oficina);
-                if (a.nombre_espacio)  partes.push(a.nombre_espacio);
-                opts += '<option value="' + a.id_asignacion + '" data-espacio="' + a.id_espacio + '">'
-                      + partes.join(' / ') + '</option>';
-            });
-            // Tiene asignación activa solo si hay opciones más allá del placeholder
-            _TIENE_ASIGNACION = opts !== '<option value="">— Seleccionar asignación —</option>';
-            $('.sel-asignacion').html(opts);
+            // no mostrar asignaciones vencidas en el dropdown
+            var vigentes = (data || []).filter(function (a) { return a.estado_asignacion !== 'vencido'; });
+            _TIENE_ASIGNACION = vigentes.length > 0;
+            $('.sel-asignacion').html(renderOpcionesAsignaciones(vigentes));
         }
     });
 }
@@ -309,8 +211,8 @@ function cambiarEstado(id, estado) {
     var esAprobar = estado === 'aprobado';
     var etiq = esAprobar ? 'aprobar' : 'cancelar';
     bootbox.confirm({
-        title: '<h5>' + (esAprobar ? 'Aprobar' : 'Cancelar') + ' solicitud</h5>',
-        message: '¿Desea <b>' + etiq + '</b> esta solicitud?',
+        title: tituloConfirmarCambioEstado(esAprobar),
+        message: mensajeConfirmarCambioEstado(etiq),
         buttons: {
             cancel:  { label: 'Cancelar', className: 'btnCancel' },
             confirm: { label: 'Confirmar', className: esAprobar ? 'btn btn-dark' : 'btn btn-danger' }
@@ -336,7 +238,7 @@ function cambiarEstado(id, estado) {
 
 function cancelarSolicitudPropia(id) {
     bootbox.confirm({
-        title: '<h5>Retirar solicitud</h5>',
+        title: tituloConfirmarRetirarSolicitud(),
         message: '¿Deseas retirar esta solicitud? Ya no será visible para el administrador.',
         buttons: {
             cancel:  { label: 'No, conservar', className: 'btn btn-secondary' },

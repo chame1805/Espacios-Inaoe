@@ -1,14 +1,9 @@
 <?php
-date_default_timezone_set("America/Mexico_City");
-require_once __DIR__ . '/../../vendor/autoload.php';
-\Auth::bootstrap();
-header("Cache-Control: no-cache, must-revalidate");
-header("Expires: Sat, 26 Jul 1997 05:00:00 GMT");
-
-\Auth::requireLogin('../../index.php');
-
-$nombre = $_SESSION['name'] ?? 'Usuario';
-$rol    = $_SESSION['rol']  ?? '';
+require_once __DIR__ . '/../components/guard.php';
+$ctx        = view_guard();
+$nombre     = $ctx['nombre'];
+$rol        = $ctx['rol'];
+$id_usuario = $ctx['id_usuario'];
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -23,7 +18,7 @@ $rol    = $_SESSION['rol']  ?? '';
     <link rel="stylesheet" href="../../assets/css/sidebar.css">
     <link rel="stylesheet" href="../../assets/css/navInaoe.css">
 </head>
-<body>
+<body data-id-oficina="<?= isset($_GET['id_oficina']) ? intval($_GET['id_oficina']) : 0 ?>" data-id-admin="<?= intval($id_usuario) ?>">
 
 <div class="loader"></div>
 
@@ -182,10 +177,6 @@ $rol    = $_SESSION['rol']  ?? '';
     </div>
 </div>
 
-<script>
-window.ID_OFICINA_PARAM = "<?= isset($_GET['id_oficina']) ? intval($_GET['id_oficina']) : 0 ?>";
-window.ID_ADMIN         = "<?= isset($_SESSION['id_usuario']) ? intval($_SESSION['id_usuario']) : 0 ?>";
-</script>
 <!-- MODAL ASIGNAR ALUMNO A ESPACIO -->
 <div class="modal fade" id="modalAsignarAlumno" tabindex="-1" role="dialog">
     <div class="modal-dialog modal-dialog-centered" role="document">
@@ -257,6 +248,7 @@ window.ID_ADMIN         = "<?= isset($_SESSION['id_usuario']) ? intval($_SESSION
 <script src="../../vendor/js/bootbox.min.js"></script>
 <script src="../../vendor/js/toastr.min.js"></script>
 <script src="../../assets/js/sidebar.js"></script>
+<script src="../../assets/js/render/espacios.js?v=<?= time() ?>"></script>
 <script src="../../controller/espacios/script_espacios.js?v=<?= time() ?>"></script>
 </body>
 </html>

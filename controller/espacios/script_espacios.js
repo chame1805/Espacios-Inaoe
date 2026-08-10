@@ -1,7 +1,7 @@
 var _CTRL_ESP = "../../controller/espacios/controller_espacios.php";
 var _CTRL_OFI = "../../controller/oficinas/controller_oficinas.php";
 
-var idOficinaParam = parseInt(window.ID_OFICINA_PARAM || 0, 10);
+var idOficinaParam = parseInt(document.body.dataset.idOficina || 0, 10);
 var oficinasCache  = [];
 var espaciosCache  = [];
 
@@ -52,12 +52,7 @@ function renderResumenOficina() {
     });
     if (!oficina) return;
 
-    $("#resumen-oficina")
-        .html("<strong>Oficina:</strong> " + (oficina.codigo_oficina || "") + " - " + (oficina.nombre_oficina || "")
-            + " &nbsp;|&nbsp; <strong>Edificio:</strong> " + (oficina.nombre_edificio || "")
-            + " &nbsp;|&nbsp; <strong>Piso:</strong> " + (oficina.piso || 1)
-            + " &nbsp;|&nbsp; <strong>Capacidad:</strong> " + (oficina.capacidad || 1))
-        .show();
+    $("#resumen-oficina").html(renderResumenOficinaHtml(oficina)).show();
 }
 
 function loadEspacios() {
@@ -71,9 +66,7 @@ function loadEspacios() {
             renderTabla(espaciosCache);
         },
         error: function () {
-            $("#tabla-espacios tbody").html(
-                "<tr><td colspan='12' class='text-center'>Error al cargar espacios</td></tr>"
-            );
+            $("#tabla-espacios tbody").html(rowEspaciosError());
         }
     });
 }
@@ -87,49 +80,11 @@ function renderTabla(data) {
     }
 
     if (!rows.length) {
-        $("#tabla-espacios tbody").html(
-            "<tr><td colspan='12' class='text-center'>Sin espacios registrados.</td></tr>"
-        );
+        $("#tabla-espacios tbody").html(rowEspaciosSinRegistros());
         return;
     }
 
-    var html = "";
-
-    $.each(rows, function (_, r) {
-        var estado = r.estado_visual || r.estado_actual || "disponible";
-        var estadoMap = {
-            disponible:    "success",
-            ocupado:       "danger",
-            reservado:     "warning",
-            mantenimiento: "secondary",
-            inactivo:      "secondary"
-        };
-
-        html += "<tr>";
-        html += "<td>" + (r.nombre_espacio || "") + "</td>";
-        html += "<td><span class='badge badge-" + (estadoMap[estado] || "secondary") + "'>" + estado + "</span></td>";
-        html += "<td>" + (r.alumno_nombre         || "—") + "</td>";
-        html += "<td>" + (r.alumno_matricula       || "—") + "</td>";
-        html += "<td>" + (r.alumno_programa        || "—") + "</td>";
-        html += "<td>" + (r.alumno_grado           || "—") + "</td>";
-        html += "<td>" + (r.alumno_fecha_ingreso   ? formatFechaMX(r.alumno_fecha_ingreso)  : "—") + "</td>";
-        html += "<td>" + (r.fecha_asignacion       ? formatFechaMX(r.fecha_asignacion)       : "—") + "</td>";
-        html += "<td>" + (r.fecha_limite_prestamo  ? formatFechaMX(r.fecha_limite_prestamo)  : "—") + "</td>";
-        html += "<td>" + (r.fecha_entrega_llave    ? formatFechaMX(r.fecha_entrega_llave)    : "—") + "</td>";
-        html += "<td>" + ((r.dias_restantes !== null && r.dias_restantes !== undefined) ? r.dias_restantes : "—") + "</td>";
-        html += "<td>";
-        html += "<button class='btn btn-sm btn-primary mr-1' onclick='editEspacio(" + r.id_espacio + ")'><i class='fas fa-edit'></i></button>";
-        if (estado === 'disponible') {
-            html += "<button class='btn btn-sm btn-success mr-1' onclick='abrirAsignarAlumno(" + r.id_espacio + ", \"" + (r.nombre_espacio || "").replace(/"/g, '') + "\")' title='Asignar alumno'><i class='fas fa-user-plus'></i></button>";
-        }
-        if (r.id_asignacion) {
-            html += "<button class='btn btn-sm btn-danger' onclick='quitarAlumno(" + r.id_asignacion + ", \"" + (r.alumno_nombre || "").replace(/"/g, '') + "\")' title='Quitar alumno'><i class='fas fa-user-minus'></i></button>";
-        }
-        html += "</td>";
-        html += "</tr>";
-    });
-
-    $("#tabla-espacios tbody").html(html);
+    $("#tabla-espacios tbody").html(renderTablaEspacios(rows));
 }
 
 function openModalEspacio() {
@@ -263,7 +218,7 @@ var _CTRL_ASIG = "../../controller/asignaciones/controller_asignaciones.php";
 function quitarAlumno(idAsignacion, nombreAlumno) {
     bootbox.confirm({
         title: "Quitar alumno del espacio",
-        message: "¿Deseas quitar a <strong>" + (nombreAlumno || "este alumno") + "</strong> del espacio? El espacio quedará disponible nuevamente.",
+        message: mensajeConfirmarQuitarAlumno(nombreAlumno),
         buttons: {
             cancel:  { label: "Cancelar", className: "btnCancel" },
             confirm: { label: "Quitar alumno", className: "btn btn-danger" }
@@ -315,12 +270,8 @@ function cargarPeriodosDisponiblesAsig() {
         data: { action: 7 },
         success: function (data) {
             periodosCache = Array.isArray(data) ? data : [];
-            var opts = '<option value="">— Seleccionar —</option>';
-            $.each(periodosCache, function (i, p) {
-                opts += '<option value="' + p.id + '">' + p.nombre_periodo + ' ' + p.anio + '</option>';
-            });
             var hayPeriodos = periodosCache.length > 0;
-            $("#asig-id-periodo").html(opts).prop("disabled", !hayPeriodos);
+            $("#asig-id-periodo").html(renderOpcionesPeriodos(periodosCache)).prop("disabled", !hayPeriodos);
             $("#asig-periodo-vacio").toggleClass("d-none", hayPeriodos);
         }
     });
@@ -346,10 +297,7 @@ function aplicarFechas(nivel, ingreso) {
     var nivelLabel = years === 1 ? 'Especialidad (1 año)' : (years === 3 ? 'Maestría (3 años)' : 'Doctorado (5 años)');
     $("#asig-info-formula")
         .show()
-        .html('<i class="fas fa-info-circle mr-1"></i>'
-            + '<strong>' + nivelLabel + '</strong>'
-            + ' &nbsp;·&nbsp; Ingreso: <strong>' + ingreso + '</strong>'
-            + ' &nbsp;·&nbsp; Fecha límite: <strong>' + fechaFinStr + '</strong>');
+        .html(renderInfoFormulaAsignar(nivelLabel, ingreso, fechaFinStr));
 }
 
 function renderListaAlumnos(query) {
@@ -366,26 +314,11 @@ function renderListaAlumnos(query) {
     });
 
     if (!filtrados.length) {
-        $("#asig-lista-alumnos")
-            .html('<div style="padding:10px 14px;color:#888;font-size:13px;">Sin resultados</div>')
-            .show();
+        $("#asig-lista-alumnos").html(renderSinResultadosAlumnos()).show();
         return;
     }
 
-    var html = "";
-    $.each(filtrados, function (_, v) {
-        var sub = v.matricula || v.correo_institucional || "";
-        html += '<div class="asig-opt" style="padding:9px 14px;cursor:pointer;font-size:13px;'
-              + 'border-bottom:1px solid #f0f0f0;"'
-              + ' data-id="'      + v.id_usuario        + '"'
-              + ' data-nivel="'   + (v.nivel_academico || "") + '"'
-              + ' data-ingreso="' + (v.fecha_ingreso   || "") + '"'
-              + ' data-nombre="'  + (v.nombre_completo || "").replace(/"/g, "&quot;") + '">'
-              + '<strong>' + (v.nombre_completo || "") + '</strong>'
-              + (sub ? ' <span style="color:#888;">(' + sub + ')</span>' : '')
-              + '</div>';
-    });
-    $("#asig-lista-alumnos").html(html).show();
+    $("#asig-lista-alumnos").html(renderListaAlumnosHtml(filtrados)).show();
 }
 
 function abrirAsignarAlumno(idEspacio, nombreEspacio) {
@@ -483,7 +416,7 @@ $("#form-asignar-alumno").on("submit", function (e) {
             id_usuario:     idAlumno,
             id_espacio:     idEspacio,
             id_periodo:     idPeriodo,
-            id_aprobado_por: window.ID_ADMIN || 0,
+            id_aprobado_por: document.body.dataset.idAdmin || 0,
             fecha_inicio:   fechaInicio,
             fecha_fin:      fechaFin,
             observaciones:  obs
@@ -501,7 +434,7 @@ $("#form-asignar-alumno").on("submit", function (e) {
             toastr.error("Error al guardar la asignación.");
         },
         complete: function () {
-            $btn.prop("disabled", false).html('<i class="fas fa-user-check mr-1"></i>Asignar');
+            $btn.prop("disabled", false).html(labelBtnAsignar());
         }
     });
 });
@@ -524,10 +457,7 @@ $("#btnEliminarEspacio").on("click", function () {
         return;
     }
 
-    var opts = espacios.map(function (e) {
-        return '<option value="' + e.id + '" data-nombre="' + e.nombre.replace(/"/g, '&quot;') + '">' + e.nombre + '</option>';
-    }).join("");
-    $("#del-espacio-sel").html(opts);
+    $("#del-espacio-sel").html(renderOpcionesEliminarEspacio(espacios));
 
     var first = espacios[0];
     $("#del-espacio-nombre").text(first.nombre);
@@ -549,7 +479,7 @@ $("#del-espacio-confirm").on("input", function () {
 
 $("#btnConfirmarEliminar").on("click", function () {
     var idEspacio = $("#del-espacio-sel").val();
-    var $btn = $(this).prop("disabled", true).html('<i class="fas fa-spinner fa-spin mr-1"></i> Eliminando...');
+    var $btn = $(this).prop("disabled", true).html(labelBtnEliminando());
     $.ajax({
         url: _CTRL_ESP, type: "POST", dataType: "json",
         data: { action: 5, id_espacio: idEspacio },
@@ -564,7 +494,7 @@ $("#btnConfirmarEliminar").on("click", function () {
         },
         error: function () { toastr.error("Error al eliminar el espacio."); },
         complete: function () {
-            $btn.prop("disabled", false).html('<i class="fas fa-trash mr-1"></i> Eliminar');
+            $btn.prop("disabled", false).html(labelBtnEliminar());
         }
     });
 });
@@ -572,8 +502,8 @@ $("#btnConfirmarEliminar").on("click", function () {
 
 $("#btnLogout").click(function () {
     bootbox.confirm({
-        title: "<h4>Cerrar sesión</h4>",
-        message: "<h5>¿Desea cerrar la sesión?</h5>",
+        title: tituloConfirmarLogout(),
+        message: mensajeConfirmarLogout(),
         buttons: {
             cancel:  { label: "Cancelar", className: "btnCancel" },
             confirm: { label: "Aceptar",  className: "btn-success" }

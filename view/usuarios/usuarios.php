@@ -1,19 +1,11 @@
 ﻿<?php
-date_default_timezone_set("America/Mexico_City");
-require_once dirname(__DIR__, 2) . '/vendor/autoload.php';
-\Auth::bootstrap();
-header("Cache-Control: no-cache, must-revalidate");
-header("Expires: Sat, 26 Jul 1997 05:00:00 GMT");
+require_once __DIR__ . '/../components/guard.php';
+$ctx    = view_guard('admin');
+$nombre = $ctx['nombre'];
+$rol    = $ctx['rol'];
+$corto  = $ctx['corto'];
 
-\Auth::requireLogin('../../index.php');
-\Auth::requireRole('admin', '../home/home.php');
-
-Dotenv\Dotenv::createImmutable(dirname(__DIR__, 2))->safeLoad();
-$recaptchaSiteKey = $_ENV['RECAPTCHA_SITE_KEY'] ?? getenv('RECAPTCHA_SITE_KEY') ?: '';
-
-$nombre = $_SESSION['name']  ?? 'Usuario';
-$rol    = $_SESSION['rol']   ?? '';
-$corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
+$recaptchaSiteKey = env_get('RECAPTCHA_SITE_KEY', ''); // disponible porque guard.php ya cargó bootstrap.php
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -270,15 +262,9 @@ $corto  = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
 <script src="../../vendor/js/toastr.min.js"></script>
 <script src="../../assets/js/sidebar.js"></script>
 <script src="https://www.google.com/recaptcha/api.js" async defer></script>
+<script src="../../assets/js/render/login.js?v=<?= time() ?>"></script>
 <script src="../../controller/signin/script_login.js"></script>
+<script src="../../assets/js/render/usuarios.js?v=<?= time() ?>"></script>
 <script src="../../controller/usuarios/script_usuarios.js?v=<?= time() ?>"></script>
-<script>
-function togglePass(id) {
-    var inp = document.getElementById(id);
-    var ico = document.getElementById('eye-' + id);
-    if (inp.type === 'password') { inp.type = 'text'; ico.classList.replace('fa-eye', 'fa-eye-slash'); }
-    else { inp.type = 'password'; ico.classList.replace('fa-eye-slash', 'fa-eye'); }
-}
-</script>
 </body>
 </html>

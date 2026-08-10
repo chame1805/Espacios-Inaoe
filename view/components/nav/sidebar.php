@@ -26,7 +26,7 @@ if ($_rolActual === 'admin') {
     </div>
 
     <li>
-        <a href="../home/home.php" class="<?= _sidebarActive('home') ?>">
+        <a href="../inicio/inicio.php" class="<?= _sidebarActive('inicio') ?>">
             <i class="fas fa-chart-line mr-2"></i>Dashboard
         </a>
     </li>

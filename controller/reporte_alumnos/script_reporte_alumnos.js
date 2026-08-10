@@ -92,8 +92,8 @@ function togglePeriodoHabilitado(slot) {
 function eliminarPeriodoSlot(slot) {
     var label = slot === 'proximo' ? 'Agosto-Diciembre' : 'Enero-Julio';
     bootbox.confirm({
-        title: '<h5>Eliminar periodo</h5>',
-        message: '¿Eliminar el periodo <strong>' + label + '</strong>? También se borrará la asistencia ya registrada de los alumnos en ese periodo. Esta acción no se puede deshacer.',
+        title: tituloConfirmarEliminarPeriodo(),
+        message: mensajeConfirmarEliminarPeriodo(label),
         buttons: {
             cancel:  { label: 'No', className: 'btnCancel' },
             confirm: { label: 'Sí, eliminar', className: 'btn btn-danger' }
@@ -123,9 +123,7 @@ function eliminarPeriodoSlot(slot) {
 // (por ejemplo tras marcar Sí/No o editar un año) — solo se usa en la carga inicial.
 function cargarReporteAlumnos(mostrarSpinner) {
     if (mostrarSpinner !== false) {
-        $('#tbody-reporte-alumnos').html(
-            '<tr><td colspan="15" class="text-center py-3"><i class="fas fa-spinner fa-spin mr-2"></i>Cargando...</td></tr>'
-        );
+        $('#tbody-reporte-alumnos').html(rowReporteCargando());
     }
     $.ajax({
         url: _CTRL_REP_ALU, type: 'POST', dataType: 'JSON',
@@ -174,124 +172,7 @@ function renderReporteAlumnos(data) {
     });
 
     $('#rep-cnt').text(filtrados.length);
-
-    if (!filtrados.length) {
-        $('#tbody-reporte-alumnos').html(
-            '<tr><td colspan="15" class="text-center text-muted py-4">Sin registros</td></tr>'
-        );
-        return;
-    }
-
-    var html = '';
-    $.each(filtrados, function (i, r) {
-        var rowBg = i % 2 === 0 ? '#fff' : '#fafafa';
-
-        var estadoBadge = r.estatus_asignacion === 'Asignado'
-            ? '<span class="badge-asignado">Asignado</span>'
-            : '<span class="badge-noasignado">No asignado</span>';
-
-        var diasHtml = '—';
-        if (r.dias_restantes_limite !== null && r.dias_restantes_limite !== '') {
-            var d = parseInt(r.dias_restantes_limite);
-            var cls = d < 0 ? 'dias-rojo' : d <= 30 ? 'dias-naranja' : 'dias-verde';
-            diasHtml = '<span class="' + cls + '">' + d + ' días</span>';
-        }
-
-        // Sí (verde) si el alumno solicitó ese periodo, No (rojo) si no — no es obligatorio, solo se marca.
-        // Se muestra el periodo que esté elegido en el selector (activo, o próximo si ya está disponible).
-        var periodoActivoHtml  = periodoCellHtml(r.id_usuario, r.periodo_activo_id,  r.periodo_activo_asistio);
-        var periodoProximoHtml = periodoCellHtml(r.id_usuario, r.periodo_proximo_id, r.periodo_proximo_asistio);
-
-        var gradoBadge = '';
-        if (r.grado) {
-            var g = r.grado.toLowerCase();
-            if (g.indexOf('maestr') !== -1)
-                gradoBadge = '<span class="badge" style="background:#003876;color:#fff;">Maestría</span>';
-            else if (g.indexOf('doctor') !== -1)
-                gradoBadge = '<span class="badge" style="background:#1a1a2e;color:#fff;">Doctorado</span>';
-            else gradoBadge = r.grado;
-        }
-
-        var btnHistorial = '<button class="btn btn-sm" style="background:#691C32;color:#fff;padding:2px 8px;font-size:11px;" '
-            + 'onclick="abrirHistorialPeriodos(' + r.id_usuario + ',\'' + escJs(r.nombre_completo) + '\')">'
-            + '<i class="fas fa-history mr-1"></i>Periodos</button>';
-
-        html += '<tr style="background:' + rowBg + ';border-bottom:1px solid #ececec;">'
-            + rTd(r.nombre_completo)
-            + rTd(estadoBadge)
-            + rTd(r.espacio_codigo || '—')
-            + rTd(r.matricula || '—')
-            + rTd(r.programa  || '—')
-            + rTd(gradoBadge  || '—')
-            + rTd(r.fecha_ingreso ? formatFechaMX(r.fecha_ingreso) : '—')
-            + rTd(r.fecha_limite_academico ? formatFechaMX(r.fecha_limite_academico) : '—')
-            + rTd(r.id_asignacion
-                ? '<span class="editable-cell" title="Clic para editar" onclick="abrirEditAlumnoRep('
-                    + r.id_usuario + ',\'' + escJs(r.nombre_completo) + '\',\''
-                    + escJs(r.estatus_estudiante || 'Activo') + '\','
-                    + r.id_asignacion + ',\'' + escJs(r.fecha_asignacion_espacio || '') + '\',\''
-                    + escJs(r.fecha_entrega_llave || '') + '\',\'fecha_asignacion\''
-                    + ')">' + (r.fecha_asignacion_espacio ? escHtml(formatFechaMX(r.fecha_asignacion_espacio)) : '—')
-                    + ' <i class="fas fa-pencil-alt" style="font-size:10px;color:#aaa;"></i></span>'
-                : (r.fecha_asignacion_espacio ? formatFechaMX(r.fecha_asignacion_espacio) : '—')
-              )
-            + rTd(r.id_asignacion
-                ? '<span class="editable-cell" title="Clic para editar" onclick="abrirEditAlumnoRep('
-                    + r.id_usuario + ',\'' + escJs(r.nombre_completo) + '\',\''
-                    + escJs(r.estatus_estudiante || 'Activo') + '\','
-                    + r.id_asignacion + ',\'' + escJs(r.fecha_asignacion_espacio || '') + '\',\''
-                    + escJs(r.fecha_entrega_llave || '') + '\',\'fecha_llave\''
-                    + ')">' + (r.fecha_entrega_llave ? escHtml(formatFechaMX(r.fecha_entrega_llave)) : '—')
-                    + ' <i class="fas fa-pencil-alt" style="font-size:10px;color:#aaa;"></i></span>'
-                : (r.fecha_entrega_llave ? formatFechaMX(r.fecha_entrega_llave) : '—')
-              )
-            + rTd(diasHtml)
-            + rTd(periodoActivoHtml)
-            + rTd(periodoProximoHtml)
-            + rTd('<span class="editable-cell" title="Clic para editar" onclick="abrirEditAlumnoRep('
-                + r.id_usuario + ',\''
-                + escJs(r.nombre_completo) + '\',\'' + escJs(r.estatus_estudiante || 'Activo') + '\','
-                + (r.id_asignacion || 0) + ',\'' + escJs(r.fecha_asignacion_espacio || '') + '\',\''
-                + escJs(r.fecha_entrega_llave || '') + '\',\'estatus\''
-                + ')"><span class="estatus-badge ' + estatusBadgeClass(r.estatus_estudiante) + '">'
-                + escHtml(r.estatus_estudiante || 'Activo') + '</span> <i class="fas fa-pencil-alt" style="font-size:10px;color:#aaa;"></i></span>')
-            + rTd(btnHistorial)
-            + '</tr>';
-    });
-
-    $('#tbody-reporte-alumnos').html(html);
-}
-
-function rTd(content) {
-    return '<td style="padding:6px 10px;vertical-align:middle;">' + (content !== null && content !== undefined ? content : '—') + '</td>';
-}
-function escJs(s) { return String(s || '').replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/"/g,'\\"'); }
-function escHtml(s) {
-    return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-}
-
-// Activo=verde, Semipresencial=verde oscuro, Permiso=rojo, Estancia=azul, Trabaja modalidad remota=amarillo claro,
-// Baja=rojo, Graduado=verde.
-function estatusBadgeClass(estatus) {
-    var e = (estatus || '').toLowerCase();
-    if (e.indexOf('baja') !== -1)                                       return 'estatus-baja';
-    if (e.indexOf('graduado') !== -1)                                   return 'estatus-graduado';
-    if (e.indexOf('permiso') !== -1)                                    return 'estatus-permiso';
-    if (e.indexOf('semipresencial') !== -1)                             return 'estatus-semipresencial';
-    if (e.indexOf('estancia') !== -1)                                   return 'estatus-estancia';
-    if (e.indexOf('remota') !== -1 || e.indexOf('remoto') !== -1)       return 'estatus-remoto';
-    return 'estatus-activo';
-}
-
-// Celda Sí/No de un periodo: no es obligatorio, solo marca si el alumno lo solicitó. Clic para alternar.
-function periodoCellHtml(idUsuario, idPeriodo, asistio) {
-    if (!idPeriodo) return '<span class="text-muted">—</span>';
-    var esSi = asistio === '1';
-    var cls  = esSi ? 'periodo-si' : 'periodo-no';
-    var txt  = esSi ? 'Sí' : 'No';
-    return '<span class="' + cls + ' editable-cell" title="Clic para cambiar" '
-        + 'onclick="toggleAsistioPeriodo(' + idUsuario + ',' + idPeriodo + ',' + (esSi ? 0 : 1) + ')">'
-        + txt + '</span>';
+    $('#tbody-reporte-alumnos').html(renderTablaReporteAlumnos(filtrados));
 }
 
 function toggleAsistioPeriodo(idUsuario, idPeriodo, nuevoValor) {
@@ -431,80 +312,12 @@ function exportarReporteCSV() {
 }
 function repCsv(v) { return '"' + String(v === null || v === undefined ? '' : v).replace(/"/g,'""') + '"'; }
 
-// ─── Historial de periodos por alumno ─────────────────────────────────────────
-
-function abrirHistorialPeriodos(idUsuario, nombreAlumno) {
-    $('#hist-nombre-alumno').text(nombreAlumno);
-    $('#tbody-historial-periodos').html(
-        '<tr><td colspan="4" class="text-center py-3"><i class="fas fa-spinner fa-spin mr-2"></i>Cargando...</td></tr>'
-    );
-    $('#hist-resumen').text('');
-    $('#modalHistorialPeriodos').modal('show');
-
-    $.ajax({
-        url: _CTRL_REP_ALU, type: 'POST', dataType: 'JSON',
-        data: { action: 19, id_usuario: idUsuario },
-        success: function (periodos) {
-            if (!periodos || !periodos.length) {
-                $('#tbody-historial-periodos').html(
-                    '<tr><td colspan="4" class="text-center text-muted py-3">Sin periodos registrados en el sistema.</td></tr>'
-                );
-                $('#hist-resumen').text('No hay periodos registrados en el sistema.');
-                return;
-            }
-
-            var totalRenovaciones = 0;
-            var html = '';
-            $.each(periodos, function (_, p) {
-                var esActivo  = (p.activo  === 't' || p.activo  === true);
-                var esProximo = (p.proximo === 't' || p.proximo === true);
-                var renovo    = (p.asistio === 't' || p.asistio === true);
-                if (renovo) totalRenovaciones++;
-
-                var estadoPeriodoBadge = esActivo
-                    ? '<span class="badge badge-success">Activo</span>'
-                    : esProximo
-                        ? '<span class="badge" style="background:#fd7e14;color:#fff;">Próximo</span>'
-                        : '<span class="badge badge-secondary">Inactivo</span>';
-
-                var renovoBadge = renovo
-                    ? '<span style="background:#d4edda;color:#155724;padding:2px 10px;border-radius:4px;font-size:12px;font-weight:600;">Sí renovó</span>'
-                    : '<span style="background:#f8d7da;color:#721c24;padding:2px 10px;border-radius:4px;font-size:12px;font-weight:600;">No renovó</span>';
-
-                html += '<tr>'
-                    + '<td><strong>' + escHtml(p.nombre_periodo) + '</strong></td>'
-                    + '<td class="text-center">' + p.anio + '</td>'
-                    + '<td class="text-center">' + estadoPeriodoBadge + '</td>'
-                    + '<td class="text-center">' + renovoBadge + '</td>'
-                    + '</tr>';
-            });
-
-            $('#tbody-historial-periodos').html(html);
-
-            var total = periodos.length;
-            var noRenovo = total - totalRenovaciones;
-            var resumen = 'Renovó ' + totalRenovaciones + ' de ' + total + ' periodo(s).';
-            if (noRenovo > 0) {
-                resumen += ' No renovó en ' + noRenovo + ' periodo(s).';
-            }
-            $('#hist-resumen').html(
-                '<i class="fas fa-chart-bar mr-2"></i>' + resumen
-            );
-        },
-        error: function () {
-            $('#tbody-historial-periodos').html(
-                '<tr><td colspan="4" class="text-center text-danger py-3">Error al cargar historial.</td></tr>'
-            );
-        }
-    });
-}
-
 // ─── logout ───────────────────────────────────────────────────────────────────
 
 $("#btnLogout").click(function () {
     bootbox.confirm({
-        title: "<h4>Cerrar sesión</h4>",
-        message: "<h5>¿Desea cerrar la sesión?</h5>",
+        title: tituloConfirmarLogout(),
+        message: mensajeConfirmarLogout(),
         buttons: {
             cancel:  { label: "Cancelar", className: "btnCancel" },
             confirm: { label: "Aceptar",  className: "btn-success" }

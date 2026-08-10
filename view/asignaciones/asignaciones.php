@@ -1,16 +1,10 @@
 <?php
-date_default_timezone_set("America/Mexico_City");
-require_once __DIR__ . '/../../vendor/autoload.php';
-\Auth::bootstrap();
-header("Cache-Control: no-cache, must-revalidate");
-header("Expires: Sat, 26 Jul 1997 05:00:00 GMT");
-
-\Auth::requireLogin('../../index.php');
-
-$nombre     = $_SESSION['name']       ?? 'Usuario';
-$rol        = $_SESSION['rol']        ?? '';
-$id_usuario = $_SESSION['id_usuario'] ?? 0;
-$corto      = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
+require_once __DIR__ . '/../components/guard.php';
+$ctx        = view_guard();
+$nombre     = $ctx['nombre'];
+$rol        = $ctx['rol'];
+$id_usuario = $ctx['id_usuario'];
+$corto      = $ctx['corto'];
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -179,7 +173,9 @@ $corto      = strlen($nombre) > 20 ? substr($nombre, 0, 20) . '...' : $nombre;
 <script src="../../vendor/js/bootbox.min.js"></script>
 <script src="../../vendor/js/toastr.min.js"></script>
 <script src="../../assets/js/sidebar.js"></script>
+<script src="../../assets/js/render/login.js"></script>
 <script src="../../controller/signin/script_login.js"></script>
+<script src="../../assets/js/render/asignaciones.js"></script>
 <script src="../../controller/asignaciones/script_asignaciones.js"></script>
 </body>
 </html>

@@ -6,8 +6,7 @@
     "autoload": {
         "classmap": [
             "model/db_connection.php",
-            "model/Model.php",
-            "services/Auth.php"
+            "model/Auth.php"
         ]
     }
 }

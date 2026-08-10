@@ -93,6 +93,111 @@ Apuntar el DocumentRoot a la carpeta del proyecto.
 
 ---
 
+## 🔑 Diagrama de Secuencia: Inicio de Sesión
+
+Recorrido completo de una petición de login, capa por capa (MVC), con los nombres reales de archivos, clases y métodos del proyecto:
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as Usuario
+    participant V as index.php<br/>(Vista: formulario)
+    participant JS as script_login.js<br/>(Vista: lógica cliente)
+    participant C as controller_login.php<br/>(Controlador: loginController)
+    participant M as model_login.php<br/>(Modelo: clase login)
+    participant B as Model.php<br/>(Modelo base abstracto)
+    participant D as db_connection.php<br/>(DBconnection)
+    participant PG as PostgreSQL
+
+    Note over V: index.php es la vista principal: aquí vive<br/>el formulario que espera correo + contraseña
+    loop Se repite mientras las credenciales no sean válidas
+        U->>V: Escribe correo + contraseña<br/>y da clic en "ENTRAR"
+        V->>JS: Evento submit de #login-form
+        activate JS
+        JS->>JS: event.preventDefault()<br/>valida que ambos campos no estén vacíos
+        Note right of JS: Si algún campo está vacío, ni siquiera<br/>se manda la petición — se avisa aquí mismo
+        JS->>C: POST controller/signin/controller_login.php<br/>{action:1, username, password}
+        deactivate JS
+        activate C
+        C->>C: $_POST["action"]==1 → $obj->loginUser()
+        C->>M: new login()<br/>$login->loginUser($username, $password)
+        activate M
+        M->>M: session_start()<br/>normaliza correo (trim + strtolower)
+        M->>B: $this->queryParams(SQL, [correo])
+        activate B
+        B->>D: $this->db()->queryParams(SQL, params)
+        activate D
+        D->>PG: pg_query_params()<br/>SELECT u.*, r.nombre AS rol<br/>FROM usuarios u JOIN roles r<br/>WHERE LOWER(correo_institucional)=$1
+        activate PG
+        PG-->>D: fila de usuario + rol (o vacío)
+        deactivate PG
+        D-->>B: resultado (resource)
+        deactivate D
+        B-->>M: resultado (resource)
+        deactivate B
+
+        Note over M: Validaciones en cascada<br/>(cualquiera detiene el flujo)
+        M->>M: pg_fetch_assoc(resultado)
+        M->>M: password_verify(password, hash)
+        M->>M: revisa email_verificado_at
+
+        alt Credenciales válidas y cuenta verificada
+            M->>M: $_SESSION[id_usuario, username,<br/>name, rol, id_rol] = ...
+            Note right of M: Aquí nace la sesión: estos 5 datos<br/>son los que todo el resto del sistema va a leer
+            M->>B: $this->query(UPDATE ultimo_acceso)
+            B->>D: db()->query(SQL)
+            D->>PG: pg_query() UPDATE usuarios<br/>SET ultimo_acceso = NOW()
+            PG-->>D: OK
+            M-->>C: json_encode({success:true, rol})
+        else Usuario no existe / password incorrecta /<br/>correo no verificado
+            M-->>C: json_encode({success:false, code, message})
+            Note right of M: Cualquiera de las 3 validaciones que falle<br/>corta el flujo aquí — no se crea sesión
+        end
+        deactivate M
+
+        C-->>JS: echo $data (JSON) — respuesta HTTP
+        deactivate C
+        activate JS
+        break response.success === true
+            JS->>V: location.href = "view/home/home.php"
+            Note left of V: Login correcto → entra al Dashboard,<br/>el ciclo de intentos termina aquí
+        end
+        JS->>U: bootbox.alert(response.message)
+        Note left of U: Login falló → el formulario se queda visible<br/>viendo el motivo exacto, y el ciclo se repite
+        deactivate JS
+    end
+```
+
+### Paso a paso
+
+1. **Usuario** llena correo/contraseña en `index.php` y da clic en "ENTRAR" (`<button type="submit">`).
+2. **`script_login.js`** intercepta el `submit` de `#login-form` y llama `event.preventDefault()` para evitar el recargo de página; la petición se manda por AJAX.
+3. jQuery hace **POST** a `controller/signin/controller_login.php` con `{action:1, username, password}`. El `action` es lo que este controlador usa para decidir qué método ejecutar (no hay rutas separadas).
+4. En `controller_login.php`, el bloque `if ($_POST["action"]==1)` llama `$obj->loginUser()` sobre la instancia de `loginController`.
+5. `loginController::loginUser()` crea `new login()` (clase modelo en `model_login.php`) y delega, pasando los datos sin lógica de negocio.
+6. `login::loginUser()` arranca `session_start()` y normaliza el correo (`trim` + `strtolower`).
+7. Llama `$this->queryParams(sql, params)`, heredado de la clase abstracta `Model` (`model/Model.php`).
+8. `Model::db()` crea/reutiliza un `DBconnection` (lazy) y delega el query a `DBconnection::queryParams()`.
+9. `db_connection.php` ejecuta `pg_query_params($conn, $sql, $params)` — el uso de parámetros (`$1`) evita inyección SQL.
+10. El resultado sube por las mismas capas: `PostgreSQL → DBconnection → Model.php → login`.
+11. El modelo valida en cascada con `pg_fetch_assoc()`: ¿existe la fila?, ¿coincide `password_verify()`?, ¿está `email_verificado_at` seteado? La primera que falle corta el flujo.
+12. Si todo pasa: se llenan las claves de `$_SESSION` (`id_usuario`, `username`, `name`, `rol`, `id_rol`), se actualiza `ultimo_acceso`, y regresa `json_encode(['success'=>true,'rol'=>...])`.
+13. `loginController::loginUser()` hace `echo $data` — ese `echo` es el cuerpo de la respuesta HTTP.
+14. En `script_login.js`, si `response.success` es verdadero: `location.href = "view/home/home.php"` (termina el ciclo). Si es falso: `bootbox.alert(response.message)` muestra el motivo exacto y **el formulario se vuelve a mostrar** — el usuario repite desde el paso 1 tantas veces como sea necesario.
+
+### Bifurcaciones de error
+
+| Código | Dónde ocurre | Qué significa |
+|---|---|---|
+| `USER_NOT_FOUND` | Paso 11, antes de revisar password | No existe ninguna fila con ese correo en `usuarios` |
+| `INVALID_PASSWORD` | Paso 11 | `password_verify()` falla contra el `password_hash` guardado |
+| `EMAIL_NOT_VERIFIED` | Paso 11 | `email_verificado_at` está vacío (cuenta nunca activada por correo) |
+| `success: true` | Paso 12 | Única rama que llena `$_SESSION` y permite pasar a vistas protegidas |
+
+> `Auth::bootstrap()` (en `services/Auth.php`) es lo que valida la sesión en cada página protegida en peticiones *posteriores* al login — no aparece en este diagrama porque no ocurre durante el login mismo.
+
+---
+
 ## 🎯 Características Principales
 
 ### ✅ Gestión de Edificios

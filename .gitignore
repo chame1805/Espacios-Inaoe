@@ -1,0 +1,13 @@
+.env
+
+# Composer-managed PHP dependencies (run: composer install).
+# vendor/css, vendor/js, vendor/webfonts are hand-vendored front-end
+# libraries with no install script, so they stay tracked.
+vendor/*
+!vendor/css/
+!vendor/js/
+!vendor/webfonts/
+
+.DS_Store
+.vs/
+*.log

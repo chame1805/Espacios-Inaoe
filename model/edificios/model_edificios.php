@@ -1,8 +1,46 @@
 <?php
-date_default_timezone_set("America/Mexico_City");
+date_default_timezone_set("America/Mexico_City"); // fija la zona horaria de PHP para que coincida con la de la BD
 
-class edificios extends \Model {
+// Modelo de acceso a datos del módulo "edificios": todo el SQL relacionado a la tabla edificios vive aquí.
+class edificios
+{
+    private ?\DBconnection $connection = null; // conexión a BD, se crea perezosamente en el primer uso
 
+    // Abre la conexión a BD la primera vez que se necesita, y reutiliza la misma instancia después.
+    private function db(): \DBconnection
+    {
+        if ($this->connection === null) {
+            $this->connection = new \DBconnection();
+            $this->connection->openDB();
+        }
+        return $this->connection;
+    }
+
+    // Atajo protegido para ejecutar SQL sin parámetros.
+    protected function query(string $sql)
+    {
+        return $this->db()->query($sql);
+    }
+
+    // Atajo protegido para ejecutar SQL parametrizado ($1, $2, ...).
+    protected function queryParams(string $sql, array $params)
+    {
+        return $this->db()->queryParams($sql, $params);
+    }
+
+    // Atajo protegido para escapar un string antes de interpolarlo a mano en SQL.
+    protected function escape(string $value): string
+    {
+        return $this->db()->escape($value);
+    }
+
+    // Atajo protegido para leer el último error de Postgres.
+    protected function lastError(): string
+    {
+        return $this->db()->lastError();
+    }
+
+    // Trae todos los edificios activos, con el conteo de espacios que tiene cada uno.
     public function listEdificios() {
         $res = $this->query(
             "SELECT ed.id_edificio, ed.nombre_edificio, ed.clave_edificio,
@@ -14,26 +52,29 @@ class edificios extends \Model {
              GROUP BY ed.id_edificio
              ORDER BY ed.nombre_edificio"
         );
-        $data = [];
-        while ($row = pg_fetch_assoc($res)) {
+        $data = []; // acumulador de filas
+        while ($row = pg_fetch_assoc($res)) { // recorre el cursor fila por fila
             $data[] = $row;
         }
         return $data;
     }
 
+    // Trae un edificio por su id (todas las columnas).
     public function getEdificio($id) {
         $res = $this->queryParams(
             "SELECT * FROM edificios WHERE id_edificio = $1",
             [intval($id)]
         );
         $row = pg_fetch_assoc($res);
-        return $row ?: [];
+        return $row ?: []; // array vacío si no existe
     }
 
+    // Crea un edificio nuevo; si ya existe uno con el mismo nombre pero desactivado, lo reactiva con los datos nuevos.
     public function saveEdificio($nombre, $clave, $pisos, $descripcion, $ubicacion) {
-        $nombre = trim($nombre);
-        $clave = trim($clave);
+        $nombre = trim($nombre); // nombre sin espacios extremos
+        $clave = trim($clave); // clave sin espacios extremos
 
+        // Busca si ya existe un edificio (activo o no) con ese mismo nombre, sin importar mayúsculas/minúsculas.
         $existsByName = $this->queryParams(
             "SELECT id_edificio, activo, clave_edificio
              FROM edificios
@@ -41,13 +82,14 @@ class edificios extends \Model {
              LIMIT 1",
             [$nombre]
         );
-        $rowByName = $existsByName ? pg_fetch_assoc($existsByName) : null;
+        $rowByName = $existsByName ? pg_fetch_assoc($existsByName) : null; // fila encontrada, o null
 
-        if ($rowByName) {
-            if ($rowByName['activo'] === 't') {
+        if ($rowByName) { // ya existe un edificio con ese nombre
+            if ($rowByName['activo'] === 't') { // y sigue activo
                 return ['success' => false, 'message' => 'Ya existe un edificio activo con ese nombre.'];
             }
 
+            // Estaba desactivado: se reactiva y se actualizan sus datos con los nuevos.
             $resReactivate = $this->queryParams(
                 "UPDATE edificios
                  SET activo = true,
@@ -59,25 +101,27 @@ class edificios extends \Model {
                  WHERE id_edificio = $1",
                 [intval($rowByName['id_edificio']), $nombre, $clave, intval($pisos), trim($descripcion), trim($ubicacion)]
             );
-            $ok = $resReactivate && pg_affected_rows($resReactivate) > 0;
+            $ok = $resReactivate && pg_affected_rows($resReactivate) > 0; // se reactivó correctamente
             return $ok
                 ? ['success' => true, 'id' => $rowByName['id_edificio'], 'message' => 'Edificio reactivado correctamente.']
                 : ['success' => false, 'message' => 'No se pudo reactivar el edificio.'];
         }
 
+        // No existía: se inserta un edificio nuevo.
         $res = $this->queryParams(
             "INSERT INTO edificios (nombre_edificio, clave_edificio, num_pisos, descripcion, ubicacion_referencia)
              VALUES ($1,$2,$3,$4,$5) RETURNING id_edificio",
             [$nombre, $clave, intval($pisos), trim($descripcion), trim($ubicacion)]
         );
-        if (!$res) {
+        if (!$res) { // falló la inserción
             $err = $this->lastError();
             return ['success' => false, 'message' => $err ?: 'No se pudo crear el edificio.'];
         }
-        $row = pg_fetch_assoc($res);
+        $row = pg_fetch_assoc($res); // fila con el id insertado
         return $row ? ['success' => true, 'id' => $row['id_edificio']] : ['success' => false, 'message' => 'No se pudo crear el edificio.'];
     }
 
+    // Actualiza los datos de un edificio existente por id.
     public function updateEdificio($id, $nombre, $clave, $pisos, $descripcion, $ubicacion) {
         $res = $this->queryParams(
             "UPDATE edificios SET
@@ -93,6 +137,7 @@ class edificios extends \Model {
         return ['success' => $ok];
     }
 
+    // Baja lógica de un edificio: lo desactiva y desactiva en cascada sus espacios y oficinas.
     public function deleteEdificio($id) {
         // Desactivar todos los espacios y oficinas del edificio en cascada
         $this->queryParams(
@@ -111,8 +156,10 @@ class edificios extends \Model {
         return ['success' => $ok];
     }
 
+    // Trae todos los edificios activos junto con cada uno de sus espacios (incluye datos del alumno
+    // asignado y el estado visual calculado) — vista completa para el módulo de edificios.
     public function listEdificiosConEspacios() {
-        $res = @$this->query(
+        $res = @$this->query( // @ suprime el warning de PHP si la query falla, el error se maneja abajo con lastError()
             "SELECT
                 ed.id_edificio,
                 ed.nombre_edificio,
@@ -162,7 +209,7 @@ class edificios extends \Model {
              WHERE  ed.activo = true
              ORDER  BY ed.nombre_edificio, e.codigo_espacio"
         );
-        if (!$res) {
+        if (!$res) { // la consulta falló
             $err = $this->lastError();
             return ['error' => $err ?: 'Error al consultar edificios.'];
         }

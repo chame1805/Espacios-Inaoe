@@ -21,6 +21,42 @@ $(document).ready(function() {
 		return /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/.test(password);
 	}
 
+	// Aviso de activación de cuenta: index.php pasa el resultado por ?activation=
+	// leído del data-activation del <body> (nunca interpolado directo en un <script>).
+	var activation = document.body.dataset.activation || '';
+	if (activation === 'success') {
+		bootbox.alert({
+			closeButton: false,
+			title: 'Cuenta activada',
+			message: 'Tu cuenta se activó correctamente. Ya puedes iniciar sesión.',
+			buttons: { ok: { label: 'ok', className: 'btn-success' } }
+		});
+	}
+	if (activation === 'error') {
+		bootbox.alert({
+			closeButton: false,
+			title: 'Enlace inválido',
+			message: 'El enlace de activación es inválido o expiró.',
+			buttons: { ok: { label: 'ok', className: 'btn-danger' } }
+		});
+	}
+
+	// Si venimos de un link de recuperación de contraseña, el token queda en un
+	// input oculto (#reset-token) y abrimos el modal correspondiente automáticamente.
+	var resetToken = $('#reset-token').val();
+	if (resetToken) {
+		$('#modalResetPassword').modal('show');
+	}
+
+	// Evita que el botón "atrás" del navegador muestre una página cacheada tras el login/logout.
+	function disableBack() {
+		window.history.forward();
+	}
+	window.onload = disableBack();
+	window.onpageshow = function (e) {
+		if (e.persisted) disableBack();
+	};
+
     $("#username").inputFilter(function(value) {
         return /^[a-zA-Z0-9@_.-]*$/.test(value); // Agrega '@' a la validación
     });
@@ -50,7 +86,6 @@ $(document).ready(function() {
         var payload = {
             action: 3,
             nombre: $("#reg-nombre").val().trim(),
-            apellidos: "",
             matricula: $("#reg-matricula").val().trim(),
             grado_en_curso: $("#reg-grado").val().trim(),
             programa: $("#reg-programa").val().trim(),
@@ -220,8 +255,8 @@ function logout() {
 // Funcion para finalizar la sesion
 $("#btnLogout").click(function() {
     bootbox.confirm({
-        title: "<h4>Cerrar sesión</h4>",
-        message: "<h5>Está a apunto de cerrar la sesión. Para continuar presione el botón <b>Aceptar</b></h5>",
+        title: tituloConfirmarLogout(),
+        message: mensajeConfirmarLogout(),
         buttons: {
             cancel: {
                 label: 'Cancelar',
@@ -253,12 +288,12 @@ $("#login-form").submit(function(event) {
                     cache: false,
                     type: 'POST',
                     dataType: 'JSON',
-                    data: { action:1 , username: username, password: password },
+                    data: { action:1 , username: username, password: password, csrf_token: $("#csrf_token").val() },
                     success: function(response){
                         console.log("Respuesta del servidor:", response);
                         if(response && response.success)
                         {
-                            location.href = "view/home/home.php";
+                            location.href = "view/inicio/inicio.php";
                         } else {
                             var msg = (response && response.message) ? response.message : 'Favor de verificar el correo y contraseña.';
                             bootbox.alert({
@@ -283,7 +318,7 @@ $("#login-form").submit(function(event) {
                         bootbox.alert({
                             closeButton: false,
                             title: 'Error de conexión',
-                            message: 'No se pudo conectar con el servidor. Error: ' + error + '<br><br>Revisa la consola del navegador para más detalles.',
+                            message: mensajeErrorConexionLogin(error),
                             buttons: {
                                 ok: {
                                     label: 'ok',
@@ -313,8 +348,8 @@ $("#login-form").submit(function(event) {
 // Funcion para finalizar la sesion y PEM
 $("#btnLogoutPem").click(function() {
     bootbox.confirm({
-        title: "<h4>Cerrar sesión</h4>",
-        message: "<h5>Está a apunto de cerrar la sesión y borrar el archivo <b>.PEM</b> Para continuar presione el botón <b>Aceptar</b></h5>",
+        title: tituloConfirmarLogout(),
+        message: mensajeConfirmarLogoutPem(),
         buttons: {
             cancel: {
                 label: 'Cancelar',

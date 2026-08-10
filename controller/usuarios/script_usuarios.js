@@ -23,45 +23,10 @@ function listUser() {
         type: "POST",
         data: { action: 1 },
         success: function (result) {
-            var table = "";
-            var count = 0;
-            $.each(result, function (i, v) {
-                count++;
-                var activada = v.email_verificado_at && v.email_verificado_at !== "";
-                var estadoBadge = activada
-                    ? "<span class='badge badge-success'>Cuenta activada</span>"
-                    : "<span class='badge badge-secondary'>Cuenta desactivada</span>";
-                var rowStyle = activada ? "" : " style='opacity:.75;'";
-                table += "<tr" + rowStyle + ">"
-                    + "<td class='text-center'>" + v.id_usuario + "</td>"
-                    + "<td>" + v.nombre_completo + "</td>"
-                    + "<td>" + v.correo_institucional + "</td>"
-                    + "<td class='text-center'>" + v.matricula + "</td>"
-                    + "<td class='text-center'><span class='badge " + badgeRol(v.rol) + "'>" + capitalise(v.rol) + "</span></td>"
-                    + "<td>" + v.programa + "</td>"
-                    + "<td class='text-center'>" + formatFechaMX(v.fecha_registro) + "</td>"
-                    + "<td class='text-center'>" + estadoBadge + "</td>"
-                    + "<td class='text-center'><div class='btn-group' role='group'>"
-                    + (!activada ? "<button class='btn btn-success btn-sm' onclick='activateUser(" + v.id_usuario + ")' title='Activar cuenta'><i class='fas fa-user-check'></i></button>" : "")
-                    + "<button class='btn btn-warning btn-sm' onclick='editUser(" + v.id_usuario + ")' title='Editar'><i class='fas fa-edit'></i></button>"
-                    + "<button class='btn btn-info btn-sm' onclick='changePasswordAdmin(" + v.id_usuario + ")' title='Cambiar contraseña'><i class='fas fa-key'></i></button>"
-                    + "<button class='btn btn-danger btn-sm' onclick='deleteUser(" + v.id_usuario + ")' title='Eliminar'><i class='fas fa-trash'></i></button>"
-                    + "</div></td></tr>";
-            });
-            $("#pf").text(count);
-            $("#table-users").html(count > 0 ? table : "<tr><td colspan='9' class='text-center text-muted'>No hay usuarios registrados</td></tr>");
+            $("#pf").text(result.length);
+            $("#table-users").html(renderTablaUsuarios(result));
         }
     });
-}
-
-function badgeRol(rol) {
-    switch (rol) {
-        case "admin":  return "badge-danger";
-        case "alumno": return "badge-primary";
-        case "tutor":  return "badge-success";
-        case "comite": return "badge-warning";
-        default:       return "badge-secondary";
-    }
 }
 
 function capitalise(s) {
@@ -78,7 +43,7 @@ function newUser() {
         $("#formCorreo").val("");
         $("#formMatricula").val("");
         $("#formGrado").val("");
-        $("#sel-programa").html('<option value="">Primero seleccione el grado</option>');
+        $("#sel-programa").html(optPrimeroSeleccioneGrado());
         $("#formIngreso").val("");
         $("#formPassword").val("");
         $("#passwordGroup").show();
@@ -110,11 +75,7 @@ function editUser(id) {
         var d = r.data;
 
         // Poblar select de roles
-        var optsRol = '<option value="">Seleccione...</option>';
-        $.each(roles, function (i, v) {
-            optsRol += '<option value="' + v.id_rol + '">' + capitalise(v.nombre) + '</option>';
-        });
-        $("#sel-rol").html(optsRol).val(d.id_rol);
+        $("#sel-rol").html(renderOpcionesRoles(roles)).val(d.id_rol);
 
         // Campos simples
         $("#formUserId").val(d.id_usuario);
@@ -218,7 +179,7 @@ $("#formUsuario").on("submit", function (e) {
 /* ===== ELIMINAR USUARIO ===== */
 function deleteUser(id) {
     bootbox.confirm({
-        title: "<h5>Eliminar usuario</h5>",
+        title: tituloConfirmarEliminarUsuario(),
         message: "¿Está seguro de eliminar este usuario?",
         buttons: {
             cancel:  { label: "Cancelar", className: "btnCancel" },
@@ -249,7 +210,7 @@ function deleteUser(id) {
 /* ===== ACTIVAR CUENTA (ADMIN) ===== */
 function activateUser(id) {
     bootbox.confirm({
-        title: "<h5>Activar cuenta</h5>",
+        title: tituloConfirmarActivarCuenta(),
         message: "¿Activar esta cuenta manualmente? El alumno podrá iniciar sesión sin necesidad de confirmar por correo.",
         buttons: {
             cancel:  { label: "Cancelar", className: "btnCancel" },
@@ -326,7 +287,6 @@ function loadMiCuenta(id_usuario) {
                 $("#mi-rol").text(capitalise(r.rol) || "—");
                 $("#mi-programa").text(r.programa || "—");
                 $("#mi-telefono").text(r.telefono || "—");
-                $("#mi-generacion").text(r.generacion || "—");
                 $("#mi-fecha").text(r.fecha_registro ? formatFechaMX(r.fecha_registro) : "—");
             }
         }
@@ -372,7 +332,6 @@ $("#form-registro-alumno-admin").on("submit", function (e) {
     var payload = {
         action: 3,
         nombre:        $("#admin-reg-nombre").val().trim(),
-        apellidos:     "",
         matricula:     $("#admin-reg-matricula").val().trim(),
         grado_en_curso:$("#admin-reg-grado").val().trim(),
         programa:      $("#admin-reg-programa").val().trim(),
@@ -422,7 +381,7 @@ $("#form-registro-alumno-admin").on("submit", function (e) {
             toastr.error("No se pudo completar el registro.");
         },
         complete: function () {
-            $btn.prop("disabled", false).html('<i class="fas fa-user-plus mr-1"></i>Registrar');
+            $btn.prop("disabled", false).html(labelBtnRegistrar());
         }
     });
 });
@@ -434,7 +393,7 @@ $(document).on('change', '#formGrado', function () {
     if (nivel) {
         loadProgramas("#sel-programa", nivel);
     } else {
-        $("#sel-programa").html('<option value="">Primero seleccione el grado</option>');
+        $("#sel-programa").html(optPrimeroSeleccioneGrado());
     }
 });
 
@@ -444,7 +403,7 @@ $(document).on('change', '#admin-reg-grado', function () {
     if (nivel) {
         loadProgramas("#admin-reg-programa", nivel, null, true);
     } else {
-        $("#admin-reg-programa").html('<option value="">Primero seleccione el grado</option>');
+        $("#admin-reg-programa").html(optPrimeroSeleccioneGrado());
     }
 });
 
@@ -456,11 +415,7 @@ function loadRoles(sel) {
         dataType: "JSON",
         data: { action: 8 },
         success: function (r) {
-            var opts = '<option value="">Seleccione...</option>';
-            $.each(r, function (i, v) {
-                opts += '<option value="' + v.id_rol + '">' + capitalise(v.nombre) + '</option>';
-            });
-            $(sel).html(opts);
+            $(sel).html(renderOpcionesRoles(r));
         }
     });
 }
@@ -476,12 +431,7 @@ function loadProgramas(sel, nivel, selectedVal, useNameAsValue) {
         dataType: "JSON",
         data: postData,
         success: function (r) {
-            var opts = '<option value="">Seleccione...</option>';
-            $.each(r, function (i, v) {
-                var val = useNameAsValue ? v.nombre_programa : v.id_programa;
-                opts += '<option value="' + val + '">' + v.nombre_programa + '</option>';
-            });
-            $(sel).html(opts);
+            $(sel).html(renderOpcionesProgramas(r, useNameAsValue));
             if (selectedVal) $(sel).val(selectedVal);
         }
     });

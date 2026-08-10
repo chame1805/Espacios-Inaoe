@@ -13,22 +13,8 @@ date_default_timezone_set('America/Mexico_City');
 
 $root = dirname(__DIR__);
 
-// Cargar .env manualmente (el script corre por CLI, no por web)
-$envFile = $root . '/.env';
-if (file_exists($envFile)) {
-    foreach (file($envFile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) {
-        $line = trim($line);
-        if ($line === '' || str_starts_with($line, '#') || !str_contains($line, '=')) continue;
-        [$key, $value] = explode('=', $line, 2);
-        $_ENV[trim($key)] = trim($value);
-        putenv(trim($key) . '=' . trim($value));
-    }
-}
-
+require_once $root . '/bootstrap.php';
 require_once $root . '/model/db_connection.php';
-
-// PHPMailer (vía Composer)
-require_once $root . '/vendor/autoload.php';
 
 use PHPMailer\PHPMailer\PHPMailer;
 use PHPMailer\PHPMailer\Exception;
